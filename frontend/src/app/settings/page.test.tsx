@@ -75,6 +75,7 @@ describe("settings plan section", () => {
     render(<SettingsPage />);
 
     expect(await screen.findByRole("button", { name: /Choose Pro/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Manage account" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Your last payment failed/)).not.toBeInTheDocument();
   });
 

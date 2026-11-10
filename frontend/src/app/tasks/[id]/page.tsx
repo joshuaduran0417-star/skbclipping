@@ -503,7 +503,7 @@ export default function TaskPage() {
       });
 
       if (response.ok) {
-        router.push("/list");
+        router.push("/library");
       } else {
         toast.error(await buildSupportError(response, t("errors.deleteTask")));
       }
@@ -844,7 +844,7 @@ export default function TaskPage() {
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-8 md:py-8">
-      <Link href="/list" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/library" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-3.5" />{t("back")}
       </Link>
 

@@ -39,6 +39,7 @@
   },
   "user": {
     "creator": "Creator",
+    "accountProfile": "Konto & Profil",
     "signOut": "Abmelden",
     "signingOut": "Du wirst abgemeldet…",
     "signOutError": "Abmelden hat nicht geklappt. Versuch es noch einmal."

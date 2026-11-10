@@ -39,8 +39,8 @@ function record(id: string, event: "shown" | "completed" | "dismissed", step?: n
 }
 
 function targetOf(step: TourStep): HTMLElement | null {
-  const element = document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`);
-  return element && element.getClientRects().length > 0 && !element.matches(":disabled") ? element : null;
+  return [...document.querySelectorAll<HTMLElement>(`[data-tour="${step.target}"]`)]
+    .find((element) => element.getClientRects().length > 0 && !element.matches(":disabled")) ?? null;
 }
 
 /** `?tour=<id>` replays a tour for checking it, ignoring who has seen what. */

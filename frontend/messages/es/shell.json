@@ -39,6 +39,7 @@
   },
   "user": {
     "creator": "Creador",
+    "accountProfile": "Cuenta y perfil",
     "signOut": "Cerrar sesión",
     "signingOut": "Cerrando sesión…",
     "signOutError": "No se pudo cerrar la sesión. Inténtalo de nuevo."

@@ -76,9 +76,9 @@ describe("WorkflowFailure", () => {
     expect(onCreate).not.toHaveBeenCalled();
   });
 
-  it("sends untimed transcripts back home", () => {
+  it("sends untimed transcripts back to create", () => {
     renderFailure("transcript_untimed");
-    expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/create");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 

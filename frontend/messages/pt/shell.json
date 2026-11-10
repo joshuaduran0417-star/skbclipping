@@ -39,6 +39,7 @@
   },
   "user": {
     "creator": "Criador",
+    "accountProfile": "Conta e perfil",
     "signOut": "Sair",
     "signingOut": "Saindo…",
     "signOutError": "Não foi possível sair. Tente de novo."

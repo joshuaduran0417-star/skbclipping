@@ -91,3 +91,37 @@ it("revokes existing sessions after a password reset and accepts only the new pa
   await expect(auth.api.signInEmail({ body: { email, password } })).rejects.toThrow();
   expect((await auth.api.signInEmail({ body: { email, password: newPassword } })).token).toBeTruthy();
 });
+
+it("keeps a changed email pending until the new address is verified", async () => {
+  const email = "email-change@example.com";
+  const newEmail = "updated-email@example.com";
+  state.send.mockReset();
+  state.send.mockResolvedValue(new Response("{}", { status: 200 }));
+  const signup = await auth.api.signUpEmail({
+    body: { name: "Email change", email, password: "email-change-password-123" },
+  });
+  const { headers } = await auth.api.signInEmail({
+    body: { email, password: "email-change-password-123" },
+    returnHeaders: true,
+  });
+  const sessionHeaders = new Headers({
+    cookie: headers.getSetCookie().map((cookie) => cookie.split(";")[0]).join("; "),
+  });
+
+  await auth.api.changeEmail({
+    headers: sessionHeaders,
+    body: { newEmail, callbackURL: "/settings/account" },
+  });
+
+  expect(state.send).toHaveBeenCalledWith(
+    "/account/verification-email",
+    expect.objectContaining({ userId: signup.user.id }),
+  );
+  const emailRequest = state.send.mock.calls.at(-1);
+  const { url } = JSON.parse(emailRequest![1].body);
+  expect(url).toContain("/api/auth/verify-email?token=");
+  const updatedUser = state.database.user.find(
+    (user) => (user as { id: string }).id === signup.user.id,
+  ) as { email: string } | undefined;
+  expect(updatedUser?.email).toBe(email);
+});

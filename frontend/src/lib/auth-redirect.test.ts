@@ -6,9 +6,9 @@ describe("postAuthPath", () => {
   });
 
   it.each(["", "?next=", "?next=https://evil.example", "?next=//evil.example", "?next=/\\evil.example", "?next=settings"])(
-    "falls back to home for %j",
+    "falls back to create for %j",
     (search) => {
-      expect(postAuthPath(search)).toBe("/");
+      expect(postAuthPath(search)).toBe("/create");
     },
   );
 });

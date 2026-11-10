@@ -39,6 +39,7 @@
   },
   "user": {
     "creator": "Creator",
+    "accountProfile": "Account & profile",
     "signOut": "Sign out",
     "signingOut": "Signing out…",
     "signOutError": "Could not sign out. Please try again."

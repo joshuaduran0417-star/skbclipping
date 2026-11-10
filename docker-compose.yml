@@ -35,6 +35,7 @@ services:
     volumes:
       - ./frontend/src:/app/src
       - ./frontend/public:/app/public
+      - ./frontend/messages:/app/messages
       - ./frontend/prisma:/app/prisma
       - ./CHANGELOG.md:/app/CHANGELOG.md:ro
     environment:
@@ -97,6 +98,25 @@ services:
       timeout: 10s
       retries: 5
       start_period: 60s
+
+  # Optional public access through a Cloudflare Tunnel. The tunnel is outbound
+  # only and reaches the frontend over the private Compose network.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.10.7
+    container_name: supoclip-cloudflared
+    command:
+      [
+        "tunnel",
+        "--no-autoupdate",
+        "run",
+        "--token",
+        "${CLOUDFLARE_TUNNEL_TOKEN:-}",
+      ]
+    profiles: ["public"]
+    depends_on:
+      frontend:
+        condition: service_healthy
+    restart: unless-stopped
 
   backend:
     build:

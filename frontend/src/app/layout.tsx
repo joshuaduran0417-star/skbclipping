@@ -12,7 +12,7 @@ import { FeedbackButton } from "@/components/feedback-button";
 import { PostHogIdentity } from "@/components/posthog-identity";
 import { ThemeProvider } from "@/components/theme-provider";
 import { intlLocale } from "@/i18n/config";
-import { APP_STORE_ID, COMPANY_NAME, getSiteUrl, SITE_NAME } from "@/lib/site";
+import { COMPANY_NAME, getSiteUrl, SITE_NAME } from "@/lib/site";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -54,9 +54,6 @@ export async function generateMetadata(): Promise<Metadata> {
   category: t("category"),
   icons: {
     icon: "/icon.png",
-  },
-  itunes: {
-    appId: APP_STORE_ID,
   },
   openGraph: {
     title: t("title"),

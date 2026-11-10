@@ -209,7 +209,7 @@ The frontend uses the App Router and keeps most product pages client-driven.
 Key pages:
 
 - `/`
-- `/list`
+- `/library` (legacy `/list` redirects here)
 - `/tasks/[id]`
 - `/settings`
 - `/sign-in`

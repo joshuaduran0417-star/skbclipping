@@ -46,5 +46,11 @@
       "body": "Duración, subtítulos, encuadre, limpieza y B-roll ahora están en un solo menú. Recordamos tus elecciones, así que solo las configuras una vez."
     }
   },
+  "account-settings": {
+    "account": {
+      "title": "Administra tu cuenta",
+      "body": "Desde aquí puedes actualizar tu nombre y foto, solicitar un cambio de correo y cambiar tu contraseña. El correo solo cambia después de verificarlo."
+    }
+  },
   "skip": "Omitir"
 }

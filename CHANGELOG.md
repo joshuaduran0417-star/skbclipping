@@ -4,6 +4,15 @@ What changed in SKUBI CLIPPING for people using the product. Newest dates are fi
 
 Add a line here when a pull request changes something a user can see. Use **New**, **Improved**, **Fixed**, or **Under the hood**, describe the change in plain language, and link the pull request. Skip internal-only work, or fold it into one **Under the hood** line. Do not include customer names, email addresses, user IDs, or anything else private.
 
+## 2026-11-10
+
+- **Improved:** On phones, the profile menu now gives direct access to account settings and sign out, alongside search and theme controls. ([App shell](https://github.com/FujiwaraChoki/supoclip/blob/main/frontend/src/components/app/app-shell.tsx))
+- **Improved:** iPhone browsers no longer show an automatic App Store banner when someone visits the website. ([Site metadata](https://github.com/FujiwaraChoki/supoclip/blob/main/frontend/src/app/layout.tsx))
+- **Improved:** The generation library now uses `/library`; old `/list` links continue to redirect to it. ([Library route](https://github.com/FujiwaraChoki/supoclip/blob/main/frontend/src/app/library/page.tsx))
+- **Fixed:** Create and sign-in now open the generation screen directly, even if a browser has cached an old redirect from the homepage. ([Create screen](https://github.com/FujiwaraChoki/supoclip/blob/main/frontend/src/components/home-app.tsx))
+- **New:** Manage your display name, profile photo, sign-in email, and password from Settings. Email changes require verification, and password changes sign out other sessions. ([Account settings](https://github.com/FujiwaraChoki/supoclip/blob/main/frontend/src/components/account-settings.tsx))
+- **Improved:** Account & profile no longer takes up a card in Settings; it stays available from the profile menu. ([App shell](https://github.com/FujiwaraChoki/supoclip/blob/main/frontend/src/components/app/app-shell.tsx))
+
 ## 2026-11-08
 
 - **Fixed:** Uploading a video from the iPhone app no longer fails when sending the file takes longer than five minutes. ([#348](https://github.com/FujiwaraChoki/supoclip/pull/348))

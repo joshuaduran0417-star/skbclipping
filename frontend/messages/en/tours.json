@@ -46,5 +46,11 @@
       "body": "Length, captions, framing, cleanup, and B-roll are now in one menu. We remember your choices, so you only set them once."
     }
   },
+  "account-settings": {
+    "account": {
+      "title": "Manage your account",
+      "body": "Update your name and photo, request an email change, or change your password here. Your email changes only after you verify it."
+    }
+  },
   "skip": "Skip"
 }

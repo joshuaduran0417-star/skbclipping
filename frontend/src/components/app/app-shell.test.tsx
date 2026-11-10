@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -7,7 +7,7 @@ import { AppShell } from "./app-shell";
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/list",
+  usePathname: () => "/library",
   useRouter: () => ({ push: router.push, refresh: vi.fn(), replace: vi.fn() }),
 }));
 
@@ -48,6 +48,26 @@ function openPalette() {
   fireEvent.keyDown(window, { key: "k", metaKey: true });
 }
 
+it("routes app creation links to the dedicated create page", async () => {
+  render(<AppShell><p>Library</p></AppShell>, { wrapper: TooltipProvider });
+  const createLinks = await screen.findAllByRole("link", { name: "Create" });
+  const newGenerationLinks = await screen.findAllByRole("link", { name: /New generation/ });
+  expect(createLinks.length).toBeGreaterThan(0);
+  expect(newGenerationLinks.length).toBeGreaterThan(0);
+  for (const link of [...createLinks, ...newGenerationLinks]) {
+    expect(link).toHaveAttribute("href", "/create");
+  }
+});
+
+it("keeps account settings and sign out available from the mobile profile menu", async () => {
+  render(<AppShell><p>Library</p></AppShell>, { wrapper: TooltipProvider });
+  fireEvent.keyDown(await screen.findByRole("button", { name: "Account & profile" }), { key: "Enter" });
+
+  const menu = await screen.findByRole("menu");
+  expect(within(menu).getByRole("menuitem", { name: "Account & profile" })).toHaveAttribute("href", "/settings/account");
+  expect(within(menu).getByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();
+});
+
 it("offers a shortcut to each workflow in the command palette", async () => {
   openPalette();
   expect(await screen.findByRole("option", { name: /New series/ })).toBeInTheDocument();
@@ -58,7 +78,7 @@ it("offers a shortcut to each workflow in the command palette", async () => {
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "recap" } });
   expect(screen.getAllByRole("option")).toHaveLength(1);
   fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
-  expect(router.push).toHaveBeenCalledWith("/?workflow=recap");
+  expect(router.push).toHaveBeenCalledWith("/create?workflow=recap");
 });
 
 it("leaves the shortcuts out when workflows are not enabled", async () => {

@@ -71,6 +71,11 @@ export const FEATURE_TOURS: readonly FeatureTour[] = [
     releasedAt: "2026-11-06T00:00:00Z",
     steps: [{ target: "composer-settings", message: "settings", side: "top" }],
   },
+  {
+    id: "account-settings",
+    releasedAt: "2026-11-10T00:00:00Z",
+    steps: [{ target: "account-settings-link", message: "account", side: "bottom" }],
+  },
 ];
 
 export function isFeatureTourId(value: unknown): value is string {

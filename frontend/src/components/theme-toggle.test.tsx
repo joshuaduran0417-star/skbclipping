@@ -62,7 +62,7 @@ it("switches to light when the app starts dark", async () => {
 });
 
 it("starts dark across the site even when the system prefers dark", () => {
-  navigation.pathname = "/list";
+  navigation.pathname = "/library";
   render(<ThemeProvider><span /></ThemeProvider>);
   expect(document.documentElement).toHaveClass("dark");
 });

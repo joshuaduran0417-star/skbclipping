@@ -27,6 +27,20 @@ async function sendPasswordResetEmail(userId: string, url: string) {
   }
 }
 
+async function sendVerificationEmail(userId: string, url: string) {
+  const response = await fetchBackend("/account/verification-email", {
+    method: "POST",
+    userId,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url }),
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error(`Verification email delivery failed (${response.status})`);
+  }
+}
+
 const trustedOrigins = getAuthTrustedOrigins({
   NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
   BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
@@ -51,6 +65,13 @@ export const auth = betterAuth({
         input: false,
       },
     },
+    changeEmail: {
+      enabled: true,
+      updateEmailWithoutVerification: false,
+      sendChangeEmailConfirmation: async ({ user, url }) => {
+        await sendVerificationEmail(user.id, url);
+      },
+    },
   },
   trustedOrigins,
   emailVerification: {
@@ -58,17 +79,8 @@ export const auth = betterAuth({
     sendOnSignIn: false,
     expiresIn: 3600,
     sendVerificationEmail: async ({ user, url }) => {
-      const response = await fetchBackend("/account/verification-email", {
-        method: "POST",
-        userId: user.id,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url }),
-        cache: "no-store",
-      });
-      if (!response.ok) {
-        // Do not log the verification URL or token.
-        throw new Error(`Verification email delivery failed (${response.status})`);
-      }
+      // Do not log the verification URL or token.
+      await sendVerificationEmail(user.id, url);
     },
   },
   emailAndPassword: {

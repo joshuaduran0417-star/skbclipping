@@ -39,6 +39,7 @@
   },
   "user": {
     "creator": "Kreator",
+    "accountProfile": "Akun & profil",
     "signOut": "Keluar",
     "signingOut": "Sedang keluar…",
     "signOutError": "Tidak bisa keluar. Coba lagi, ya."

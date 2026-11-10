@@ -54,7 +54,7 @@ Additional behavior:
 
 If landing-only mode is enabled, the homepage can act more like a marketing shell than the full product workspace.
 
-### Task List: `/list`
+### Library: `/library`
 
 The task list is the user’s history and control center.
 

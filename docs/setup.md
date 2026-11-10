@@ -108,6 +108,7 @@ You should see these services:
 - `supoclip-frontend`
 - `supoclip-backend`
 - `supoclip-worker`
+- `supoclip-ai-worker`
 - `supoclip-postgres`
 - `supoclip-redis`
 
@@ -129,14 +130,60 @@ already uses port `8000` or `5432`, set `BACKEND_PORT` or `POSTGRES_PORT` in
 reach the backend.
 
 For production, preserve the port your reverse proxy uses (for example,
-`FRONTEND_PORT=3001`). The public web origin for SKUBI CLIPPING is
-`https://skubi-clipping-studios.onrender.com`; set `NEXT_PUBLIC_APP_URL` and
-`BETTER_AUTH_URL` to that origin, and include it in the backend's
-`CORS_ORIGINS`. `NEXT_PUBLIC_API_URL` must still point to the separately
-deployed backend API; the web origin is not an API URL unless that service is
-explicitly configured to serve both. For local custom ports, keep those URLs
-and origins matched to the local port. Changing `NEXT_PUBLIC_*` values for a
-production image requires rebuilding the frontend.
+`FRONTEND_PORT=3001`). Set `NEXT_PUBLIC_APP_URL` and `BETTER_AUTH_URL` to your
+public web origin. Set `NEXT_PUBLIC_API_URL` to the backend's public URL when
+the browser must reach the backend directly, and include the web origin in the
+backend's `CORS_ORIGINS`. With the Cloudflare Tunnel setup below, the frontend
+proxies backend requests over the private Compose network, so keep the backend
+private. For local custom ports, keep URLs and origins matched to the local
+port. Changing `NEXT_PUBLIC_*` values for a production image requires
+rebuilding the frontend.
+
+### Expose a local installation with Cloudflare Tunnel
+
+This option makes the app running on your own computer reachable from the
+internet without opening inbound router or firewall ports. It is not a hosted
+server: the computer, Docker, the database, and the workers must stay online
+for the site and processing to work.
+
+1. Add your domain to Cloudflare and configure a named Tunnel with these public
+   hostnames and private Compose services:
+   - `skbclipping.com` → `http://frontend:3107`
+   - `api.skbclipping.com` → `http://backend:8000`
+   Do not change the registrar's nameservers until both hostnames are configured.
+2. Save the Tunnel token as `CLOUDFLARE_TUNNEL_TOKEN` in `.env`. Never commit or
+   share the token.
+3. Set `NEXT_PUBLIC_APP_URL` and `BETTER_AUTH_URL` to
+   `https://skbclipping.com`, set `NEXT_PUBLIC_API_URL` to
+   `https://api.skbclipping.com`, and add `https://skbclipping.com` to
+   `CORS_ORIGINS`. Keep any local origins you still use.
+4. Recreate the frontend so it uses the public URLs, then start the optional
+   tunnel connector:
+
+   ```bash
+   docker compose up -d --build frontend
+   docker compose --profile public up -d cloudflared
+   docker compose logs -f cloudflared
+   ```
+
+The `public` profile only starts the Tunnel connector; the default local stack
+does not expose itself to the internet. The API hostname is needed for browser
+uploads; the backend remains bound to loopback on the Mac and is reached by the
+tunnel over the private Compose network. Cloudflare DNS and both Tunnel
+hostnames must be configured before changing nameservers. If you want
+`www.skbclipping.com` to use the main domain, create a Redirect Rule for only
+`www.skbclipping.com/` to `https://skbclipping.com/`. Do not redirect
+`skbclipping.com/` to `/list`: the root is the Create screen for signed-in users,
+and the app also has a dedicated `/create` route. Registration is controlled by
+`DISABLE_SIGN_UP`.
+
+Cloudflare Free limits proxied request bodies to [100 MB](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/#upload-limits).
+Browser video uploads larger than that will fail even though the app's own
+upload limit is higher; YouTube URL processing does not use browser uploads.
+
+If sign-ups remain enabled, anyone can create an account and submit work to
+your computer. Monitor the queue, storage, and resource use, and disable
+sign-ups when you do not want new users.
 
 ## What Docker Starts
 
@@ -172,7 +219,9 @@ amd64, so GPU machines should keep `BACKEND_PLATFORM=linux/amd64`. Native
 arm64 images are best-effort: this does not publish a multi-arch image and
 does not add Apple GPU acceleration.
 
-The default Compose stack contains five services:
+The default Compose stack contains the frontend, backend, two workers,
+PostgreSQL, and Redis. The optional `cloudflared` connector starts only with
+the `public` profile.
 
 - `frontend`
   - Next.js application on port `3107`

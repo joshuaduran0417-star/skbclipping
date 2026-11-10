@@ -46,5 +46,11 @@
       "body": "Durasi, teks, pembingkaian, pembersihan, dan B-roll kini ada dalam satu menu. Kami mengingat pilihanmu, jadi cukup diatur sekali."
     }
   },
+  "account-settings": {
+    "account": {
+      "title": "Kelola akunmu",
+      "body": "Perbarui nama dan foto, minta perubahan email, atau ubah kata sandi di sini. Email hanya berubah setelah diverifikasi."
+    }
+  },
   "skip": "Lewati"
 }

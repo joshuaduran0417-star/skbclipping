@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight, Bot, ChartColumn, CornerDownLeft, Film, ListChecks, ListOrdered, LogOut, Play, Plus, Search, Settings, Share2, Shield, Sparkles, Target,
+  ArrowRight, Bot, ChartColumn, CornerDownLeft, Film, ListChecks, ListOrdered, LogOut, Play, Plus, Search, Settings, Share2, Shield, Sparkles, Target, UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import { signOut, useSession } from "@/lib/auth-client";
@@ -23,6 +23,8 @@ import { availableWorkflows, useWorkflowsInfo } from "@/components/workflow-pick
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Kbd } from "@/components/ui/kbd";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 // `mobile: false` keeps an item out of the five-slot mobile tab bar.
@@ -30,12 +32,12 @@ import { cn } from "@/lib/utils";
 type NavItem = { href: string; labelKey: "create" | "library" | "social" | "analytics" | "agents" | "settings"; icon: typeof Film; match: (path: string) => boolean; mobile?: boolean; social?: boolean };
 
 const NAV: NavItem[] = [
-  { href: "/", labelKey: "create", icon: Sparkles, match: (p) => p === "/" },
-  { href: "/list", labelKey: "library", icon: Film, match: (p) => p.startsWith("/list") || p.startsWith("/tasks") },
+  { href: "/create", labelKey: "create", icon: Sparkles, match: (p) => p === "/create" },
+  { href: "/library", labelKey: "library", icon: Film, match: (p) => p.startsWith("/library") || p.startsWith("/list") || p.startsWith("/tasks") },
   { href: "/settings/social", labelKey: "social", icon: Share2, match: (p) => p.startsWith("/settings/social"), social: true },
   { href: "/analytics", labelKey: "analytics", icon: ChartColumn, match: (p) => p.startsWith("/analytics"), social: true },
   { href: "/settings/api-keys", labelKey: "agents", icon: Bot, match: (p) => p.startsWith("/settings/api-keys"), mobile: false },
-  { href: "/settings", labelKey: "settings", icon: Settings, match: (p) => p === "/settings" },
+  { href: "/settings", labelKey: "settings", icon: Settings, match: (p) => p === "/settings" || p.startsWith("/settings/account") },
 ];
 
 function initials(name?: string | null, email?: string | null) {
@@ -67,7 +69,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       const typing = target?.closest("input, textarea, select, [contenteditable=true], [role=dialog]");
       if (!typing && !event.metaKey && !event.ctrlKey && !event.altKey && event.key.toLowerCase() === "n") {
         event.preventDefault();
-        router.push("/");
+        router.push("/create");
       }
     };
     window.addEventListener("keydown", onKey);
@@ -93,12 +95,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           compact ? "w-16 items-center px-2" : "w-60 px-3",
         )}
       >
-        <Link href="/" className={cn("flex h-14 items-center gap-2 font-display text-lg font-bold tracking-tight", compact ? "justify-center" : "px-2")}>
+        <Link href="/create" className={cn("flex h-14 items-center gap-2 font-display text-lg font-bold tracking-tight", compact ? "justify-center" : "px-2")}>
           <Image src="/logo.png" alt="" width={24} height={24} className="size-6" priority />
           {!compact && "SKUBI CLIPPING"}
         </Link>
 
-        <SidebarLink compact={compact} href="/" label={t("nav.newGeneration")} shortcut="N" className="mb-4 mt-1 bg-foreground text-background hover:bg-foreground/90 hover:text-background">
+        <SidebarLink compact={compact} href="/create" label={t("nav.newGeneration")} shortcut="N" className="mb-4 mt-1 bg-foreground text-background hover:bg-foreground/90 hover:text-background">
           <Plus className="size-4" />
         </SidebarLink>
 
@@ -135,15 +137,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className={cn(user && "flex min-w-0 flex-1 flex-col", user && !immersive && "pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0")}>
         {user && !immersive ? <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/80 px-4 backdrop-blur md:hidden">
-          <Link href="/" className="flex items-center gap-2 font-display text-lg font-bold tracking-tight">
-            <Image src="/logo.png" alt="" width={22} height={22} className="size-[22px]" />SKUBI CLIPPING
+          <Link href="/create" aria-label="SKUBI CLIPPING" className="flex shrink-0 items-center gap-2 whitespace-nowrap font-display text-lg font-bold tracking-tight">
+            <Image src="/logo.png" alt="" width={22} height={22} className="size-[22px]" />
+            <span className="hidden min-[400px]:inline">SKUBI CLIPPING</span>
           </Link>
           <div className="flex items-center gap-1">
             <Announcements key={user.id} userId={user.id} compact />
-            <ThemeToggle tooltipSide="bottom" className="rounded-lg p-2 hover:bg-accent [&_svg]:size-5" />
+            <MobileUserMenu user={user} />
             <button type="button" onClick={() => setPaletteOpen(true)} aria-label={t("search.generations")} className="rounded-lg p-2 text-muted-foreground hover:bg-accent">
               <Search className="size-5" />
             </button>
+            <ThemeToggle tooltipSide="bottom" className="rounded-lg p-2 hover:bg-accent [&_svg]:size-5" />
           </div>
         </header> : null}
         {children}
@@ -229,17 +233,17 @@ function UsageCard({ billing }: { billing: NonNullable<ReturnType<typeof useBill
 
 function UserRow({ compact, name, email }: { compact: boolean; name?: string | null; email?: string | null }) {
   const t = useTranslations("shell");
-  const [signingOut, setSigningOut] = useState(false);
-  const handleSignOut = async () => {
-    setSigningOut(true);
-    try { await signOut(); resetAnalytics(); window.location.assign("/sign-in"); }
-    catch { toast.error(t("user.signOutError")); setSigningOut(false); }
-  };
+  const { handleSignOut, signingOut } = useSignOutAction();
   return (
     <div className={cn("flex items-center gap-2 rounded-lg", compact ? "flex-col" : "px-1.5 py-1")}>
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand to-amber-400 text-xs font-semibold text-white">
+      <Link
+        href="/settings/account"
+        aria-label={t("user.accountProfile")}
+        data-tour="account-settings-link"
+        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand to-amber-400 text-xs font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
         {initials(name, email)}
-      </span>
+      </Link>
       {!compact && (
         <div className="min-w-0 flex-1 leading-tight">
           <p className="truncate text-sm font-medium">{name || t("user.creator")}</p>
@@ -258,6 +262,67 @@ function UserRow({ compact, name, email }: { compact: boolean; name?: string | n
       </Tooltip>
     </div>
   );
+}
+
+function MobileUserMenu({ user }: { user: NonNullable<ReturnType<typeof useSession>["data"]>["user"] }) {
+  const t = useTranslations("shell");
+  const { handleSignOut, signingOut } = useSignOutAction();
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={t("user.accountProfile")}
+          data-tour="account-settings-link"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Avatar className="size-8">
+            {user.image && <AvatarImage src={user.image} alt="" />}
+            <AvatarFallback className="bg-gradient-to-br from-brand to-amber-400 text-xs font-semibold text-white">
+              {initials(user.name, user.email)}
+            </AvatarFallback>
+          </Avatar>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" side="bottom" className="w-56">
+        <div className="px-2 py-1.5">
+          <p className="truncate text-sm font-medium">{user.name || t("user.creator")}</p>
+          <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+        </div>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href="/settings/account">
+            <UserRound />
+            {t("user.accountProfile")}
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" disabled={signingOut} onSelect={() => void handleSignOut()}>
+          <LogOut />
+          {signingOut ? t("user.signingOut") : t("user.signOut")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function useSignOutAction() {
+  const t = useTranslations("shell");
+  const [signingOut, setSigningOut] = useState(false);
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await signOut();
+      resetAnalytics();
+      window.location.assign("/sign-in");
+    } catch {
+      toast.error(t("user.signOutError"));
+      setSigningOut(false);
+    }
+  };
+
+  return { handleSignOut, signingOut };
 }
 
 type PaletteEntry = { id: string; label: string; hint?: string; href: string; icon: typeof Film; generation?: GenerationSummary };
@@ -293,11 +358,11 @@ function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (
     const q = query.trim().toLowerCase();
     const offered = availableWorkflows(workflowsInfo);
     const actions: PaletteEntry[] = [
-      { id: "new", label: t("nav.newGeneration"), hint: t("palette.newHint"), href: "/", icon: Plus },
+      { id: "new", label: t("nav.newGeneration"), hint: t("palette.newHint"), href: "/create", icon: Plus },
       ...WORKFLOW_SHORTCUTS.filter((shortcut) => offered.has(shortcut.id)).map((shortcut) => ({
-        id: `new-${shortcut.id}`, label: tHome(`palette.${shortcut.id}`), href: `/?workflow=${shortcut.id}`, icon: shortcut.icon,
+        id: `new-${shortcut.id}`, label: tHome(`palette.${shortcut.id}`), href: `/create?workflow=${shortcut.id}`, icon: shortcut.icon,
       })),
-      { id: "library", label: t("palette.library"), href: "/list", icon: Film },
+      { id: "library", label: t("palette.library"), href: "/library", icon: Film },
       ...(socialAccess === true ? [{ id: "social", label: t("palette.social"), hint: t("palette.socialHint"), href: "/settings/social", icon: Share2 },
       { id: "analytics", label: t("nav.analytics"), hint: t("palette.analyticsHint"), href: "/analytics", icon: ChartColumn }] : []),
       { id: "keys", label: t("nav.agents"), hint: t("palette.agentsHint"), href: "/settings/api-keys", icon: Bot },

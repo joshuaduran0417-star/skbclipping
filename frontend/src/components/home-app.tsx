@@ -234,10 +234,10 @@ export default function HomeApp() {
 
   const requestedWorkflow = searchParams.get("workflow");
   useEffect(() => {
-    // "/?workflow=series" from the command palette: pick it, then tidy the address bar.
+    // "/create?workflow=series" from the command palette: pick it, then tidy the address bar.
     if (!isWorkflow(requestedWorkflow)) return;
     setWorkflow(requestedWorkflow);
-    router.replace("/", { scroll: false });
+    router.replace("/create", { scroll: false });
   }, [requestedWorkflow, router]);
 
   useEffect(() => {
@@ -1407,7 +1407,7 @@ export default function HomeApp() {
           <div className="mb-4 flex items-end justify-between">
             <h2 id="recent-heading" className="font-display text-lg font-bold tracking-tight">{t("recent")}</h2>
             {recent && recent.length > 0 && (
-              <Link href="/list" className="group flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+              <Link href="/library" className="group flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
                 {t("viewLibrary")}<ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
               </Link>
             )}
