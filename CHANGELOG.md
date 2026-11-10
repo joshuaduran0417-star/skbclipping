@@ -12,6 +12,7 @@ Add a line here when a pull request changes something a user can see. Use **New*
 - **Fixed:** Create and sign-in now open the generation screen directly, even if a browser has cached an old redirect from the homepage. ([Create screen](https://github.com/FujiwaraChoki/supoclip/blob/main/frontend/src/components/home-app.tsx))
 - **New:** Manage your display name, profile photo, sign-in email, and password from Settings. Email changes require verification, and password changes sign out other sessions. ([Account settings](https://github.com/FujiwaraChoki/supoclip/blob/main/frontend/src/components/account-settings.tsx))
 - **Improved:** Account & profile no longer takes up a card in Settings; it stays available from the profile menu. ([App shell](https://github.com/FujiwaraChoki/supoclip/blob/main/frontend/src/components/app/app-shell.tsx))
+- **Fixed:** The MCP server starts correctly again, and backend logs recognize requests from the iPhone app. ([MCP server](https://github.com/FujiwaraChoki/supoclip/blob/main/mcp/src/supoclip_mcp/server.py))
 
 ## 2026-11-08
 

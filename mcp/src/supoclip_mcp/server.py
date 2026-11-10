@@ -40,14 +40,14 @@ try:  # Python 3.10 lacks typing.Literal niceties only in edge cases; import is 
 except ImportError:  # pragma: no cover
     from typing_extensions import Literal  # type: ignore
 
-from .client import AuthNotConfiguredError, SKUBI CLIPPINGClient, SKUBI CLIPPINGError
+from .client import AuthNotConfiguredError, SupoclipClient, SupoclipError
 from .config import load_settings
 
 SETTINGS = load_settings()
-CLIENT = SKUBI CLIPPINGClient(SETTINGS)
+CLIENT = SupoclipClient(SETTINGS)
 
 
-class SKUBI CLIPPINGApiKeyVerifier:
+class SupoclipApiKeyVerifier:
     """Validate MCP Bearer tokens against the configured SKUBI CLIPPING backend."""
 
     def __init__(self, api_url: str, timeout: float) -> None:
@@ -103,7 +103,7 @@ def _build_mcp() -> FastMCP:
             resource_server_url=public_url,
             required_scopes=["supoclip"],
         )
-        token_verifier = SKUBI CLIPPINGApiKeyVerifier(SETTINGS.api_url, SETTINGS.timeout)
+        token_verifier = SupoclipApiKeyVerifier(SETTINGS.api_url, SETTINGS.timeout)
 
     return FastMCP(
         "supoclip_mcp",
@@ -147,10 +147,10 @@ def _json(data: object) -> str:
     return json.dumps(data, indent=2, default=str, ensure_ascii=False)
 
 
-def _client() -> SKUBI CLIPPINGClient:
+def _client() -> SupoclipClient:
     access_token = get_access_token()
     if access_token and access_token.token:
-        return SKUBI CLIPPINGClient(
+        return SupoclipClient(
             replace(
                 SETTINGS,
                 api_key=access_token.token,
@@ -170,7 +170,7 @@ def tool_errors(func: Callable[..., Awaitable[str]]) -> Callable[..., Awaitable[
             return await func(*args, **kwargs)
         except AuthNotConfiguredError as exc:
             return f"Error: {exc}"
-        except SKUBI CLIPPINGError as exc:
+        except SupoclipError as exc:
             return f"Error: {exc}"
         except Exception as exc:  # pragma: no cover - defensive
             return f"Error: unexpected {type(exc).__name__}: {exc}"
@@ -205,7 +205,7 @@ def _workflow_fields(workflow: str, topic: str, part_count: int, instructions: s
     """
     workflow = (workflow or "highlights").strip().lower()
     if workflow not in WORKFLOWS:
-        raise SKUBI CLIPPINGError("workflow must be highlights, series, topic, recap or trailer.")
+        raise SupoclipError("workflow must be highlights, series, topic, recap or trailer.")
 
     fields: dict = {} if workflow == "highlights" else {"workflow": workflow}
     cleaned_topic = _normalize_text(topic, keep_newlines=False)
@@ -214,23 +214,23 @@ def _workflow_fields(workflow: str, topic: str, part_count: int, instructions: s
             len(cleaned_topic) >= TOPIC_MIN_CHARS or _ONE_CHARACTER_WORD.match(cleaned_topic)
         )
         if not searchable:
-            raise SKUBI CLIPPINGError("topic is required for workflow='topic': name the subject to look for, e.g. 'pricing'.")
+            raise SupoclipError("topic is required for workflow='topic': name the subject to look for, e.g. 'pricing'.")
         if len(cleaned_topic) > TOPIC_MAX_CHARS:
-            raise SKUBI CLIPPINGError(f"topic must be at most {TOPIC_MAX_CHARS} characters.")
+            raise SupoclipError(f"topic must be at most {TOPIC_MAX_CHARS} characters.")
         fields["workflow_options"] = {"topic": cleaned_topic}
     elif cleaned_topic:
-        raise SKUBI CLIPPINGError("topic is only used with workflow='topic'.")
+        raise SupoclipError("topic is only used with workflow='topic'.")
 
     if part_count:
         if workflow != "series":
-            raise SKUBI CLIPPINGError("part_count is only used with workflow='series'.")
+            raise SupoclipError("part_count is only used with workflow='series'.")
         if not SERIES_MIN_PARTS <= part_count <= SERIES_MAX_PARTS:
-            raise SKUBI CLIPPINGError("part_count must be 0 (auto) or 2 to 10.")
+            raise SupoclipError("part_count must be 0 (auto) or 2 to 10.")
         fields["workflow_options"] = {"part_count": int(part_count)}
 
     cleaned_instructions = _normalize_text(instructions, keep_newlines=True)
     if len(cleaned_instructions) > INSTRUCTIONS_MAX_CHARS:
-        raise SKUBI CLIPPINGError(f"instructions must be at most {INSTRUCTIONS_MAX_CHARS} characters.")
+        raise SupoclipError(f"instructions must be at most {INSTRUCTIONS_MAX_CHARS} characters.")
     if cleaned_instructions:
         fields["instructions"] = cleaned_instructions
     return fields
@@ -501,10 +501,10 @@ async def supoclip_create_clip_task(
     """
     cleaned_url = (url or "").strip()
     if len(cleaned_url) < 4:
-        raise SKUBI CLIPPINGError("url is required. Pass a YouTube URL or direct video URL.")
+        raise SupoclipError("url is required. Pass a YouTube URL or direct video URL.")
 
     if clip_length not in {"auto", "short", "medium", "long"}:
-        raise SKUBI CLIPPINGError("clip_length must be auto, short, medium, or long")
+        raise SupoclipError("clip_length must be auto, short, medium, or long")
 
     workflow_fields = _workflow_fields(workflow, topic, part_count, instructions)
 

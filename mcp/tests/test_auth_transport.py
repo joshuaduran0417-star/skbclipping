@@ -20,7 +20,7 @@ def test_http_initialization_requires_a_valid_supoclip_api_key(monkeypatch):
     async def valid_key(self, token):
         return token == "sk_transport_test_key"
 
-    monkeypatch.setattr(server.SKUBI CLIPPINGApiKeyVerifier, "_is_valid_key", valid_key)
+    monkeypatch.setattr(server.SupoclipApiKeyVerifier, "_is_valid_key", valid_key)
     mcp = server._build_mcp()
     payload = {
         "jsonrpc": "2.0",

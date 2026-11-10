@@ -78,7 +78,7 @@ def workflows_for_all():
     [
         ({}, "web"),
         ({"x-supoclip-client": "ios"}, "ios"),
-        ({"X-SKUBI CLIPPING-Client": " iOS "}, "ios"),
+        ({"X-Supoclip-Client": " iOS "}, "ios"),
         ({"x-supoclip-client": "web"}, "web"),
         ({"x-supoclip-client": "android"}, "web"),
         ({"authorization": "Bearer sk_test"}, "web"),
