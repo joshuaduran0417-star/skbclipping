@@ -1,0 +1,19 @@
+{
+  "metaTitle": "Novidades do SKUBI CLIPPING",
+  "metaDescription": "Novos recursos, melhorias e correções do SKUBI CLIPPING, do recorte na Twitch e na Kick aos preços e ao editor.",
+  "ogTitle": "Novidades do SKUBI CLIPPING",
+  "ogDescription": "O que mudou no SKUBI CLIPPING para quem usa o produto. As atualizações mais recentes vêm primeiro.",
+  "eyebrow": "Atualizações",
+  "title": "Novidades",
+  "intro": "O que mudou para quem usa o SKUBI CLIPPING. As atualizações mais recentes vêm primeiro.",
+  "hostedApp": "App hospedado",
+  "startClipping": "Comece a criar clipes",
+  "relatedChange": "Alteração relacionada {label}",
+  "viewOnGitHub": "Ver o changelog no GitHub",
+  "categories": {
+    "new": "Novo",
+    "improved": "Melhorado",
+    "fixed": "Corrigido",
+    "underTheHood": "Nos bastidores"
+  }
+}
