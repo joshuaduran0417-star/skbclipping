@@ -59,13 +59,24 @@ it("routes app creation links to the dedicated create page", async () => {
   }
 });
 
-it("keeps account settings and sign out available from the mobile profile menu", async () => {
+it("keeps account settings and sign out available from the profile menu", async () => {
   render(<AppShell><p>Library</p></AppShell>, { wrapper: TooltipProvider });
-  fireEvent.keyDown(await screen.findByRole("button", { name: "Account & profile" }), { key: "Enter" });
+  fireEvent.keyDown(screen.getAllByTestId("profile-menu-trigger")[0], { key: "Enter" });
 
   const menu = await screen.findByRole("menu");
+  expect(within(menu).getByText("Ada")).toBeInTheDocument();
+  expect(within(menu).getByText("ada@example.com")).toBeInTheDocument();
   expect(within(menu).getByRole("menuitem", { name: "Account & profile" })).toHaveAttribute("href", "/settings/account");
   expect(within(menu).getByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();
+});
+
+it("shows search, theme, and the profile menu in the desktop header", () => {
+  render(<AppShell><p>Library</p></AppShell>, { wrapper: TooltipProvider });
+
+  const searchButtons = screen.getAllByRole("button", { name: "Search generations" });
+  expect(searchButtons.length).toBeGreaterThan(1);
+  expect(screen.getAllByTestId("profile-menu-trigger")).toHaveLength(2);
+  expect(screen.getAllByRole("button", { name: "Switch light/dark theme" }).length).toBeGreaterThan(1);
 });
 
 it("offers a shortcut to each workflow in the command palette", async () => {

@@ -131,11 +131,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="mt-auto w-full space-y-2 pb-3">
           <Announcements key={user.id} userId={user.id} compact={compact} className="w-full" />
           {!compact && billing?.monetization_enabled && <UsageCard billing={billing} />}
-          <UserRow compact={compact} name={user.name} email={user.email} />
         </div>
       </aside> : null}
 
       <div className={cn(user && "flex min-w-0 flex-1 flex-col", user && !immersive && "pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0")}>
+        {user && !immersive ? <header className="sticky top-0 z-30 hidden h-14 items-center justify-end gap-1 border-b bg-background/80 px-4 backdrop-blur md:flex">
+          <ThemeToggle tooltipSide="bottom" className="rounded-lg p-2 hover:bg-accent [&_svg]:size-5" />
+          <button type="button" onClick={() => setPaletteOpen(true)} aria-label={t("search.generations")} className="rounded-lg p-2 text-muted-foreground hover:bg-accent">
+            <Search className="size-5" />
+          </button>
+          <ProfileMenu user={user} />
+        </header> : null}
         {user && !immersive ? <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/80 px-4 backdrop-blur md:hidden">
           <Link href="/create" aria-label="SKUBI CLIPPING" className="flex shrink-0 items-center gap-2 whitespace-nowrap font-display text-lg font-bold tracking-tight">
             <Image src="/logo.png" alt="" width={22} height={22} className="size-[22px]" />
@@ -143,11 +149,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
           <div className="flex items-center gap-1">
             <Announcements key={user.id} userId={user.id} compact />
-            <MobileUserMenu user={user} />
+            <ThemeToggle tooltipSide="bottom" className="rounded-lg p-2 hover:bg-accent [&_svg]:size-5" />
             <button type="button" onClick={() => setPaletteOpen(true)} aria-label={t("search.generations")} className="rounded-lg p-2 text-muted-foreground hover:bg-accent">
               <Search className="size-5" />
             </button>
-            <ThemeToggle tooltipSide="bottom" className="rounded-lg p-2 hover:bg-accent [&_svg]:size-5" />
+            <ProfileMenu user={user} />
           </div>
         </header> : null}
         {children}
@@ -231,40 +237,7 @@ function UsageCard({ billing }: { billing: NonNullable<ReturnType<typeof useBill
   );
 }
 
-function UserRow({ compact, name, email }: { compact: boolean; name?: string | null; email?: string | null }) {
-  const t = useTranslations("shell");
-  const { handleSignOut, signingOut } = useSignOutAction();
-  return (
-    <div className={cn("flex items-center gap-2 rounded-lg", compact ? "flex-col" : "px-1.5 py-1")}>
-      <Link
-        href="/settings/account"
-        aria-label={t("user.accountProfile")}
-        data-tour="account-settings-link"
-        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand to-amber-400 text-xs font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {initials(name, email)}
-      </Link>
-      {!compact && (
-        <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-sm font-medium">{name || t("user.creator")}</p>
-          <p className="truncate text-xs text-muted-foreground">{email}</p>
-        </div>
-      )}
-      <ThemeToggle tooltipSide={compact ? "right" : "top"} />
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button type="button" onClick={() => void handleSignOut()} disabled={signingOut} aria-label={t("user.signOut")}
-            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground disabled:opacity-50">
-            <LogOut className="size-4" />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side={compact ? "right" : "top"}>{signingOut ? t("user.signingOut") : t("user.signOut")}</TooltipContent>
-      </Tooltip>
-    </div>
-  );
-}
-
-function MobileUserMenu({ user }: { user: NonNullable<ReturnType<typeof useSession>["data"]>["user"] }) {
+function ProfileMenu({ user }: { user: NonNullable<ReturnType<typeof useSession>["data"]>["user"] }) {
   const t = useTranslations("shell");
   const { handleSignOut, signingOut } = useSignOutAction();
 
@@ -275,6 +248,7 @@ function MobileUserMenu({ user }: { user: NonNullable<ReturnType<typeof useSessi
           type="button"
           aria-label={t("user.accountProfile")}
           data-tour="account-settings-link"
+          data-testid="profile-menu-trigger"
           className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Avatar className="size-8">
