@@ -665,7 +665,7 @@ class TaskService(ClipEditingMixin):
                 should_cancel=should_cancel,
                 performance_context=performance_context,
                 clip_length=clip_length,
-                max_clips=max_clips,
+                **({"max_clips": max_clips} if max_clips is not None else {}),
                 checkpoint=checkpoint,
                 checkpoint_callback=save_checkpoint,
                 **workflow_kwargs,
