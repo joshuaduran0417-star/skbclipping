@@ -1,6 +1,7 @@
 {
   "nav": {
     "create": "创建",
+    "live": "直播",
     "library": "素材库",
     "social": "社交",
     "analytics": "数据分析",
@@ -25,7 +26,8 @@
     "social": "社交账号",
     "socialHint": "连接 YouTube、TikTok 和 Instagram",
     "analyticsHint": "已发布短片的表现",
-    "agentsHint": "API 密钥与 MCP"
+    "agentsHint": "API 密钥与 MCP",
+    "liveHint": "录制直播并在直播期间获取 AI 片段"
   },
   "usage": {
     "pickPlan": "选择套餐，开始剪辑",

@@ -266,6 +266,10 @@ class TaskService(ClipEditingMixin):
             >= self.config.processing_task_timeout_seconds
         )
 
+    def is_stale_task_candidate(self, task: Dict[str, Any]) -> bool:
+        """Return whether a task needs the existing stale-job reconciliation check."""
+        return self._is_stale_queued_task(task) or self._is_stale_processing_task(task)
+
     @staticmethod
     def _task_age_seconds(task: Dict[str, Any]) -> float:
         """Seconds since the task's last update (or creation)."""
@@ -482,6 +486,7 @@ class TaskService(ClipEditingMixin):
         clip_ready_callback: Optional[Callable] = None,
         cleanup_settings: Optional[Dict[str, Any]] = None,
         clip_length: str = "auto",
+        max_clips: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
         Process a task: download video, analyze, create clips.
@@ -660,6 +665,7 @@ class TaskService(ClipEditingMixin):
                 should_cancel=should_cancel,
                 performance_context=performance_context,
                 clip_length=clip_length,
+                **({"max_clips": max_clips} if max_clips is not None else {}),
                 checkpoint=checkpoint,
                 checkpoint_callback=save_checkpoint,
                 **workflow_kwargs,

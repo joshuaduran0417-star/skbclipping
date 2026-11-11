@@ -52,5 +52,11 @@
       "body": "Hier kannst du Namen und Foto aktualisieren, eine E-Mail-Änderung anfordern oder dein Passwort ändern. Die E-Mail wird erst nach der Bestätigung geändert."
     }
   },
+  "live-streaming": {
+    "source": {
+      "title": "Clips schon während des Livestreams",
+      "body": "Füge einen öffentlichen YouTube-Live-, Twitch- oder Kick-Link ein und wähle Analyseintervall und Clipanzahl. Die KI verarbeitet jeden Abschnitt und fertige Clips erscheinen hier."
+    }
+  },
   "skip": "Überspringen"
 }

@@ -30,6 +30,7 @@ describe("feature tours", () => {
 
   it("doesn't repeat what an earlier tour already explained", () => {
     expect(dueTours(BEFORE, ["workflows"])).toEqual([
+      expect.objectContaining({ id: "live-streaming" }),
       expect.objectContaining({ id: "account-settings" }),
     ]);
   });

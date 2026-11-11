@@ -44,9 +44,11 @@ function targetOf(step: TourStep): HTMLElement | null {
 }
 
 /** `?tour=<id>` replays a tour for checking it, ignoring who has seen what. */
-function requestedTour(): FeatureTour | null {
+function requestedTour(onlyTours?: readonly string[], excludeTours?: readonly string[]): FeatureTour | null {
   const id = new URLSearchParams(window.location.search).get("tour");
-  return FEATURE_TOURS.find((tour) => tour.id === id) ?? null;
+  return FEATURE_TOURS.find((tour) => tour.id === id
+    && (!onlyTours || onlyTours.includes(tour.id))
+    && !excludeTours?.includes(tour.id)) ?? null;
 }
 
 /** Dims everything but the target, without blocking clicks. It follows the target as the page moves. */
@@ -132,10 +134,12 @@ function AnnouncementMedia({ media, variantsUrl }: { media: Media; /** Previews 
  * Walks through what's new on the real page. It opens by asking, can be left at any
  * step, shows once per account, and steps aside as soon as the user gets to work.
  */
-export function FeatureTourHost({ enabled, busy, onWorkflow, onEnd }: {
+export function FeatureTourHost({ enabled, busy, onlyTours, excludeTours, onWorkflow, onEnd }: {
   enabled: boolean;
   /** The user is doing something: don't start, and leave if already showing. */
   busy: boolean;
+  onlyTours?: readonly string[];
+  excludeTours?: readonly string[];
   /** Show this workflow while a step talks about it. */
   onWorkflow?: (workflow: Workflow) => void;
   /** The tour is over: put back what it changed. */
@@ -176,10 +180,11 @@ export function FeatureTourHost({ enabled, busy, onWorkflow, onEnd }: {
   useEffect(() => {
     if (!account || busy || started.current) return;
     const timer = setTimeout(() => {
-      const preview = requestedTour();
+      const preview = requestedTour(onlyTours, excludeTours);
       const recent = Date.now() - Number(readLocal(LAST_SHOWN_KEY) ?? 0) < TOUR_COOLDOWN_MS;
       if (!preview && recent) return;
-      const candidates = preview ? [preview] : dueTours(account.createdAt, [...account.seen, ...seenOnDevice()]);
+      const candidates = preview ? [preview] : dueTours(account.createdAt, [...account.seen, ...seenOnDevice()])
+        .filter((tour) => (!onlyTours || onlyTours.includes(tour.id)) && !excludeTours?.includes(tour.id));
       // A tour with nothing to show waits: its feature may not be open to this account yet.
       for (const tour of candidates) {
         const steps = tour.steps.filter((step) => targetOf(step));
@@ -199,7 +204,7 @@ export function FeatureTourHost({ enabled, busy, onWorkflow, onEnd }: {
       }
     }, START_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [account, busy]);
+  }, [account, busy, onlyTours, excludeTours]);
 
   useEffect(() => {
     // They started working: keep what they have selected.

@@ -32,39 +32,39 @@ const html = (page: Page) => page.locator("html");
 
 test.use({ colorScheme: "dark", viewport: { width: 1440, height: 900 } });
 
-test("marketing and auth pages stay light for a dark OS preference and a saved dark choice", async ({ page }) => {
+test("marketing and auth pages preserve the saved theme regardless of OS preference", async ({ page }) => {
   await page.route("**/api/auth/get-session**", route => route.fulfill({ json: null }));
   await page.goto("/");
-  await expect(html(page)).toHaveClass(/\blight\b/);
-  await shot(page, "landing-os-dark");
+  await expect(html(page)).toHaveClass(/\bdark\b/);
+  await shot(page, "landing-default-dark");
 
-  await page.evaluate(() => localStorage.setItem("theme", "dark"));
+  await page.evaluate(() => localStorage.setItem("theme", "light"));
   await page.goto("/sign-in");
   await expect(html(page)).toHaveClass(/\blight\b/);
   await expect(html(page)).not.toHaveClass(/\bdark\b/);
-  await shot(page, "sign-in-saved-dark");
+  await shot(page, "sign-in-saved-light");
 });
 
-test("the app starts light, switches to dark from the sidebar, and keeps it", async ({ page }) => {
+test("the app starts dark, switches to light from the sidebar, and keeps it", async ({ page }) => {
   await signedIn(page);
   await page.goto("/list");
   await expect(page.getByRole("link", { name: /Podcast/ }).first()).toBeVisible();
-  await expect(html(page)).toHaveClass(/\blight\b/);
-  await shot(page, "library-light");
+  await expect(html(page)).toHaveClass(/\bdark\b/);
+  await shot(page, "library-dark");
 
   await page.getByRole("button", { name: "Switch light/dark theme" }).click();
-  await expect(html(page)).toHaveClass(/\bdark\b/);
+  await expect(html(page)).toHaveClass(/\blight\b/);
   await page.mouse.move(700, 450);
-  await shot(page, "library-dark");
+  await shot(page, "library-light");
 
   await page.getByRole("checkbox", { name: "Select Podcast", exact: true }).check();
   await expect(page.getByRole("button", { name: /Delete/ }).last()).toBeVisible();
-  await shot(page, "library-dark-bulk-bar");
+  await shot(page, "library-light-bulk-bar");
 
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Switch light/dark theme" })).toBeVisible();
-  await expect(html(page)).toHaveClass(/\bdark\b/);
-  await shot(page, "create-dark");
+  await expect(html(page)).toHaveClass(/\blight\b/);
+  await shot(page, "create-light");
 
   await page.goto("/sign-in");
   await expect(html(page)).toHaveClass(/\blight\b/);

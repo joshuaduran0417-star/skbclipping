@@ -52,5 +52,11 @@
       "body": "Desde aquí puedes actualizar tu nombre y foto, solicitar un cambio de correo y cambiar tu contraseña. El correo solo cambia después de verificarlo."
     }
   },
+  "live-streaming": {
+    "source": {
+      "title": "Obtén clips mientras el Live sigue activo",
+      "body": "Pega un enlace público de YouTube Live, Twitch o Kick y elige cada cuánto analizarlo y cuántos momentos buscar. La IA procesa cada intervalo y los clips aparecen aquí al estar listos."
+    }
+  },
   "skip": "Omitir"
 }

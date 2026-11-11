@@ -1336,6 +1336,7 @@ class VideoService:
         checkpoint: Optional[Dict[str, Any]] = None,
         checkpoint_callback: Optional[Callable[[Dict[str, Any]], Awaitable[None]]] = None,
         *,
+        max_clips: Optional[int] = None,
         workflow_spec: Optional[WorkflowSpec] = None,
         plan_cache: Optional[PlanCache] = None,
         outline_cache_key: Optional[str] = None,
@@ -1562,6 +1563,9 @@ class VideoService:
             if workflow == "highlights":
                 instructions = workflow_spec.options.instructions if workflow_spec is not None else ""
                 requested_clips = workflow_spec.setting("max_clips") if workflow_spec is not None else None
+                requested_max_clips = (
+                    requested_clips if requested_clips is not None else max_clips
+                )
                 relevant_parts, segments_json, clip_limit, final_plan = await VideoService._select_highlight_segments(
                     video_path=video_path,
                     transcript=transcript,
@@ -1576,7 +1580,7 @@ class VideoService:
                     checkpoint=checkpoint,
                     save_checkpoint=save_checkpoint,
                     **({"instructions": instructions} if instructions else {}),
-                    **({"max_clips": requested_clips} if requested_clips is not None else {}),
+                    **({"max_clips": requested_max_clips} if requested_max_clips is not None else {}),
                 )
             else:
                 if should_cancel and await should_cancel():

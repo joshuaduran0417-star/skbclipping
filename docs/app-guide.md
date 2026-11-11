@@ -52,6 +52,12 @@ Additional behavior:
 - Loads the latest task for the signed-in user
 - Loads billing summary when monetization is enabled
 
+### Live capture: `/live`
+
+The Live section accepts a public, currently running YouTube Live video, Twitch channel, or Kick channel. Choose how many clips to look for per interval (up to five), an interval from 5 to 30 minutes, and the clip length. The `/live` page keeps a history of captures with their status, clip count, and date. Open a row to visit that capture's detail page, which shows recording progress and its clips; new clips appear while later intervals continue recording.
+
+Each interval is processed as its own generation and consumes plan minutes based on the captured duration. The AI aims for the selected number of clips and may return fewer if it does not find enough strong moments. Clips are not automatically published to social accounts; users can review or export them from the Live page. A user can run one Live capture session at a time and stop it from the page. Captures are limited to 12 hours and require a public stream and permission to record it.
+
 If landing-only mode is enabled, the homepage can act more like a marketing shell than the full product workspace.
 
 ### Library: `/library`
