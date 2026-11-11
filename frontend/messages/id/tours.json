@@ -52,5 +52,11 @@
       "body": "Perbarui nama dan foto, minta perubahan email, atau ubah kata sandi di sini. Email hanya berubah setelah diverifikasi."
     }
   },
+  "live-streaming": {
+    "source": {
+      "title": "Dapatkan klip saat siaran masih berlangsung",
+      "body": "Tempel tautan publik YouTube Live, Twitch, atau Kick, lalu pilih interval analisis dan jumlah sorotan. AI memproses setiap interval dan klip muncul di sini saat siap."
+    }
+  },
   "skip": "Lewati"
 }

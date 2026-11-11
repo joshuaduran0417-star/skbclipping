@@ -33,6 +33,8 @@ async def process_video_task(
     add_subtitles: bool = True,
     cleanup_settings: Dict[str, Any] | None = None,
     clip_length: str = "auto",
+    max_clips: Optional[int] = None,
+    live_segment_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Background worker task to process a video.
@@ -67,6 +69,12 @@ async def process_video_task(
         task_service = TaskService(db)
 
         try:
+            if live_segment_id:
+                from ..repositories.live_session_repository import LiveSessionRepository
+
+                await LiveSessionRepository().update_segment(
+                    db, live_segment_id, status="processing"
+                )
             # Progress callback
             async def update_progress(
                 percent: int, message: str, status: str = "processing"
@@ -101,8 +109,15 @@ async def process_video_task(
                 clip_ready_callback=clip_ready_callback,
                 cleanup_settings=cleanup_settings,
                 clip_length=clip_length,
+                max_clips=max_clips,
             )
 
+            if live_segment_id:
+                from ..repositories.live_session_repository import LiveSessionRepository
+
+                await LiveSessionRepository().update_segment(
+                    db, live_segment_id, status="completed"
+                )
             logger.info(f"Task {task_id} completed successfully")
             return result
 
@@ -112,6 +127,19 @@ async def process_video_task(
             raise Retry(defer=2)
         except Exception as e:
             logger.error(f"Task {task_id} failed: {e}", exc_info=True)
+            if live_segment_id:
+                try:
+                    async with AsyncSessionLocal() as status_db:
+                        from ..repositories.live_session_repository import LiveSessionRepository
+
+                        await LiveSessionRepository().update_segment(
+                            status_db,
+                            live_segment_id,
+                            status="error",
+                            error=str(e)[:500],
+                        )
+                except Exception:
+                    logger.exception("Could not update live segment %s", live_segment_id)
             try:
                 job_try = int(ctx.get("job_try", 1))
                 max_tries = int(getattr(WorkerSettings, "max_tries", 3))
@@ -202,6 +230,7 @@ from ..services.clip_export_service import (
     export_clip_preset,
 )
 from ..services.social_service import PUBLISH_JOB_TIMEOUT_SECONDS
+from .live_capture import capture_live_session
 
 # Worker configuration for arq
 class WorkerSettings:
@@ -253,3 +282,24 @@ class WorkerSettings:
         # Hourly: pull audience metrics back for the performance loop.
         cron(refresh_social_metrics, minute=7, second=0, timeout=1800),
     ]
+
+
+class LiveWorkerSettings:
+    """Isolate long-running capture jobs from ordinary generation workers."""
+
+    from ..config import Config
+    from arq.connections import RedisSettings
+
+    config = Config()
+    functions = [capture_live_session]
+    queue_name = "supoclip_live"
+    health_check_interval = 30
+    redis_settings = RedisSettings(
+        host=config.redis_host,
+        port=config.redis_port,
+        password=config.redis_password or None,
+        database=0,
+    )
+    max_tries = 3
+    job_timeout = 24 * 60 * 60
+    max_jobs = 2

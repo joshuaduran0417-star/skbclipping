@@ -11,15 +11,16 @@ SKUBI CLIPPING is an open-source alternative to OpusClip — an AI-powered video
 ### Docker (recommended)
 
 ```bash
-docker-compose up -d              # Start all 6 services
+docker-compose up -d              # Start all 7 services
 docker-compose up -d --build      # Rebuild after changes
 docker-compose logs -f backend    # Debug backend
 docker-compose logs -f worker     # Debug video processing
 docker-compose logs -f ai-worker  # Debug AI editing in the clip studio
+docker-compose logs -f live-worker # Debug live-stream capture
 docker-compose down               # Stop all services
 ```
 
-Services: Frontend (:3107), Backend API (:8000, docs at /docs), Worker (ARQ), AI worker (ARQ, `supoclip_ai` queue), PostgreSQL (:5432), Redis (:6379)
+Services: Frontend (:3107), Backend API (:8000, docs at /docs), Worker (ARQ), AI worker (ARQ, `supoclip_ai` queue), Live worker (ARQ, `supoclip_live` queue), PostgreSQL (:5432), Redis (:6379)
 
 ### Backend (local)
 

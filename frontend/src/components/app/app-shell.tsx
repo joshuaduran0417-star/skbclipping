@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight, Bot, ChartColumn, CornerDownLeft, Film, ListChecks, ListOrdered, LogOut, Play, Plus, Search, Settings, Share2, Shield, Sparkles, Target, UserRound,
+  ArrowRight, Bot, ChartColumn, CornerDownLeft, Film, ListChecks, ListOrdered, LogOut, Play, Plus, Radio, Search, Settings, Share2, Shield, Sparkles, Target, UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import { signOut, useSession } from "@/lib/auth-client";
@@ -350,6 +350,7 @@ function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (
         id: `new-${shortcut.id}`, label: tHome(`palette.${shortcut.id}`), href: `/create?workflow=${shortcut.id}`, icon: shortcut.icon,
       })),
       { id: "library", label: t("palette.library"), href: "/library", icon: Film },
+      { id: "live", label: t("nav.live"), hint: t("palette.liveHint"), href: "/live", icon: Radio },
       ...(socialAccess === true ? [{ id: "social", label: t("palette.social"), hint: t("palette.socialHint"), href: "/settings/social", icon: Share2 },
       { id: "analytics", label: t("nav.analytics"), hint: t("palette.analyticsHint"), href: "/analytics", icon: ChartColumn }] : []),
       { id: "keys", label: t("nav.agents"), hint: t("palette.agentsHint"), href: "/settings/api-keys", icon: Bot },

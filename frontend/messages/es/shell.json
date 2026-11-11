@@ -1,6 +1,7 @@
 {
   "nav": {
     "create": "Crear",
+    "live": "En vivo",
     "library": "Biblioteca",
     "social": "Redes",
     "analytics": "Analíticas",
@@ -25,7 +26,8 @@
     "social": "Cuentas sociales",
     "socialHint": "Conecta YouTube, TikTok e Instagram",
     "analyticsHint": "Cómo rinden tus clips publicados",
-    "agentsHint": "Claves de API y MCP"
+    "agentsHint": "Claves de API y MCP",
+    "liveHint": "Graba directos y obtén clips con IA mientras transmites"
   },
   "usage": {
     "pickPlan": "Elige un plan para empezar a recortar",

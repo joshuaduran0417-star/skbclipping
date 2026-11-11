@@ -52,5 +52,11 @@
       "body": "Update your name and photo, request an email change, or change your password here. Your email changes only after you verify it."
     }
   },
+  "live-streaming": {
+    "source": {
+      "title": "Get clips while the stream is live",
+      "body": "Paste a public YouTube Live, Twitch, or Kick link, then choose how often to analyze it and how many highlights to find. Each finished interval is processed with AI and clips appear here as they are ready."
+    }
+  },
   "skip": "Skip"
 }

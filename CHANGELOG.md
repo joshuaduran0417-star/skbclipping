@@ -6,6 +6,7 @@ Add a line here when a pull request changes something a user can see. Use **New*
 
 ## 2026-11-10
 
+- **New:** Live now keeps a history of your recordings at `/live`, with each entry opening its own detail page for capture progress and clips. Public YouTube, Twitch, and Kick broadcasts are recorded in configurable intervals, and each interval uses your plan minutes. ([Live capture](https://github.com/joshuaduran0417-star/skbclipping/blob/main/frontend/src/app/live/page.tsx))
 - **Improved:** On phones, the profile menu now gives direct access to account settings and sign out, alongside search and theme controls. ([App shell](https://github.com/FujiwaraChoki/supoclip/blob/main/frontend/src/components/app/app-shell.tsx))
 - **Improved:** iPhone browsers no longer show an automatic App Store banner when someone visits the website. ([Site metadata](https://github.com/FujiwaraChoki/supoclip/blob/main/frontend/src/app/layout.tsx))
 - **Improved:** The generation library now uses `/library`; old `/list` links continue to redirect to it. ([Library route](https://github.com/FujiwaraChoki/supoclip/blob/main/frontend/src/app/library/page.tsx))

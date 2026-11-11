@@ -789,6 +789,18 @@ async def test_task_applies_the_same_length_to_selection_cache_and_render(preset
 
 
 @pytest.mark.asyncio
+async def test_live_interval_passes_the_requested_clip_count_to_the_highlight_pipeline():
+    service = build_task_service()
+    await service.process_task(
+        task_id="task-1",
+        url="upload://live-segment.mp4",
+        source_type="video_url",
+        max_clips=2,
+    )
+    assert service.video_service.process_video_complete.await_args.kwargs["max_clips"] == 2
+
+
+@pytest.mark.asyncio
 async def test_preset_task_reuses_cached_transcript_with_its_own_analysis():
     service = build_task_service()
     source_key = TaskService._build_cache_key("upload://source.mp4", "upload", "fast")

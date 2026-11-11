@@ -51,8 +51,11 @@ function openPalette() {
 it("routes app creation links to the dedicated create page", async () => {
   render(<AppShell><p>Library</p></AppShell>, { wrapper: TooltipProvider });
   const createLinks = await screen.findAllByRole("link", { name: "Create" });
+  const liveLinks = await screen.findAllByRole("link", { name: "Live" });
   const newGenerationLinks = await screen.findAllByRole("link", { name: /New generation/ });
   expect(createLinks.length).toBeGreaterThan(0);
+  expect(liveLinks.length).toBeGreaterThan(0);
+  expect(liveLinks.every((link) => link.getAttribute("href") === "/live")).toBe(true);
   expect(newGenerationLinks.length).toBeGreaterThan(0);
   for (const link of [...createLinks, ...newGenerationLinks]) {
     expect(link).toHaveAttribute("href", "/create");
@@ -92,6 +95,15 @@ it("offers a shortcut to each workflow in the command palette", async () => {
   expect(screen.getAllByRole("option")).toHaveLength(1);
   fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
   expect(router.push).toHaveBeenCalledWith("/create?workflow=recap");
+});
+
+it("offers the Live recordings page in the command palette", async () => {
+  openPalette();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Live" } });
+  const live = await screen.findByRole("option", { name: /Live/ });
+  expect(live).toBeInTheDocument();
+  fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+  expect(router.push).toHaveBeenCalledWith("/live");
 });
 
 it("leaves the shortcuts out when workflows are not enabled", async () => {

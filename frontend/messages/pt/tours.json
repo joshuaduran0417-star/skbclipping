@@ -52,5 +52,11 @@
       "body": "Atualize seu nome e foto, solicite a alteração do e-mail ou mude sua senha aqui. O e-mail só muda após a confirmação."
     }
   },
+  "live-streaming": {
+    "source": {
+      "title": "Receba clipes enquanto a live acontece",
+      "body": "Cole um link público do YouTube Live, Twitch ou Kick e escolha o intervalo de análise e quantos destaques encontrar. A IA processa cada intervalo e os clipes aparecem aqui quando ficam prontos."
+    }
+  },
   "skip": "Pular"
 }

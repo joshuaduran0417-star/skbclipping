@@ -1,6 +1,7 @@
 {
   "nav": {
     "create": "Create",
+    "live": "Live",
     "library": "Library",
     "social": "Social",
     "analytics": "Analytics",
@@ -25,7 +26,8 @@
     "social": "Social accounts",
     "socialHint": "Connect YouTube, TikTok & Instagram",
     "analyticsHint": "How your published clips perform",
-    "agentsHint": "API keys & MCP"
+    "agentsHint": "API keys & MCP",
+    "liveHint": "Record live streams and get AI clips as you go"
   },
   "usage": {
     "pickPlan": "Pick a plan to start clipping",

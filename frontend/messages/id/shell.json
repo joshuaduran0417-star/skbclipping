@@ -1,6 +1,7 @@
 {
   "nav": {
     "create": "Buat",
+    "live": "Live",
     "library": "Pustaka",
     "social": "Sosial",
     "analytics": "Analitik",
@@ -25,7 +26,8 @@
     "social": "Akun sosial",
     "socialHint": "Hubungkan YouTube, TikTok & Instagram",
     "analyticsHint": "Performa clip yang sudah kamu publikasikan",
-    "agentsHint": "Kunci API & MCP"
+    "agentsHint": "Kunci API & MCP",
+    "liveHint": "Rekam siaran langsung dan dapatkan klip AI saat siaran"
   },
   "usage": {
     "pickPlan": "Pilih paket untuk mulai buat clip",

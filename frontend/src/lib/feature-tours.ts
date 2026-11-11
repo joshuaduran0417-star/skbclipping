@@ -44,6 +44,11 @@ export const TOUR_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 /** First match wins, so put what matters most first. */
 export const FEATURE_TOURS: readonly FeatureTour[] = [
   {
+    id: "live-streaming",
+    releasedAt: "2026-11-10T00:00:00Z",
+    steps: [{ target: "live-source-form", message: "source", side: "bottom" }],
+  },
+  {
     id: "workflows",
     // Update to the day workflows open to everyone: accounts created until then should see this too.
     releasedAt: "2026-11-06T00:00:00Z",

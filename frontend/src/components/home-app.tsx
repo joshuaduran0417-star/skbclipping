@@ -82,6 +82,7 @@ const SETTINGS_SAVE_DELAY_MS = 500;
 // Here the length chip sets each part's or the whole video's length, not the saved clip length.
 const WORKFLOW_LENGTHS: ReadonlySet<Workflow> = new Set<Workflow>(["series", "recap", "trailer"]);
 const INSTRUCTIONS_COUNTER_FROM = 400;
+const HOME_TOUR_EXCLUSIONS = ["live-streaming"] as const;
 // Every create rejection the form can explain in the user's language.
 const WORKFLOW_ERROR_CODES: Record<WorkflowRequestErrorCode, true> = {
   INVALID_WORKFLOW: true, INVALID_WORKFLOW_OPTIONS: true, TOPIC_REQUIRED: true, TOPIC_TOO_LONG: true,
@@ -1396,7 +1397,7 @@ export default function HomeApp() {
             </Alert>
           )}
 
-          <FeatureTourHost enabled={Boolean(session?.user?.id)} busy={hasSource || isLoading || upgradeReason !== null} onWorkflow={previewWorkflow} onEnd={endWorkflowPreview} />
+          <FeatureTourHost enabled={Boolean(session?.user?.id)} busy={hasSource || isLoading || upgradeReason !== null} excludeTours={HOME_TOUR_EXCLUSIONS} onWorkflow={previewWorkflow} onEnd={endWorkflowPreview} />
 
           <p id="source-limits" className="sr-only">
             {t("uploadLimits", { size: formatUploadLimit(uploadLimitBytes) })}{limitNote ? ` ${limitNote}` : ""}

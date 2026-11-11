@@ -1,0 +1,361 @@
+"""Long-running live capture worker; video analysis runs on the normal task queue."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import signal
+import subprocess
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from ..config import get_config
+from ..database import AsyncSessionLocal
+from ..live_capture import (
+    LiveCaptureError,
+    build_capture_command,
+    resolve_live_inputs,
+    segment_path,
+)
+from ..observability import set_trace_id, set_user_id
+from ..repositories.generation_allowance_guard import generation_allowance_guard
+from ..repositories.live_session_repository import LiveSessionRepository
+from ..repositories.task_repository import TaskRepository
+from ..services.billing_service import BillingLimitExceeded, BillingService
+from ..services.task_service import TaskService
+from ..workers.job_queue import JobQueue
+
+logger = logging.getLogger(__name__)
+
+MAX_LIVE_SESSION_SECONDS = 12 * 60 * 60
+MIN_LIVE_SEGMENT_SECONDS = 30
+MAX_CAPTURE_RESTARTS = 5
+POLL_SECONDS = 2
+
+
+def _duration_seconds(path: Path) -> int:
+    result = subprocess.run(
+        [
+            "ffprobe", "-v", "error", "-show_entries", "format=duration",
+            "-of", "default=nw=1:nk=1", str(path),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+    )
+    try:
+        duration = float(result.stdout.strip())
+    except ValueError as exc:
+        raise RuntimeError("The live recording segment has no valid duration.") from exc
+    if not 0 < duration <= 1830:
+        raise RuntimeError("The live recording segment duration is outside the allowed range.")
+    return round(duration)
+
+
+async def _is_stop_requested(session_id: str) -> bool:
+    async with AsyncSessionLocal() as db:
+        return await LiveSessionRepository().should_stop(db, session_id)
+
+
+async def _enqueue_segment(session: dict, index: int, path: Path, duration: int) -> None:
+    config = get_config()
+    session_id = session["id"]
+    repository = LiveSessionRepository()
+    async with AsyncSessionLocal() as db:
+        segment = await repository.create_segment(db, session_id, index, duration)
+        url = f"upload://{path.name}"
+        task_service = TaskService(db, config)
+        user_id = session["user_id"]
+        try:
+            async with generation_allowance_guard(
+                db, user_id, enabled=config.monetization_enabled
+            ):
+                await BillingService(db, config).assert_can_create_task(user_id, duration)
+                task_id = await task_service.create_task_with_source(
+                    user_id=user_id,
+                    url=url,
+                    title=f"{session.get('source_title') or 'Live stream'} · {index + 1}",
+                    processing_mode=config.default_processing_mode,
+                    source_duration_seconds=duration,
+                )
+                processing_job_id = f"{task_id}:live:{segment['id']}"
+                await TaskRepository.save_source_metadata(db, task_id, {
+                    "live_session_id": session_id,
+                    "live_segment_id": segment["id"],
+                    "live_segment_index": index,
+                    "url": url,
+                    "source_type": "video_url",
+                    "clip_length": session["clip_length"],
+                    "processing_job_id": processing_job_id,
+                })
+                await repository.update_segment(
+                    db, segment["id"], task_id=task_id, status="queued"
+                )
+        except Exception as exc:
+            await repository.update_segment(
+                db, segment["id"], status="error", error=str(exc)[:500]
+            )
+            raise
+
+    try:
+        await JobQueue.enqueue_processing_job(
+            "process_video_task",
+            config.default_processing_mode,
+            task_id,
+            url,
+            "video_url",
+            user_id,
+            None,
+            None,
+            None,
+            "default",
+            config.default_processing_mode,
+            "vertical",
+            True,
+            None,
+            session["clip_length"],
+            max_clips=session["clips_per_interval"],
+            live_segment_id=segment["id"],
+            _job_id=processing_job_id,
+        )
+    except Exception:
+        async with AsyncSessionLocal() as db:
+            await TaskRepository.update_task_status(
+                db,
+                task_id,
+                "error",
+                progress_message="Unable to queue live clip processing. Please retry this generation.",
+                expected_statuses=["queued"],
+            )
+            await repository.update_segment(
+                db,
+                segment["id"],
+                status="error",
+                error="The clip processing worker could not be started.",
+            )
+        raise
+
+
+async def _handle_ready_segments(
+    session: dict,
+    *,
+    next_index: int,
+    process_exited: bool = False,
+) -> int:
+    config = get_config()
+    session_id = session["id"]
+    repository = LiveSessionRepository()
+    while True:
+        path = segment_path(config, session_id, next_index)
+        next_path = segment_path(config, session_id, next_index + 1)
+        if not path.is_file() or (not process_exited and not next_path.is_file()):
+            break
+        try:
+            duration = await asyncio.to_thread(_duration_seconds, path)
+        except Exception as exc:
+            logger.warning(
+                "Could not process live capture segment session=%s segment=%s (%s)",
+                session_id,
+                next_index,
+                type(exc).__name__,
+            )
+            try:
+                async with AsyncSessionLocal() as db:
+                    segment = await repository.create_segment(
+                        db, session_id, next_index, MIN_LIVE_SEGMENT_SECONDS
+                    )
+                    await repository.update_segment(
+                        db, segment["id"], status="error",
+                        error="This part of the live could not be processed.",
+                    )
+            except Exception:
+                logger.exception("Could not save failed live segment session=%s segment=%s", session_id, next_index)
+                raise
+            next_index += 1
+            continue
+
+        if duration < MIN_LIVE_SEGMENT_SECONDS:
+            path.unlink(missing_ok=True)
+            next_index += 1
+            continue
+
+        async with AsyncSessionLocal() as db:
+            await repository.add_captured_seconds(db, session_id, duration)
+        try:
+            billing_seconds = min(duration, session["interval_seconds"])
+            await _enqueue_segment(session, next_index, path, billing_seconds)
+        except BillingLimitExceeded as exc:
+            async with AsyncSessionLocal() as db:
+                await repository.finish(
+                    db,
+                    session_id,
+                    status="error",
+                    error=exc.summary.get("reason") or "Your plan limit was reached during the live.",
+                )
+            return next_index + 1
+        except Exception:
+            logger.exception(
+                "Could not enqueue live segment session=%s segment=%s",
+                session_id,
+                next_index,
+            )
+        next_index += 1
+    return next_index
+
+
+async def _stop_process(process: asyncio.subprocess.Process) -> int:
+    if process.returncode is not None:
+        return process.returncode
+    try:
+        process.send_signal(signal.SIGINT)
+        return await asyncio.wait_for(process.wait(), timeout=20)
+    except TimeoutError:
+        process.kill()
+        return await process.wait()
+
+
+async def capture_live_session(ctx: dict, session_id: str) -> dict:
+    """Record a supported public live URL into intervals and queue each interval."""
+    set_trace_id(f"live-{session_id}")
+    repository = LiveSessionRepository()
+    async with AsyncSessionLocal() as db:
+        session = await repository.get(db, session_id)
+        if session is None:
+            return {"session_id": session_id, "status": "missing"}
+        set_user_id(session["user_id"])
+        if session["status"] in {"completed", "error", "cancelled"}:
+            return {"session_id": session_id, "status": session["status"]}
+        if await repository.should_stop(db, session_id):
+            final_status = "completed" if session["status"] == "stopping" else "cancelled"
+            await repository.finish(db, session_id, status=final_status)
+            return {"session_id": session_id, "status": final_status}
+
+    try:
+        inputs, title = await asyncio.to_thread(
+            resolve_live_inputs, session["source_url"]
+        )
+        async with AsyncSessionLocal() as db:
+            if not await repository.start_capture(db, session_id, title):
+                return {"session_id": session_id, "status": "stopping"}
+            session = await repository.get(db, session_id)
+            existing_segments = await repository.list_segments(db, session_id)
+    except Exception as exc:
+        logger.warning(
+            "Live source could not be started session=%s (%s)",
+            session_id,
+            type(exc).__name__,
+        )
+        async with AsyncSessionLocal() as db:
+            await repository.finish(
+                db,
+                session_id,
+                status="error",
+                error=str(exc)[:500] if isinstance(exc, LiveCaptureError)
+                else "Couldn't connect to this live stream. Check that it is public and still live.",
+            )
+        return {"session_id": session_id, "status": "error"}
+
+    next_index = max((item["segment_index"] for item in existing_segments), default=-1) + 1
+    restart_count = 0
+    try:
+        started_at = datetime.fromisoformat(session["started_at"])
+        if started_at.tzinfo is None:
+            started_at = started_at.replace(tzinfo=timezone.utc)
+        deadline = started_at.timestamp() + MAX_LIVE_SESSION_SECONDS
+    except (TypeError, ValueError):
+        deadline = time.time() + MAX_LIVE_SESSION_SECONDS
+    status = "completed"
+    error = None
+    process = None
+    config = get_config()
+    output_pattern = str(segment_path(config, session_id, 0).with_name(
+        f"live-{session_id}-%06d.mp4"
+    ))
+
+    try:
+        while True:
+            if await _is_stop_requested(session_id):
+                break
+            if time.time() > deadline:
+                status = "error"
+                error = "This live reached the maximum recording time of 12 hours."
+                break
+
+            command = build_capture_command(
+                inputs,
+                output_pattern,
+                session["interval_seconds"],
+                start_number=next_index,
+            )
+            process = await asyncio.create_subprocess_exec(
+                *command,
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            while process.returncode is None:
+                next_index = await _handle_ready_segments(session, next_index=next_index)
+                if await _is_stop_requested(session_id):
+                    async with AsyncSessionLocal() as db:
+                        current_session = await repository.get(db, session_id)
+                    if current_session and current_session["status"] == "error":
+                        status = "error"
+                        error = current_session.get("error_message")
+                    await _stop_process(process)
+                    break
+                if time.time() > deadline:
+                    status = "error"
+                    error = "This live reached the maximum recording time of 12 hours."
+                    await _stop_process(process)
+                    break
+                try:
+                    await asyncio.wait_for(process.wait(), timeout=POLL_SECONDS)
+                except TimeoutError:
+                    continue
+
+            process_code = await process.wait()
+            next_index = await _handle_ready_segments(
+                session, next_index=next_index, process_exited=True
+            )
+            if status == "error" or await _is_stop_requested(session_id):
+                break
+            if process_code == 0:
+                break
+            restart_count += 1
+            if restart_count > MAX_CAPTURE_RESTARTS:
+                status = "error"
+                error = "The live connection was lost and could not be restored."
+                break
+            await asyncio.sleep(min(2 ** restart_count, 30))
+            try:
+                inputs, _title = await asyncio.to_thread(
+                    resolve_live_inputs, session["source_url"]
+                )
+            except Exception:
+                status = "error"
+                error = "The live connection was lost and could not be restored."
+                break
+    except asyncio.CancelledError:
+        status = "stopping"
+        raise
+    except Exception:
+        logger.exception("Live capture failed session=%s", session_id)
+        status = "error"
+        error = "Live capture stopped because of an unexpected recording error."
+    finally:
+        if process is not None and process.returncode is None:
+            await _stop_process(process)
+        if status != "stopping":
+            async with AsyncSessionLocal() as db:
+                stopping = await repository.should_stop(db, session_id)
+                if stopping and status == "completed":
+                    status = "completed"
+                await repository.finish(
+                    db,
+                    session_id,
+                    status=status,
+                    error=error,
+                )
+
+    return {"session_id": session_id, "status": status, "segments": next_index}

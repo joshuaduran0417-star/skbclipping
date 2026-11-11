@@ -476,6 +476,39 @@ services:
   # AI editing: turns an editor instruction into draft changes with Claude.
   # Its own queue and container, so edits answer in seconds while the main
   # worker renders. Light: no video pipeline is imported.
+  # Live capture jobs run separately so long broadcasts never occupy the
+  # workers responsible for transcription, editing, exports, or publishing.
+  live-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        BACKEND_CPU_ONLY: ${BACKEND_CPU_ONLY:-false}
+    container_name: supoclip-live-worker
+    platform: "${BACKEND_PLATFORM:-linux/amd64}"
+    command: [".venv/bin/arq", "src.workers.tasks.LiveWorkerSettings"]
+    volumes:
+      - ./backend/src:/app/src
+      - uploads:/app/uploads
+      - clips:/app/clips
+      - ./backend/fonts:/app/fonts
+      - ./backend/transitions:/app/transitions
+    environment: *worker-environment
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", ".venv/bin/arq", "--check", "src.workers.tasks.LiveWorkerSettings"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
   ai-worker:
     build:
       context: ./backend
