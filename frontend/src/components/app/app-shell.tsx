@@ -131,17 +131,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="mt-auto w-full space-y-2 pb-3">
           <Announcements key={user.id} userId={user.id} compact={compact} className="w-full" />
           {!compact && billing?.monetization_enabled && <UsageCard billing={billing} />}
+          <DesktopUserRow user={user} />
         </div>
       </aside> : null}
 
       <div className={cn(user && "flex min-w-0 flex-1 flex-col", user && !immersive && "pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0")}>
-        {user && !immersive ? <header className="sticky top-0 z-30 hidden h-14 items-center justify-end gap-1 border-b bg-background/80 px-4 backdrop-blur md:flex">
-          <ThemeToggle tooltipSide="bottom" className="rounded-lg p-2 hover:bg-accent [&_svg]:size-5" />
-          <button type="button" onClick={() => setPaletteOpen(true)} aria-label={t("search.generations")} className="rounded-lg p-2 text-muted-foreground hover:bg-accent">
-            <Search className="size-5" />
-          </button>
-          <ProfileMenu user={user} />
-        </header> : null}
         {user && !immersive ? <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/80 px-4 backdrop-blur md:hidden">
           <Link href="/create" aria-label="SKUBI CLIPPING" className="flex shrink-0 items-center gap-2 whitespace-nowrap font-display text-lg font-bold tracking-tight">
             <Image src="/logo.png" alt="" width={22} height={22} className="size-[22px]" />
@@ -237,9 +231,28 @@ function UsageCard({ billing }: { billing: NonNullable<ReturnType<typeof useBill
   );
 }
 
-function ProfileMenu({ user }: { user: NonNullable<ReturnType<typeof useSession>["data"]>["user"] }) {
+function DesktopUserRow({ user }: { user: NonNullable<ReturnType<typeof useSession>["data"]>["user"] }) {
+  const t = useTranslations("shell");
+
+  return (
+    <div data-testid="desktop-profile-row" className="flex items-center gap-2 px-1.5 py-1">
+      <ProfileMenu user={user} placement="sidebar" />
+      <div className="min-w-0 flex-1 leading-tight">
+        <p className="truncate text-sm font-medium">{user.name || t("user.creator")}</p>
+        <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+      </div>
+      <ThemeToggle tooltipSide="top" />
+    </div>
+  );
+}
+
+function ProfileMenu({ user, placement = "header" }: {
+  user: NonNullable<ReturnType<typeof useSession>["data"]>["user"];
+  placement?: "header" | "sidebar";
+}) {
   const t = useTranslations("shell");
   const { handleSignOut, signingOut } = useSignOutAction();
+  const sidebar = placement === "sidebar";
 
   return (
     <DropdownMenu>
@@ -249,9 +262,9 @@ function ProfileMenu({ user }: { user: NonNullable<ReturnType<typeof useSession>
           aria-label={t("user.accountProfile")}
           data-tour="account-settings-link"
           data-testid="profile-menu-trigger"
-          className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn("flex shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", sidebar ? "size-8" : "size-10")}
         >
-          <Avatar className="size-8">
+          <Avatar className={sidebar ? "size-7" : "size-8"}>
             {user.image && <AvatarImage src={user.image} alt="" />}
             <AvatarFallback className="bg-gradient-to-br from-brand to-amber-400 text-xs font-semibold text-white">
               {initials(user.name, user.email)}
@@ -259,7 +272,7 @@ function ProfileMenu({ user }: { user: NonNullable<ReturnType<typeof useSession>
           </Avatar>
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" side="bottom" className="w-56">
+      <DropdownMenuContent align={sidebar ? "start" : "end"} side={sidebar ? "top" : "bottom"} className="w-56">
         <div className="px-2 py-1.5">
           <p className="truncate text-sm font-medium">{user.name || t("user.creator")}</p>
           <p className="truncate text-xs text-muted-foreground">{user.email}</p>

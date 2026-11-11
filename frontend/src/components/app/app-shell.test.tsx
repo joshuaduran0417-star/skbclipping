@@ -70,13 +70,15 @@ it("keeps account settings and sign out available from the profile menu", async 
   expect(within(menu).getByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();
 });
 
-it("shows search, theme, and the profile menu in the desktop header", () => {
+it("shows search in the desktop sidebar and the profile row at its bottom", () => {
   render(<AppShell><p>Library</p></AppShell>, { wrapper: TooltipProvider });
 
-  const searchButtons = screen.getAllByRole("button", { name: "Search generations" });
-  expect(searchButtons.length).toBeGreaterThan(1);
+  const profileRow = screen.getByTestId("desktop-profile-row");
+  expect(within(profileRow).getByText("Ada")).toBeInTheDocument();
+  expect(within(profileRow).getByText("ada@example.com")).toBeInTheDocument();
+  expect(within(profileRow).getByRole("button", { name: "Switch light/dark theme" })).toBeInTheDocument();
+  expect(within(screen.getByRole("complementary")).getByRole("button", { name: "Search generations" })).toBeInTheDocument();
   expect(screen.getAllByTestId("profile-menu-trigger")).toHaveLength(2);
-  expect(screen.getAllByRole("button", { name: "Switch light/dark theme" }).length).toBeGreaterThan(1);
 });
 
 it("offers a shortcut to each workflow in the command palette", async () => {
