@@ -9,6 +9,7 @@
   "subtitle": "Wirf ein langes Video rein. Hol dir untertitelte Clips, die du direkt posten kannst.",
   "errors": {
     "fonts": "Schriften konnten gerade nicht geladen werden.",
+    "recent": "Letzte Generierungen konnten nicht geladen werden. Bitte versuche es später erneut.",
     "notVideo": "Das sieht nicht nach einer Videodatei aus. Versuch es mit MP4, MOV, MKV oder WebM.",
     "fontType": "Für eigene Schriften gehen nur .ttf- und .otf-Dateien.",
     "uploadFont": "Schrift konnte nicht hochgeladen werden",
@@ -34,6 +35,14 @@
   "defaultTemplate": "Standard",
   "defaultTemplateDescription": "Untertitel Wort für Wort",
   "captionStyle": "Untertitelstil",
+  "hookStyle": "Stil des Hook-Titels",
+  "hookStyleHint": "Lege fest, wie der Anfangstitel oben in jedem Clip erscheint.",
+  "hookStyles": {
+    "clean": "Klar",
+    "highlight": "Hervorgehoben",
+    "boxed": "Mit Kasten",
+    "outlined": "Umrissen"
+  },
   "customize": "Anpassen",
   "resetTemplate": "Auf Vorlage zurücksetzen",
   "font": "Schrift",
@@ -60,11 +69,11 @@
     },
     "vertical_pan": {
       "label": "Sprecher-Schwenk",
-      "hint": "Folgt der Person, die gerade spricht"
+      "hint": "Schwenkt zwischen erkannten Sprechern; sonst Auto 9:16"
     },
     "vertical_split": {
       "label": "Geteilter Bildschirm",
-      "hint": "Zwei Sprecher übereinander"
+      "hint": "Zeigt zwei erkannte Sprecher; sonst Auto 9:16"
     },
     "original": {
       "label": "Original",

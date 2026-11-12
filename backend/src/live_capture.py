@@ -11,6 +11,11 @@ _TWITCH_CHANNEL = re.compile(r"^[A-Za-z0-9_]{1,25}$")
 _KICK_CHANNEL = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _YOUTUBE_CHANNEL = re.compile(r"^/@[A-Za-z0-9._-]+/live$|^/(?:channel|c|user)/[A-Za-z0-9._-]+/live$")
 _SAFE_SESSION_ID = re.compile(r"^[0-9a-f]{32}$")
+_LIVE_FORMAT_SELECTOR = (
+    "best[protocol^=m3u8]/"
+    "bestvideo[protocol^=m3u8]+bestaudio[protocol^=m3u8]/"
+    "bestvideo+bestaudio/bestvideo/best"
+)
 
 
 class LiveCaptureError(ValueError):
@@ -57,17 +62,17 @@ def identify_live_source(url: str) -> tuple[str, str]:
     )
 
 
-def resolve_live_inputs(url: str) -> tuple[list[tuple[str, str]], str]:
+def resolve_live_inputs(url: str) -> tuple[list[tuple[str, str]], str, str | None]:
     """Resolve a currently-live URL to direct media inputs with yt-dlp.
 
     Only stream URLs from supported platforms are accepted. Returned media URLs
     stay in process memory and must not be logged or persisted.
     """
-    identify_live_source(url)
+    source_type, source_id = identify_live_source(url)
     from yt_dlp import YoutubeDL
 
     options = {
-        "format": "best[protocol^=m3u8]/best",
+        "format": _LIVE_FORMAT_SELECTOR,
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,
@@ -102,7 +107,16 @@ def resolve_live_inputs(url: str) -> tuple[list[tuple[str, str]], str]:
         raise LiveCaptureError("This live stream did not provide a playable media feed.")
 
     title = str(info.get("title") or info.get("channel") or info.get("uploader") or "Live stream")
-    return inputs, title[:200]
+    source_video_id = None
+    if source_type == "youtube":
+        candidate = str(info.get("id") or "")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{11}", candidate):
+            candidate = get_youtube_video_id(str(info.get("webpage_url") or "")) or ""
+        if not candidate and re.fullmatch(r"[A-Za-z0-9_-]{11}", source_id):
+            candidate = source_id
+        if re.fullmatch(r"[A-Za-z0-9_-]{11}", candidate):
+            source_video_id = candidate
+    return inputs, title[:200], source_video_id
 
 
 def build_capture_command(

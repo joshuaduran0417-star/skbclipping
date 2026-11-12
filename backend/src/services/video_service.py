@@ -797,8 +797,15 @@ class VideoService:
         if processing_mode == "fast" and runtime_config.transcription_provider == "assemblyai":
             speech_model = runtime_config.fast_mode_transcript_model
 
+        whisper_beam_size = {"fast": 1, "balanced": 3, "quality": 5}.get(
+            processing_mode, 3
+        )
         transcript = await run_in_thread(
-            get_video_transcript, video_path, speech_model, source_url
+            get_video_transcript,
+            video_path,
+            speech_model,
+            source_url,
+            whisper_beam_size=whisper_beam_size,
         )
         logger.info(f"Transcript generated: {len(transcript)} characters")
         return transcript
@@ -983,6 +990,7 @@ class VideoService:
         max_clip_seconds: float = 60.0,
         include_broll: bool = False,
         broll_session: Optional[BRollSession] = None,
+        hook_style: str = "clean",
     ) -> Optional[Dict[str, Any]]:
         """Render a single clip in the thread pool and return clip_info dict, or None on failure.
 
@@ -1043,6 +1051,7 @@ class VideoService:
                 extend_to_sentence=False,
                 layout_report=render_report,
                 broll_overlays=broll_overlays,
+                hook_style=hook_style,
                 **({"output_offsets": output_offsets} if output_offsets is not None else {}),
                 **({"point_labels": point_labels} if point_labels else {}),
             )

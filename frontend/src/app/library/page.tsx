@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
+import { useSearchParams } from "next/navigation";
 import { ACTIVE_TASK_STATUSES, RETRYABLE_TASK_STATUSES } from "@/components/app/status-badge";
 import { PageLoading } from "@/components/app/page-state";
 import { Button } from "@/components/ui/button";
@@ -61,7 +62,12 @@ async function buildSupportError(response: Response, fallbackMessage: string) {
 export default function ListPage() {
   const t = useTranslations("library");
   const { data: session, isPending } = useSession();
+  const searchParams = useSearchParams();
+  const requestedUserId = searchParams.get("user");
+  const isAdmin = Boolean((session?.user as { is_admin?: boolean } | undefined)?.is_admin);
+  const isAdminLibrary = Boolean(requestedUserId && isAdmin);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [viewingUser, setViewingUser] = useState<{ id: string; email: string; name: string | null } | null>(null);
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +82,30 @@ export default function ListPage() {
   const [sort, setSort] = useState<LibrarySort>("newest");
   const searchRef = useRef<HTMLInputElement | null>(null);
 
+  const loadGenerationTasks = useCallback(async () => {
+    if (!requestedUserId) {
+      setViewingUser(null);
+      return fetchTasksList();
+    }
+    if (!isAdmin) {
+      throw new Error(t("adminView.denied"));
+    }
+
+    const response = await fetch(`/api/admin/users/${encodeURIComponent(requestedUserId)}/library`, {
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error(await buildSupportError(response, t("loadError")));
+    const payload = (await response.json()) as {
+      user?: { id: string; email: string; name: string | null };
+      tasks?: Task[];
+    };
+    if (!payload.user || !Array.isArray(payload.tasks)) {
+      throw new Error(t("loadError"));
+    }
+    setViewingUser(payload.user);
+    return payload.tasks;
+  }, [isAdmin, requestedUserId, t]);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -89,10 +119,12 @@ export default function ListPage() {
   }, []);
 
   useEffect(() => {
-    const loadTasks = async () => {
+    const refreshGenerationTasks = async () => {
+      if (isPending) return;
       if (!session?.user?.id) {
         setTasks([]);
         setSelectedTaskIds([]);
+        setViewingUser(null);
         setIsLoading(false);
         return;
       }
@@ -100,29 +132,34 @@ export default function ListPage() {
       try {
         setIsLoading(true);
         setError(null);
-        const nextTasks = await fetchTasksList();
+        const nextTasks = await loadGenerationTasks();
         setTasks(nextTasks);
         setSelectedTaskIds((current) =>
-          current.filter((taskId) => nextTasks.some((task) => task.id === taskId)),
+          requestedUserId
+            ? []
+            : current.filter((taskId) => nextTasks.some((task) => task.id === taskId)),
         );
       } catch (err) {
-        console.error("Error fetching tasks:", err);
         setError(err instanceof Error ? err.message : t("loadError"));
+        setTasks([]);
+        setSelectedTaskIds([]);
       } finally {
         setIsLoading(false);
       }
     };
 
-    void loadTasks();
-  }, [session?.user?.id, t]);
+    void refreshGenerationTasks();
+  }, [isPending, loadGenerationTasks, requestedUserId, session?.user?.id, t]);
 
   const refreshTasks = useCallback(async () => {
-    const nextTasks = await fetchTasksList();
+    const nextTasks = await loadGenerationTasks();
     setTasks(nextTasks);
     setSelectedTaskIds((current) =>
-      current.filter((taskId) => nextTasks.some((task) => task.id === taskId)),
+      requestedUserId
+        ? []
+        : current.filter((taskId) => nextTasks.some((task) => task.id === taskId)),
     );
-  }, []);
+  }, [loadGenerationTasks, requestedUserId]);
 
   const hasActiveTasks = tasks.some((task) => ACTIVE_TASK_STATUSES.includes(task.status));
   useEffect(() => {
@@ -145,6 +182,7 @@ export default function ListPage() {
   const completedCount = tasks.filter((task) => task.status === "completed").length;
   const activeCount = tasks.filter((task) => ACTIVE_TASK_STATUSES.includes(task.status)).length;
   const attentionCount = tasks.filter((task) => RETRYABLE_TASK_STATUSES.includes(task.status)).length;
+  const failedCount = tasks.filter((task) => task.status === "error").length;
   const cancelableCount = selectedTasks.filter((task) =>
     ACTIVE_TASK_STATUSES.includes(task.status),
   ).length;
@@ -230,7 +268,6 @@ export default function ListPage() {
         });
       }
     } catch (refreshError) {
-      console.error("Error refreshing task list:", refreshError);
       setBatchNotice({
         tone: "error",
         message:
@@ -297,6 +334,13 @@ export default function ListPage() {
     setShowDeleteDialog(false);
   };
 
+  const handleDeleteFailed = () => {
+    setSelectedTaskIds(tasks
+      .filter((task) => task.status === "error")
+      .map((task) => task.id));
+    setShowDeleteDialog(true);
+  };
+
   /* ── Loading / Auth gates ─────────────────────────────────── */
 
   if (isPending) return <PageLoading />;
@@ -342,8 +386,11 @@ export default function ListPage() {
           generation={task}
           showStatus
           selected={selectedTaskIds.includes(task.id)}
-          onToggle={() => handleToggleTask(task.id)}
-          selectionDisabled={activeBatchAction !== null}
+          onToggle={requestedUserId ? undefined : () => handleToggleTask(task.id)}
+          selectionDisabled={requestedUserId ? true : activeBatchAction !== null}
+          taskHref={requestedUserId
+            ? `/tasks/${task.id}?user=${encodeURIComponent(requestedUserId)}`
+            : undefined}
         />
       ))}
     </div>
@@ -351,9 +398,26 @@ export default function ListPage() {
 
   return (
     <main className={cn("mx-auto w-full max-w-7xl px-4 py-8 sm:px-8 md:py-10", selectedCount > 0 && "pb-32")}>
+      {isAdminLibrary && viewingUser && (
+        <Alert className="mb-5">
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>{t("adminView.notice", { name: viewingUser.name || viewingUser.email, email: viewingUser.email })}</span>
+            <Link
+              href={`/admin?user=${encodeURIComponent(viewingUser.id)}`}
+              className="shrink-0 font-medium underline underline-offset-4"
+            >
+              {t("adminView.back")}
+            </Link>
+          </AlertDescription>
+        </Alert>
+      )}
       <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="font-display text-3xl font-bold tracking-tight">{t("title")}</h1>
+          <h1 className="font-display text-3xl font-bold tracking-tight">
+            {isAdminLibrary && viewingUser
+              ? t("adminView.title", { name: viewingUser.name || viewingUser.email })
+              : t("title")}
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {t("summary", { count: tasks.length })}
           </p>
@@ -371,9 +435,11 @@ export default function ListPage() {
             />
             <Kbd className="absolute right-2 top-1/2 -translate-y-1/2">/</Kbd>
           </div>
-          <Button asChild size="sm" className="h-9 rounded-lg">
-            <Link href="/"><Plus className="size-4" /><span className="hidden sm:inline">{t("new")}</span></Link>
-          </Button>
+          {!requestedUserId && (
+            <Button asChild size="sm" className="h-9 rounded-lg">
+              <Link href="/"><Plus className="size-4" /><span className="hidden sm:inline">{t("new")}</span></Link>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -397,6 +463,19 @@ export default function ListPage() {
               </button>
             ))}
           </div>
+          {!requestedUserId && failedCount > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 shrink-0 rounded-full"
+              onClick={handleDeleteFailed}
+              disabled={activeBatchAction !== null}
+            >
+              <Trash2 className="mr-1.5 size-3.5" />
+              {t("deleteFailed")}
+            </Button>
+          )}
           <div className="ml-auto inline-flex shrink-0 rounded-lg border bg-background p-0.5" role="tablist" aria-label={t("sortLabel")}>
             {(["newest", "video"] as const).map((value) => (
               <button
@@ -414,18 +493,20 @@ export default function ListPage() {
               </button>
             ))}
           </div>
-          <div className="hidden items-center gap-2 pl-4 sm:flex">
-            <Checkbox
-              id="select-all"
-              checked={allVisibleSelected ? true : someSelected ? "indeterminate" : false}
-              onCheckedChange={handleToggleAllVisible}
-              disabled={activeBatchAction !== null}
-              aria-label={t("selectAllGenerations")}
-            />
-            <label htmlFor="select-all" className="text-xs text-muted-foreground">
-              {selectedCount > 0 ? t("selectedOf", { selected: selectedCount, total: tasks.length }) : t("selectAll")}
-            </label>
-          </div>
+          {!requestedUserId && (
+            <div className="hidden items-center gap-2 pl-4 sm:flex">
+              <Checkbox
+                id="select-all"
+                checked={allVisibleSelected ? true : someSelected ? "indeterminate" : false}
+                onCheckedChange={handleToggleAllVisible}
+                disabled={activeBatchAction !== null}
+                aria-label={t("selectAllGenerations")}
+              />
+              <label htmlFor="select-all" className="text-xs text-muted-foreground">
+                {selectedCount > 0 ? t("selectedOf", { selected: selectedCount, total: tasks.length }) : t("selectAll")}
+              </label>
+            </div>
+          )}
         </div>
       )}
 
@@ -451,7 +532,7 @@ export default function ListPage() {
             <span className="flex size-14 items-center justify-center rounded-2xl bg-muted"><PlayCircle className="size-7 text-muted-foreground" /></span>
             <h2 className="mt-4 text-lg font-semibold">{t("emptyTitle")}</h2>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">{t("emptyBody")}</p>
-            <Button asChild className="mt-6"><Link href="/">{t("create")}</Link></Button>
+            {!requestedUserId && <Button asChild className="mt-6"><Link href="/">{t("create")}</Link></Button>}
           </div>
         ) : visibleTasks.length === 0 ? (
           <p className="rounded-2xl border border-dashed px-6 py-16 text-center text-sm text-muted-foreground">
@@ -472,7 +553,7 @@ export default function ListPage() {
       </div>
 
       {/* ── Floating batch command bar ────────────────────────── */}
-      {selectedCount > 0 && (
+      {selectedCount > 0 && !requestedUserId && (
         <div
           className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 pb-4 pointer-events-none md:bottom-0 md:pb-6 md:pl-64"
           style={{ animation: "command-bar-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) both" }}

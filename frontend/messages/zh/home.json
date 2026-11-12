@@ -9,6 +9,7 @@
   "subtitle": "丢进一段长视频，拿回带字幕、可以直接发布的短片。",
   "errors": {
     "fonts": "现在无法加载字体。",
+    "recent": "无法加载最近的生成记录，请稍后重试。",
     "notVideo": "这看起来不像视频文件。请试 MP4、MOV、MKV 或 WebM。",
     "fontType": "自定义字体只支持 .ttf 和 .otf 文件。",
     "uploadFont": "字体上传失败",
@@ -34,6 +35,14 @@
   "defaultTemplate": "默认",
   "defaultTemplateDescription": "逐字字幕",
   "captionStyle": "字幕样式",
+  "hookStyle": "钩子标题样式",
+  "hookStyleHint": "选择每个片段顶部开场标题的显示样式。",
+  "hookStyles": {
+    "clean": "简洁",
+    "highlight": "高亮",
+    "boxed": "方框",
+    "outlined": "描边"
+  },
   "customize": "自定义",
   "resetTemplate": "恢复为模板",
   "font": "字体",
@@ -60,11 +69,11 @@
     },
     "vertical_pan": {
       "label": "说话人跟随",
-      "hint": "跟着正在说话的人"
+      "hint": "在检测到的说话人之间平移；未检测到时使用自动 9:16"
     },
     "vertical_split": {
       "label": "分屏",
-      "hint": "两位说话人上下排列"
+      "hint": "上下显示检测到的两位说话人；未检测到时使用自动 9:16"
     },
     "original": {
       "label": "原始",

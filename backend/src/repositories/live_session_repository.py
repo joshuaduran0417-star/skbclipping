@@ -8,8 +8,10 @@ from sqlalchemy import text
 
 
 _SESSION_FIELDS = (
-    "id", "user_id", "source_url", "source_type", "source_title", "status",
+    "id", "user_id", "source_url", "source_type", "source_title",
+    "source_video_id", "status",
     "interval_seconds", "clips_per_interval", "clip_length", "stop_requested",
+    "output_format",
     "captured_seconds", "error_message", "worker_job_id", "started_at",
     "ended_at", "created_at", "updated_at",
 )
@@ -26,19 +28,31 @@ def _row_dict(row) -> dict | None:
 
 
 class LiveSessionRepository:
-    async def create(self, db, *, user_id, url, source_type, interval_seconds, clips_per_interval, clip_length):
+    async def create(
+        self,
+        db,
+        *,
+        user_id,
+        url,
+        source_type,
+        interval_seconds,
+        clips_per_interval,
+        clip_length,
+        output_format="vertical",
+    ):
         session_id = uuid4().hex
         result = await db.execute(text("""
             INSERT INTO live_stream_sessions (
                 id, user_id, source_url, source_type, interval_seconds,
-                clips_per_interval, clip_length
+                clips_per_interval, clip_length, output_format
             ) VALUES (
-                :id, :user, :url, :source, :interval, :clips, :length
+                :id, :user, :url, :source, :interval, :clips, :length, :format
             )
             RETURNING *
         """), {
             "id": session_id, "user": user_id, "url": url, "source": source_type,
-            "interval": interval_seconds, "clips": clips_per_interval, "length": clip_length,
+            "interval": interval_seconds, "clips": clips_per_interval,
+            "length": clip_length, "format": output_format,
         })
         await db.commit()
         return _row_dict(result.mappings().first())
@@ -85,6 +99,16 @@ class LiveSessionRepository:
         """), {"id": session_id, "title": title})
         await db.commit()
         return result.rowcount == 1
+
+    async def set_source_video_id(
+        self, db, session_id: str, source_video_id: str
+    ) -> None:
+        await db.execute(text("""
+            UPDATE live_stream_sessions
+            SET source_video_id = :video_id, updated_at = NOW()
+            WHERE id = :id AND source_type = 'youtube'
+        """), {"id": session_id, "video_id": source_video_id})
+        await db.commit()
 
     async def should_stop(self, db, session_id: str) -> bool:
         result = await db.execute(text("""
@@ -167,7 +191,7 @@ class LiveSessionRepository:
             return {}
 
         result = await db.execute(text("""
-            SELECT t.id AS task_id, t.status AS task_status,
+            SELECT t.id AS task_id, t.status AS task_status, t.progress_message,
                    t.created_at, t.updated_at,
                    c.id AS clip_id, c.hook_title, c.text, c.duration,
                    c.virality_score, c.clip_order
@@ -185,6 +209,7 @@ class LiveSessionRepository:
                 {
                     "id": task_id,
                     "status": row["task_status"],
+                    "progress_message": row["progress_message"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                     "clips": [],

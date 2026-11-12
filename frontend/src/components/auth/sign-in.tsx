@@ -12,7 +12,7 @@ import Link from "next/link";
 
 export function SignIn() {
   const t = useTranslations("auth");
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -25,10 +25,16 @@ export function SignIn() {
     setMessage("");
     setOk(false);
 
-    const response = await signIn.email({
-      email,
-      password,
-    });
+    const usernameLogin = identifier.trim().startsWith("@");
+    const response = usernameLogin
+      ? await signIn.username({
+          username: identifier.trim().slice(1).toLowerCase(),
+          password,
+        })
+      : await signIn.email({
+          email: identifier.trim(),
+          password,
+        });
 
     if (response.error) {
       setMessage(response.error.message || t("signIn.failed"));
@@ -37,7 +43,7 @@ export function SignIn() {
     }
 
     track("signin_completed", {
-      auth_method: "email",
+      auth_method: usernameLogin ? "username" : "email",
     });
     setOk(true);
     setMessage(t("signIn.success"));
@@ -58,10 +64,11 @@ export function SignIn() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
             className="h-11"
-            type="email"
-            placeholder={t("signIn.email")}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            type="text"
+            autoComplete="username"
+            placeholder={t("signIn.emailOrUsername")}
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
             required
             disabled={loading}
           />

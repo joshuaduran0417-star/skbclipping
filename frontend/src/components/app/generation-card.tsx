@@ -10,7 +10,7 @@ import { coverClipUrl, timeAgoLabel, type GenerationSummary } from "@/lib/genera
 import { cn } from "@/lib/utils";
 import { SCORED, taskWorkflow } from "@/lib/workflows";
 
-export function GenerationCard({ generation, selected, onToggle, selectionDisabled, showStatus, className }: {
+export function GenerationCard({ generation, selected, onToggle, selectionDisabled, showStatus, className, taskHref }: {
   generation: GenerationSummary;
   /** Always show the status badge (management views); otherwise only non-completed states. */
   showStatus?: boolean;
@@ -18,10 +18,14 @@ export function GenerationCard({ generation, selected, onToggle, selectionDisabl
   onToggle?: () => void;
   selectionDisabled?: boolean;
   className?: string;
+  taskHref?: string;
 }) {
   const t = useTranslations("library");
   const locale = useLocale();
   const active = ACTIVE_TASK_STATUSES.includes(generation.status);
+  const progress = typeof generation.progress === "number" && Number.isFinite(generation.progress)
+    ? Math.min(100, Math.max(0, Math.round(generation.progress)))
+    : 0;
   const failed = generation.status === "error";
   const selectable = Boolean(onToggle);
   const source = videoSourceKind(generation.source_type);
@@ -32,7 +36,7 @@ export function GenerationCard({ generation, selected, onToggle, selectionDisabl
 
   return (
     <div className={cn("group relative", className)}>
-      <Link href={`/tasks/${generation.id}`} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+      <Link href={taskHref ?? `/tasks/${generation.id}`} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
         <ClipCover
           src={coverClipUrl(generation)}
           className={cn(
@@ -45,7 +49,20 @@ export function GenerationCard({ generation, selected, onToggle, selectionDisabl
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-stone-950/60 text-white">
               <Loader2 className="size-5 animate-spin" aria-hidden />
               <span className="text-xs font-medium">{generation.status === "queued" ? t("card.queued") : workflow === "highlights" ? t("card.finding") : t(`card.findingByWorkflow.${workflow}`)}</span>
-              <div className="progress-sheen relative mt-1 h-0.5 w-24 overflow-hidden rounded-full bg-white/20" />
+              <span className="text-xs font-semibold tabular-nums">{t("card.progress", { progress })}</span>
+              <div
+                role="progressbar"
+                aria-label={t("card.progressLabel", { progress })}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={progress}
+                className="mt-1 h-1.5 w-24 overflow-hidden rounded-full bg-white/25"
+              >
+                <div
+                  className="h-full rounded-full bg-white transition-[width] duration-500"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
             </div>
           )}
           {failed && (

@@ -19,6 +19,8 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .media.ffmpeg import subtitles_filter_fragment
+
 BROLL_MIN_SECONDS = 0.2
 BROLL_CONTINUATION_MIN_SECONDS = 0.04
 BROLL_FADE_SECONDS = 0.25
@@ -156,6 +158,13 @@ class CaptionTransform(TextTransform):
     size: float | None = Field(default=None, ge=5, le=528)
 
 
+class HookTitleStyle(Model):
+    look: Literal["clean", "highlight", "boxed", "outlined"] = "clean"
+    textColor: str = Field(default="#FFFFFF", pattern=r"^#[0-9a-fA-F]{6}$")
+    highlightColor: str = Field(default="#FACC15", pattern=r"^#[0-9a-fA-F]{6}$")
+    highlightedWord: int | None = Field(default=None, ge=0, le=199)
+
+
 class EditDocument(Model):
     version: Literal[1] = 1
     segments: list[Segment] = Field(min_length=1, max_length=100)
@@ -167,6 +176,7 @@ class EditDocument(Model):
     muted: bool = False
     # AI headline burned into the top safe area for the first seconds, as generated.
     hookTitle: str = Field(default="", max_length=200)
+    hookStyle: HookTitleStyle | None = None
     hookTiming: HookTiming | None = None
     textTransforms: dict[Literal["hook", "captions"], TextTransform] = Field(default_factory=dict)
     captionTransforms: dict[Annotated[str, Field(max_length=300)], CaptionTransform] = Field(default_factory=dict, max_length=5000)
@@ -390,6 +400,7 @@ def write_ass(path: Path, document: EditDocument, width: int, height: int):
         hook_editor_style={
             **hook_transform.model_dump(),
             "base_px": max(34, min(66, int(original_font_px * 0.82))),
+            "hookStyle": document.hookStyle.model_dump() if document.hookStyle else None,
             **(document.hookTiming.model_dump() if document.hookTiming else {}),
         },
         # Highlights are per occurrence and already include the generated emphasis.
@@ -469,7 +480,7 @@ def render_document(
 ):
     """Render a draft. ``broll_files`` maps footage keys to local files; B-roll
     whose footage is missing is left out rather than failing the export."""
-    from .clip_editor import _ffprobe_size, _escape_filter_path
+    from .clip_editor import _ffprobe_size
     from .media.broll_overlay import broll_input_args, broll_overlay_graph, normalize_broll_overlays
     from .video_utils import ass_fonts_dir
 
@@ -532,7 +543,7 @@ def render_document(
     ass = directory / f"captions-{job_id}.ass"
     write_ass(ass, document, width, height)
     fonts = ass_fonts_dir(document.captions.font)
-    subtitles = f"ass={_escape_filter_path(ass)}:fontsdir={_escape_filter_path(fonts or Path('fonts'))}"
+    subtitles = subtitles_filter_fragment(ass, fonts or Path("fonts"))
     total = sum(s.end - s.start for s in document.segments)
     overlays = normalize_broll_overlays(
         [

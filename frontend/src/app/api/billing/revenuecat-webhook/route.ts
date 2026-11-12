@@ -195,8 +195,14 @@ async function grantAppleSubscription(userId: string, event: RevenueCatEvent) {
 
   const isTrial = event.period_type === "TRIAL";
   const expiration = toDate(event.expiration_at_ms);
-  await getPrismaClient().user.update({
-    where: { id: userId },
+  const result = await getPrismaClient().user.updateMany({
+    where: {
+      id: userId,
+      OR: [
+        { subscription_provider: { not: "admin" } },
+        { subscription_provider: null },
+      ],
+    },
     data: {
       plan,
       subscription_status: isTrial ? "trialing" : "active",
@@ -209,7 +215,9 @@ async function grantAppleSubscription(userId: string, event: RevenueCatEvent) {
     },
   });
 
-  await sendSubscriptionEmailBestEffort(userId, "subscribed");
+  if (result.count > 0) {
+    await sendSubscriptionEmailBestEffort(userId, "subscribed");
+  }
 }
 
 async function downgradeAppleSubscription(userId: string, eventExpiration?: Date | null) {

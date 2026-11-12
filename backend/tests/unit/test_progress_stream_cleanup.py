@@ -90,7 +90,7 @@ async def test_admin_can_stream_another_users_active_task(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_admin_cannot_stream_another_users_finished_task(monkeypatch):
+async def test_admin_can_stream_another_users_finished_task(monkeypatch):
     @asynccontextmanager
     async def database():
         yield object()
@@ -104,8 +104,14 @@ async def test_admin_cannot_stream_another_users_finished_task(monkeypatch):
     is_admin = AsyncMock(return_value=True)
     monkeypatch.setattr(tasks, "user_is_admin", is_admin)
 
-    with pytest.raises(HTTPException) as exc:
-        await tasks.get_task_progress_sse("task", object())
+    response = await tasks.get_task_progress_sse("task", object())
+    stream = response.body_iterator
+    try:
+        event = await anext(stream)
+        close_event = await anext(stream)
+    finally:
+        await stream.aclose()
 
-    assert exc.value.status_code == 403
-    is_admin.assert_not_awaited()
+    assert event["event"] == "status"
+    assert close_event["event"] == "close"
+    is_admin.assert_awaited_once()

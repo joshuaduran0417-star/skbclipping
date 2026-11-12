@@ -25,6 +25,11 @@ def resume_context(monkeypatch):
     monkeypatch.setattr(tasks, "_require_task_owner", AsyncMock(return_value=task))
     monkeypatch.setattr(tasks, "_save_task_source_metadata", AsyncMock())
     monkeypatch.setattr(tasks, "_load_task_source_metadata", AsyncMock(return_value={}))
+    monkeypatch.setattr(
+        tasks.BillingService,
+        "get_usage_summary",
+        AsyncMock(return_value={"monetization_enabled": False}),
+    )
 
     @asynccontextmanager
     async def guard(_db, _task_id):
@@ -153,3 +158,11 @@ async def test_resume_preserves_original_clip_length(resume_context):
     tasks._load_task_source_metadata.return_value = {"clip_length": "long"}
     await tasks.resume_task("task-1", SimpleNamespace(), db=None)
     assert queue.await_args.args[-1] == "long"
+
+
+@pytest.mark.asyncio
+async def test_resume_preserves_original_hook_title_style(resume_context):
+    _, _, _, queue, _ = resume_context
+    tasks._load_task_source_metadata.return_value = {"hook_style": "outlined"}
+    await tasks.resume_task("task-1", SimpleNamespace(), db=None)
+    assert queue.await_args.kwargs["hook_style"] == "outlined"

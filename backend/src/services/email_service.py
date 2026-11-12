@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass
+from email.utils import formataddr, parseaddr
 from typing import Optional
 
 import boto3
@@ -35,7 +36,12 @@ class SesEmailService:
         self.region = self.config.aws_region
         self.access_key_id = self.config.aws_access_key_id
         self.secret_access_key = self.config.aws_secret_access_key
-        self.from_email = self.config.ses_from_email
+        _, sender_address = parseaddr(self.config.ses_from_email)
+        self.from_email = (
+            formataddr(("SKBClipping", sender_address))
+            if sender_address
+            else self.config.ses_from_email
+        )
         self._client = None
 
     @property

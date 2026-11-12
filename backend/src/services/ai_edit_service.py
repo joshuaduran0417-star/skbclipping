@@ -17,6 +17,7 @@ import time
 import uuid
 from typing import Annotated, Any, Literal, Optional, Union
 
+import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ..config import get_config
@@ -558,15 +559,70 @@ class AIEditError(Exception):
     """A failure the creator should see as-is."""
 
 
+def _edit_model() -> tuple[str, str]:
+    configured = os.getenv("AI_EDIT_MODEL", AI_EDIT_MODEL).strip() or AI_EDIT_MODEL
+    if ":" not in configured:
+        return "anthropic", configured
+    provider, model = configured.split(":", 1)
+    provider = provider.strip().lower()
+    model = model.strip()
+    if provider in {"google", "google-gla"}:
+        return "google", model
+    return provider, model
+
+
 def ai_editing_configured() -> bool:
-    model = os.getenv("AI_EDIT_MODEL", AI_EDIT_MODEL).strip() or AI_EDIT_MODEL
-    return bool(model.removeprefix("ollama:")) if model.startswith("ollama:") else bool(get_config().anthropic_api_key)
+    provider, model = _edit_model()
+    if not model:
+        return False
+    if provider == "ollama":
+        return True
+    config = get_config()
+    if provider == "google":
+        return bool(config.google_api_key)
+    if provider == "anthropic":
+        return bool(config.anthropic_api_key)
+    return False
+
+
+def _build_google_edit_agent(model: str, api_key: str):
+    from pydantic_ai import Agent
+    from pydantic_ai.models.google import GoogleModel
+    from pydantic_ai.providers.google import GoogleProvider
+
+    return Agent(
+        model=GoogleModel(model, provider=GoogleProvider(api_key=api_key)),
+        output_type=EditPlan,
+        system_prompt=SYSTEM_PROMPT,
+        model_settings={"temperature": 0, "max_output_tokens": 8192},
+    )
+
+
+async def _plan_edit_google(context: str, model: str, api_key: str) -> EditPlan:
+    from pydantic_ai.exceptions import ModelHTTPError, UnexpectedModelBehavior
+
+    agent = _build_google_edit_agent(model, api_key)
+    try:
+        result = await agent.run(context)
+    except ModelHTTPError as exc:
+        if exc.status_code == 429:
+            raise AIEditError("Gemini is busy right now. Try again in a minute.") from None
+        logger.error("Gemini AI edit request failed with HTTP %s", exc.status_code)
+        raise AIEditError("Gemini couldn't handle that editing request.") from None
+    except httpx.RequestError:
+        raise AIEditError(
+            "Couldn't reach Gemini. Check the connection and try again."
+        ) from None
+    except UnexpectedModelBehavior:
+        raise AIEditError("Gemini returned an invalid answer. Try a smaller change.") from None
+
+    plan = result.output
+    logger.info("Gemini AI edit planned %d operations", len(plan.operations))
+    return plan
 
 
 async def _plan_edit_ollama(context: str, model: str) -> EditPlan:
     """Opt-in local planning, with the same typed operations and validation."""
-    import httpx
-
     config = get_config()
     base = config.resolve_ollama_base_url().rstrip("/")
     if base.endswith("/v1"):
@@ -607,12 +663,26 @@ async def _plan_edit_ollama(context: str, model: str) -> EditPlan:
 
 
 async def plan_edit(context: str) -> EditPlan:
-    """Use Sonnet by default, or an explicitly configured local Ollama model."""
-    model = os.getenv("AI_EDIT_MODEL", AI_EDIT_MODEL).strip() or AI_EDIT_MODEL
-    if model.startswith("ollama:"):
-        if not model.removeprefix("ollama:"):
+    """Use the configured Anthropic, Gemini, or explicitly selected Ollama model."""
+    provider, model = _edit_model()
+    if provider == "ollama":
+        if not model:
             raise AIEditError("Set an Ollama model in AI_EDIT_MODEL.")
-        return await _plan_edit_ollama(context, model.removeprefix("ollama:"))
+        return await _plan_edit_ollama(context, model)
+    if provider == "google":
+        if not model:
+            raise AIEditError("Set a Gemini model in AI_EDIT_MODEL.")
+        config = get_config()
+        if not config.google_api_key:
+            raise AIEditError("Gemini editing isn't set up; configure GOOGLE_API_KEY.")
+        return await _plan_edit_google(context, model, config.google_api_key)
+    if provider != "anthropic":
+        raise AIEditError(
+            "Unsupported AI_EDIT_MODEL provider. Use google-gla, anthropic, or ollama."
+        )
+    if not model:
+        raise AIEditError("Set an Anthropic model in AI_EDIT_MODEL.")
+
     import anthropic
 
     config = get_config()

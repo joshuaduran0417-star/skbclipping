@@ -8,6 +8,8 @@ import { LegacyHdToggle } from "@/components/admin/legacy-hd-toggle";
 import { FeatureFlagSwitch } from "@/components/admin/feature-flag-switch";
 import { formatBillingPlanName } from "@/lib/billing-plans";
 import { AffiliateReviewActions } from "@/components/admin/affiliate-review-actions";
+import { AdminTaskCancelButton } from "@/components/admin/admin-task-cancel-button";
+import { AdminUserPlanControl } from "@/components/admin/admin-user-plan-control";
 import {
   RuntimeSettingsForm,
   type RuntimeSetting,
@@ -29,7 +31,7 @@ const td = "px-5 py-3 text-sm";
 function Panel({ title, description, action, children }: { title: string; description: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="overflow-hidden rounded-2xl border bg-background">
-      <div className="flex items-center justify-between gap-4 border-b px-5 py-4">
+      <div className="flex flex-col items-start justify-between gap-3 border-b px-5 py-4 sm:flex-row sm:items-center">
         <div>
           <h2 className="text-sm font-semibold">{title}</h2>
           <p className="text-xs text-muted-foreground">{description}</p>
@@ -118,6 +120,7 @@ export default async function AdminPage({
     processingNow,
     recentGenerations,
     tasksByUser,
+    usageByUser,
     selectedUser,
     selectedUserTasks,
     affiliates,
@@ -149,6 +152,7 @@ export default async function AdminPage({
         plan: true,
         subscription_status: true,
         subscription_provider: true,
+        billing_period_end: true,
         legacy_hd: true,
         createdAt: true,
       },
@@ -156,7 +160,6 @@ export default async function AdminPage({
     prisma.task.findMany({
       where: { status: { in: ACTIVE_TASK_STATUSES } },
       orderBy: { updated_at: "desc" },
-      take: 25,
       select: {
         id: true,
         status: true,
@@ -202,6 +205,14 @@ export default async function AdminPage({
       _count: {
         _all: true,
       },
+    }),
+    prisma.minuteUsageEvent.groupBy({
+      by: ["user_id"],
+      where: {
+        created_at: { gte: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)) },
+        refunded_at: null,
+      },
+      _sum: { minutes: true },
     }),
     selectedUserId
       ? prisma.user.findUnique({
@@ -272,6 +283,7 @@ export default async function AdminPage({
   const pendingAffiliates = affiliates.filter((affiliate) => affiliate.status === "pending").length;
 
   const generationCountByUser = new Map(tasksByUser.map((item) => [item.user_id, item._count._all]));
+  const usageMinutesByUser = new Map(usageByUser.map((item) => [item.user_id, item._sum.minutes ?? 0]));
 
   const stats = [
     { label: t("stats.users"), value: totalUsers },
@@ -374,16 +386,17 @@ export default async function AdminPage({
       <Panel title={t("processing.title")} description={t("processing.description")}>
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y">
-            <thead className="bg-muted/40"><tr><th className={th}>{t("columns.task")}</th><th className={th}>{t("columns.user")}</th><th className={th}>{t("columns.status")}</th><th className={th}>{t("columns.updated")}</th></tr></thead>
+            <thead className="bg-muted/40"><tr><th className={th}>{t("columns.task")}</th><th className={th}>{t("columns.user")}</th><th className={th}>{t("columns.status")}</th><th className={th}>{t("columns.updated")}</th><th className={cn(th, "text-right")}>{t("columns.action")}</th></tr></thead>
             <tbody className="divide-y">
               {processingNow.length === 0 ? (
-                <tr><td className={cn(td, "text-muted-foreground")} colSpan={4}>{t("processing.empty")}</td></tr>
+                <tr><td className={cn(td, "text-muted-foreground")} colSpan={5}>{t("processing.empty")}</td></tr>
               ) : processingNow.map((task) => (
                 <tr key={task.id} className="hover:bg-muted/30">
                   <TaskCell id={task.id} title={task.source?.title} untitled={t("untitledSource")} />
                   <td className={cn(td, "text-muted-foreground")}>{task.user.email}</td>
                   <td className={td}><StatusBadge status={task.status} /></td>
                   <td className={cn(td, "whitespace-nowrap text-muted-foreground")}>{task.updated_at.toLocaleString(dateLocale)}</td>
+                  <td className={cn(td, "text-right")}><AdminTaskCancelButton taskId={task.id} /></td>
                 </tr>
               ))}
             </tbody>
@@ -396,20 +409,69 @@ export default async function AdminPage({
           title={t("users.title")}
           description={userQuery ? t("users.descriptionSearch", { query: userQuery }) : t("users.description")}
           action={
-            <form action="/admin" className="flex items-center gap-2">
+            <form action="/admin" className="flex w-full items-center gap-2 sm:w-auto">
               <input
                 type="search"
                 name="q"
                 defaultValue={userQuery}
                 placeholder={t("users.searchPlaceholder")}
                 aria-label={t("users.searchLabel")}
-                className="h-8 w-44 rounded-md border bg-background px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-8 w-full rounded-md border bg-background px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-44"
               />
               {userQuery && <Link href="/admin" className="text-xs font-medium underline-offset-4 hover:underline">{t("users.clearSearch")}</Link>}
             </form>
           }
         >
-          <div className="overflow-x-auto">
+          <div className="space-y-3 p-3 md:hidden">
+            {recentUsers.map((user) => (
+              <article
+                key={user.id}
+                className={cn("rounded-xl border p-3", user.id === selectedUserId && "border-brand bg-brand-soft/60")}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                      <span className="truncate">{user.name || t("unnamedUser")}</span>
+                      {user.is_admin && <Badge className="bg-foreground text-background">{t("users.adminBadge")}</Badge>}
+                    </p>
+                    <p className="mt-1 break-all text-xs text-muted-foreground">{user.email}</p>
+                  </div>
+                  <Link
+                    href={`/admin?user=${user.id}`}
+                    className="shrink-0 rounded-md border px-2.5 py-1 text-xs tabular-nums hover:bg-muted"
+                    aria-label={t("users.viewTasks", { email: user.email })}
+                  >
+                    {generationCountByUser.get(user.id) || 0} {t("columns.tasks")}
+                  </Link>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                  <Badge variant="outline">{formatBillingPlanName(user.plan)}</Badge>
+                  {user.legacy_hd && <Badge variant="outline">{t("users.legacyBadge")}</Badge>}
+                  {user.plan !== "free" && (
+                    <span className="text-xs text-muted-foreground">
+                      {user.subscription_status}{user.subscription_provider ? ` · ${user.subscription_provider}` : ""}
+                    </span>
+                  )}
+                </div>
+                {user.subscription_provider === "admin" && user.billing_period_end && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t("users.planExpires", { date: user.billing_period_end.toLocaleDateString(dateLocale) })}
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t("users.minutesUsed", { minutes: usageMinutesByUser.get(user.id) || 0 })}
+                </p>
+                <div className="mt-3 flex flex-col gap-3 border-t pt-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <AdminUserToggle userId={user.id} isAdmin={user.is_admin} isCurrentUser={user.id === session.user.id} />
+                    {(user.plan === "pro" || user.legacy_hd) && <LegacyHdToggle userId={user.id} legacyHd={user.legacy_hd} />}
+                  </div>
+                  <AdminUserPlanControl userId={user.id} plan={user.plan} layout="mobile" />
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <table className="min-w-full divide-y">
               <thead className="bg-muted/40"><tr><th className={th}>{t("columns.user")}</th><th className={th}>{t("columns.plan")}</th><th className={th}>{t("columns.tasks")}</th><th className={cn(th, "text-right")}>{t("columns.action")}</th></tr></thead>
               <tbody className="divide-y">
@@ -432,6 +494,14 @@ export default async function AdminPage({
                           {user.subscription_status}{user.subscription_provider ? ` · ${user.subscription_provider}` : ""}
                         </p>
                       )}
+                      {user.subscription_provider === "admin" && user.billing_period_end && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {t("users.planExpires", { date: user.billing_period_end.toLocaleDateString(dateLocale) })}
+                        </p>
+                      )}
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {t("users.minutesUsed", { minutes: usageMinutesByUser.get(user.id) || 0 })}
+                      </p>
                     </td>
                     <td className={td}>
                       <Link href={`/admin?user=${user.id}`} className="tabular-nums underline-offset-4 hover:underline" aria-label={t("users.viewTasks", { email: user.email })}>
@@ -443,6 +513,7 @@ export default async function AdminPage({
                         <AdminUserToggle userId={user.id} isAdmin={user.is_admin} isCurrentUser={user.id === session.user.id} />
                         {/* 1080p is only grandfathered on Pro; still allow removing a stale flag. */}
                         {(user.plan === "pro" || user.legacy_hd) && <LegacyHdToggle userId={user.id} legacyHd={user.legacy_hd} />}
+                        <AdminUserPlanControl userId={user.id} plan={user.plan} layout="desktop" />
                       </div>
                     </td>
                   </tr>
@@ -455,7 +526,14 @@ export default async function AdminPage({
         <Panel
           title={t("explorer.title")}
           description={selectedUser ? t("explorer.viewing", { name: selectedUser.name || selectedUser.email, email: selectedUser.email }) : t("explorer.description")}
-          action={selectedUserId ? <Link href="/admin" className="text-xs font-medium underline-offset-4 hover:underline">{t("explorer.clear")}</Link> : undefined}
+          action={selectedUserId ? (
+            <div className="flex items-center gap-3">
+              <Link href={`/library?user=${encodeURIComponent(selectedUserId)}`} className="text-xs font-medium underline-offset-4 hover:underline">
+                {t("explorer.viewLibrary")}
+              </Link>
+              <Link href="/admin" className="text-xs font-medium underline-offset-4 hover:underline">{t("explorer.clear")}</Link>
+            </div>
+          ) : undefined}
         >
           {!selectedUser ? (
             <p className="px-5 py-10 text-center text-sm text-muted-foreground">{t("explorer.selectUser")}</p>

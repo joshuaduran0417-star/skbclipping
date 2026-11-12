@@ -7,6 +7,18 @@
     "intro": "Manage your personal information and how you sign in to SKUBI CLIPPING.",
     "profile": "Profile",
     "profileDescription": "Your name and photo appear on your account.",
+    "username": "Username",
+    "usernameHint": "Choose a unique 3–30 character username with lowercase letters, numbers, or underscores. Sign in with @username or email.",
+    "usernameInvalid": "Use 3–30 lowercase letters, numbers, or underscores.",
+    "usernameTaken": "That username is already in use.",
+    "usernameCheckFailed": "Could not check username availability. Try again.",
+    "usernameStatus": {
+      "checking": "Checking availability…",
+      "available": "This username is available.",
+      "taken": "This username is already in use.",
+      "invalid": "Use 3–30 lowercase letters, numbers, or underscores.",
+      "error": "Could not check availability. Try again."
+    },
     "name": "Display name",
     "image": "Profile photo (URL)",
     "imageInvalid": "Use a secure image link that starts with https://.",
@@ -63,6 +75,12 @@
     "emails": "Completion emails",
     "emailsHint": "Get an email as soon as a generation finishes."
   },
+  "usage": {
+    "title": "Video minutes used",
+    "description": "Your video processing usage for this month.",
+    "minutesConsumed": "{used} video minutes used this month",
+    "selfHostNote": "Self-hosted mode has no plan limit; this is shown for tracking."
+  },
   "plan": {
     "title": "Plan & billing",
     "paidDescription": "Manage your subscription and invoices.",
@@ -76,6 +94,8 @@
     "usedPeriod": "{count} of {limit} videos used this period",
     "appStore": "Managed through the App Store",
     "affiliate": "Free through the creator program",
+    "adminManaged": "Assigned by an administrator. Contact them to change or renew your plan.",
+    "adminExpired": "Your administrator-assigned plan has expired. Contact an administrator to renew it.",
     "manage": "Manage Billing",
     "loading": "Loading...",
     "openingCheckout": "Opening checkout…",
@@ -88,8 +108,8 @@
     "usageMinutesOf": "{used} / {limit} min",
     "usageMinutes": "{used} min this month",
     "minutesThisMonth": "{used} minutes of video clipped this month",
-    "leftRefresh": "{left} of video left · refreshes on {date}",
-    "leftPeriod": "{left} of video left this month",
+    "leftRefresh": "{left} of video available · refreshes on {date}",
+    "leftPeriod": "{left} of video available this month",
     "clipsResolution": "Clips in {resolution}",
     "clipsResolutionLegacy": "Clips in {resolution}, kept from your original Pro plan while you stay subscribed",
     "billedYearly": "billed yearly",

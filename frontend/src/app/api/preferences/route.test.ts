@@ -171,8 +171,8 @@ it("stores only well-formed create settings", async () => {
   vi.mocked(getPrismaClient).mockReturnValue({ user: { update } } as never);
   const request = (body: unknown) => new Request("http://localhost/api/preferences", { method: "PATCH", body: JSON.stringify(body) }) as never;
 
-  const response = await PATCH(request({ createSettings: { includeBroll: true, topic: "secret", outputFormat: "square" } }));
+  const response = await PATCH(request({ createSettings: { includeBroll: true, hookStyle: "boxed", topic: "secret", outputFormat: "square" } }));
   expect(response.status).toBe(200);
-  expect(update.mock.calls[0][0].data).toEqual({ create_settings: { includeBroll: true } });
+  expect(update.mock.calls[0][0].data).toEqual({ create_settings: { includeBroll: true, hookStyle: "boxed" } });
   expect((await PATCH(request({ createSettings: ["nope"] }))).status).toBe(400);
 });

@@ -4,6 +4,43 @@ What changed in SKUBI CLIPPING for people using the product. Newest dates are fi
 
 Add a line here when a pull request changes something a user can see. Use **New**, **Improved**, **Fixed**, or **Under the hood**, describe the change in plain language, and link the pull request. Skip internal-only work, or fold it into one **Under the hood** line. Do not include customer names, email addresses, user IDs, or anything else private.
 
+## 2026-11-12
+
+- **Improved:** Users can see their video minutes in Settings and the app sidebar, including monthly usage in self-hosted mode; administrators can assign monthly or yearly Pro and Creator access, review each user's monthly usage, and manage plans from mobile. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Improved:** Face-aware reframing now follows vertical movement in portrait source videos instead of keeping one static crop. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Improved:** Landing-page and demo clip previews now use the creator portrait instead of the previous podcast speaker, and the walkthrough includes Live. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Improved:** Light and dark themes now share a cinematic black, white, and restrained red palette, replacing the violet accents while keeping the existing layout and theme switcher. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+
+## 2026-11-11
+
+- **Fixed:** Library and sign-in now load Prisma's query engine for the server's CPU architecture, preventing database-backed pages from failing on ARM64 deployments. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Fixed:** The generation screen keeps working if a cached translation catalog is missing the clip-cutting or library-saving labels. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Improved:** The generation progress bar now shows its percentage inside the bar and tracks downloading, transcription, AI analysis, clip cutting, and saving clips to the library. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Improved:** Fast-mode local Whisper transcription uses a smaller decoding beam to shorten CPU processing while preserving word-level timestamps. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Improved:** The Library now shows a live percentage and progress bar on each queued or processing generation. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Fixed:** The admin queue's cancel action now recognizes administrator permissions when stopping another user's active generation. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Improved:** Administrators can cancel any queued or processing generation from the live queue in the admin dashboard. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **New:** Enable maintenance mode to show visitors a maintenance notice while administrators retain access to test the site. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Fixed:** Failed generations show the saved processing message on their detail page instead of hiding it behind a generic error. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Improved:** Admins can open a user's complete library, preview and download finished clips, and inspect any generation in read-only mode. Regular users cannot access another account's library. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Improved:** Create and Live now use the same five framing modes, preview each layout, and carry the selected mode through Live clip processing. Speaker pan and split-screen explain that automatic framing is used if two speakers cannot be detected. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Fixed:** The Stop button on Live sessions now has a translation in every supported language, so opening an active recording no longer triggers a missing-message error. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Fixed:** Live capture now accepts streams that provide separate video and audio feeds instead of a single combined format. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Fixed:** Live interval progress now follows the processing task's final state, and failed intervals show the task error with a link to retry it. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Improved:** The Live detail screen now embeds supported YouTube, Twitch, and Kick broadcasts and shows the recording timer over the player while capture is active. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Improved:** Live session details show when recording began and update the elapsed recording time every second. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **New:** Live's link composer has a compact settings menu for clip length, recording cadence, subtitle template, and hook-title style; your choices apply to every recording interval. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Improved:** Live recording history uses compact cards on phones, so details and actions fit without horizontal scrolling. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Fixed:** Administrators can open the admin dashboard from the mobile navigation on phones and small tablets. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **New:** Signed-in users see a prominent, dismissible Live introduction with a shortcut to record public streams and discover AI-selected clips. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Improved:** The Live information icon stays at the right edge of the settings row across screen sizes, and the Live welcome modal now has a red broadcast icon and a subtle warm dark-mode gradient. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Fixed:** The Live welcome modal appears again after sign-in for users who dismissed an earlier version. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Improved:** The Library can select all failed generations for permanent deletion after confirmation. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Improved:** The Live welcome modal appears once per sign-in, remains dismissed across refreshes, and reappears after the user signs out and back in. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Fixed:** Temporary failures loading fonts or generations are shown inline instead of opening the development error overlay. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Improved:** Create now lets you preview and choose a hook-title style, remembers your choice, and applies it to new clips and retries. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+- **Improved:** Create and Live settings now preview hook titles and subtitles together, updating the sample as you change styles. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
+
 ## 2026-11-10
 
 - **New:** Live now keeps a history of your recordings at `/live`, with each entry opening its own detail page for capture progress and clips. Public YouTube, Twitch, and Kick broadcasts are recorded in configurable intervals, and each interval uses your plan minutes. ([#1](https://github.com/joshuaduran0417-star/skbclipping/pull/1))
@@ -14,6 +51,8 @@ Add a line here when a pull request changes something a user can see. Use **New*
 - **New:** Manage your display name, profile photo, sign-in email, and password from Settings. Email changes require verification, and password changes sign out other sessions. ([Account settings](https://github.com/FujiwaraChoki/supoclip/blob/main/frontend/src/components/account-settings.tsx))
 - **Improved:** Account & profile no longer takes up a card in Settings; it stays available from the profile menu. ([App shell](https://github.com/FujiwaraChoki/supoclip/blob/main/frontend/src/components/app/app-shell.tsx))
 - **Improved:** On desktop, search stays in the sidebar and the profile, email, and theme controls sit at the bottom, matching the original layout. Open the profile avatar for account settings and sign out. ([App shell](https://github.com/FujiwaraChoki/supoclip/blob/main/frontend/src/components/app/app-shell.tsx))
+- **Improved:** The clip editor lets you style hook titles with custom text and highlight colors, choose the word to emphasize, and preview clean, highlighted, boxed, or outlined looks before export. ([Editor inspector](https://github.com/FujiwaraChoki/supoclip/blob/main/frontend/src/components/editor/inspector.tsx))
+- **Fixed:** If a generation is unavailable to the signed-in account, the task page explains the issue and links back to the library instead of showing a development error overlay. ([Task page](https://github.com/FujiwaraChoki/supoclip/blob/main/frontend/src/app/tasks/%5Bid%5D/page.tsx))
 - **Fixed:** The MCP server starts correctly again, and backend logs recognize requests from the iPhone app. ([MCP server](https://github.com/FujiwaraChoki/supoclip/blob/main/mcp/src/supoclip_mcp/server.py))
 
 ## 2026-11-08

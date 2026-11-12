@@ -7,6 +7,7 @@ export interface BillingSummary {
   plan: string;
   subscription_status: string;
   subscription_provider?: string | null;
+  subscription_expires_at?: string | null;
   cancel_at?: string | null;
   period_end?: string | null;
   usage_count: number;

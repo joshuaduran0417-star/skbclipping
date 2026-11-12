@@ -6,11 +6,11 @@ import { AnimatePresence, motion, useInView, useMotionValue, useReducedMotion, t
 import {
   ArrowLeft, ArrowUp, Bot, Captions, ChartColumn, CheckCircle2, ChevronDown, Clapperboard, Clock, Download,
   ExternalLink, Film, Flame, Link2, Loader2, LogOut, MessageSquare, Paintbrush, Paperclip, Pause, Play, Plus, RefreshCw,
-  Scissors, Search, Send, Settings, Settings2, Share2, Sparkles, Star, Trash2, TrendingUp, Wand2, X,
+  Radio, Scissors, Search, Send, Settings, Settings2, Share2, Sparkles, Star, Trash2, TrendingUp, Wand2, X,
 } from "lucide-react";
 import Image from "next/image";
 
-import { ClipCover, ScoreRing } from "@/components/app/clip-cover";
+import { ScoreRing } from "@/components/app/clip-cover";
 import { ProcessingPanel, ProcessingSlots } from "@/components/app/clip-wall";
 import { StatusBadge } from "@/components/app/status-badge";
 import { SocialProviderIcon } from "@/components/social-provider-icon";
@@ -21,7 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { VideoSourceIcon } from "@/components/video-source-icon";
-import { DEMO_CLIPS, DEMO_SOURCE } from "@/lib/demo";
+import { DEMO_CLIPS } from "@/lib/demo";
 import { formatClipDuration } from "@/lib/generations";
 import { cn } from "@/lib/utils";
 
@@ -34,7 +34,8 @@ import { cn } from "@/lib/utils";
 
 const CANVAS_W = 1280;
 const CANVAS_H = 800;
-const SOURCE_URL = "https://youtu.be/OpANpfEjNw8";
+const SOURCE_URL = "https://youtu.be/demo-video";
+const CREATOR_PORTRAIT = "/marketing/creator-portrait.jpg";
 const ACCOUNT_EMAIL = "you@example.com";
 
 const T = {
@@ -133,6 +134,7 @@ function Sidebar({ active }: { active: "create" | "library" }) {
   const t = useTranslations("shell");
   const items = [
     { key: "create", icon: Sparkles },
+    { key: "live", icon: Radio },
     { key: "library", icon: Film },
     { key: "social", icon: Share2 },
     { key: "analytics", icon: ChartColumn },
@@ -171,7 +173,7 @@ function Sidebar({ active }: { active: "create" | "library" }) {
       </div>
       <div className="mt-auto w-full pb-3">
         <div className="flex items-center gap-2 rounded-lg px-1.5 py-1">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand to-amber-400 text-xs font-semibold text-white">Y</span>
+          <Image src={CREATOR_PORTRAIT} alt="" width={32} height={32} className="size-8 shrink-0 rounded-full object-cover" />
           <div className="min-w-0 flex-1 leading-tight">
             <p className="truncate text-sm font-medium">{t("user.creator")}</p>
             <p className="truncate text-xs text-muted-foreground">{ACCOUNT_EMAIL}</p>
@@ -257,12 +259,15 @@ function CreateScene({ frame }: { frame: Frame }) {
 
 function FilmTile({ index, onTarget }: { index: number; onTarget?: boolean }) {
   const t = useTranslations("task");
+  const tFilm = useTranslations("marketing.film");
   const clip = DEMO_CLIPS[index];
   const scores = SCORES[index];
+  const hook = tFilm(index === 0 ? "creatorClipOneHook" : "creatorClipTwoHook");
   return (
     <motion.article initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}>
       <div data-film={onTarget ? "tile" : undefined} className="rounded-xl">
-        <ClipCover src={clip.src} className="aspect-[9/16] rounded-xl ring-1 ring-black/5">
+        <div className="relative aspect-[9/16] overflow-hidden rounded-xl bg-stone-900 ring-1 ring-black/5">
+          <Image src={CREATOR_PORTRAIT} alt="" fill sizes="160px" className="object-cover" />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/25" />
           {index === 0 && (
             <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-brand px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-foreground shadow">
@@ -273,10 +278,10 @@ function FilmTile({ index, onTarget }: { index: number; onTarget?: boolean }) {
             <ScoreRing score={scores.score} size={36} />
           </span>
           <span className="absolute bottom-2 right-2 rounded bg-black/60 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">{clip.duration}</span>
-        </ClipCover>
+        </div>
       </div>
       <div className="mt-2.5 px-0.5">
-        <h3 className="line-clamp-2 text-sm font-semibold leading-snug">{clip.hook}</h3>
+        <h3 className="line-clamp-2 text-sm font-semibold leading-snug">{hook}</h3>
         <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">{clip.range}</p>
         <div className="mt-2 flex items-center gap-1">
           <span className="inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-md border bg-background px-2 text-xs font-medium shadow-xs">
@@ -311,7 +316,7 @@ function TaskScene({ frame }: { frame: Frame }) {
       <span className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ArrowLeft className="size-3.5" />{t("back")}</span>
       <header className="mt-3 flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <h1 className={cn("min-w-0 font-display text-3xl font-bold tracking-tight", !frame.complete && "title-sheen")}>{DEMO_SOURCE.title}</h1>
+          <h1 className={cn("min-w-0 font-display text-3xl font-bold tracking-tight", !frame.complete && "title-sheen")}>{tFilm("creatorSourceTitle")}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
             {frame.complete && <StatusBadge status={status} />}
             <span className="flex items-center gap-1.5"><VideoSourceIcon source="youtube" className="size-3.5" aria-hidden />YouTube</span>
@@ -375,7 +380,9 @@ function TaskScene({ frame }: { frame: Frame }) {
 function FocusDialog() {
   const t = useTranslations("task");
   const tSocial = useTranslations("social");
+  const tFilm = useTranslations("marketing.film");
   const clip = DEMO_CLIPS[0];
+  const hook = tFilm("creatorClipOneHook");
   const scores = SCORES[0];
   const breakdown = [
     { key: "hook", icon: MessageSquare },
@@ -394,7 +401,7 @@ function FocusDialog() {
         transition={{ duration: 0.2 }}
       >
         <div className="relative flex items-center justify-center bg-stone-950 p-4">
-          <video src={clip.src} poster={clip.poster} autoPlay muted loop playsInline className="aspect-[9/16] h-[600px] rounded-lg object-cover" />
+          <Image src={CREATOR_PORTRAIT} alt="" width={338} height={600} className="aspect-[9/16] h-[600px] w-auto rounded-lg object-cover" />
         </div>
         <div className="flex min-h-0 flex-col">
           <div className="flex items-center justify-between gap-2 border-b px-5 py-3 pr-12 text-xs text-muted-foreground">
@@ -403,7 +410,7 @@ function FocusDialog() {
           </div>
           <div className="space-y-5 p-5">
             <div>
-              <h2 className="font-display text-xl font-bold leading-tight">{clip.hook}</h2>
+              <h2 className="font-display text-xl font-bold leading-tight">{hook}</h2>
               <p className="mt-1 text-sm tabular-nums text-muted-foreground">{clip.range} · {clip.duration}</p>
             </div>
             <section className="rounded-xl border p-4">
@@ -445,7 +452,7 @@ function PublishSheet({ frame }: { frame: Frame }) {
   const t = useTranslations("social");
   const tFilm = useTranslations("marketing.film");
   const locale = useLocale();
-  const clip = DEMO_CLIPS[0];
+  const hook = tFilm("creatorClipOneHook");
   const captionText = tFilm("caption");
   const caption = frame.caption < 0 ? "" : captionText.slice(0, Math.round(captionText.length * frame.caption));
   const generating = frame.caption < 1;
@@ -476,7 +483,7 @@ function PublishSheet({ frame }: { frame: Frame }) {
           </div>
           <div className="space-y-2">
             <Label>{t("title")}</Label>
-            <Input readOnly tabIndex={-1} value={clip.hook} className="text-sm" />
+            <Input readOnly tabIndex={-1} value={hook} className="text-sm" />
           </div>
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">

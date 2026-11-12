@@ -244,7 +244,10 @@
     "play": "Putar panduan",
     "pause": "Jeda panduan",
     "channel": "Channel-mu",
-    "caption": "Konsistensi mengalahkan segalanya. Rutin tayang setiap Senin membuat pendengar podcast ini naik 10x.",
+    "creatorSourceTitle": "Cara kerja SKUBI CLIPPING",
+    "creatorClipOneHook": "Momen unggulan, siap dibagikan",
+    "creatorClipTwoHook": "Buat klip unggulan lain dalam hitungan detik",
+    "caption": "SKUBI CLIPPING menemukan momen penting dan menyiapkan klip pendek untuk dibagikan.",
     "hashtags": "podcast, kreator, pertumbuhan",
     "progress": {
       "downloading": "Mengunduh video…",

@@ -21,6 +21,8 @@
   "card": {
     "queued": "Dalam antrean",
     "finding": "Mencari momen terbaik…",
+    "progress": "{progress}%",
+    "progressLabel": "Progres pembuatan: {progress}%",
     "needsAttention": "Perlu perhatian",
     "youtube": "YouTube",
     "upload": "Unggahan",
@@ -41,11 +43,18 @@
     }
   },
   "title": "Pustaka",
+  "adminView": {
+    "title": "Pustaka {name}",
+    "notice": "Tampilan admin hanya-baca untuk pustaka {name} ({email}).",
+    "back": "Kembali ke pengguna di Admin",
+    "denied": "Hanya admin yang dapat melihat pustaka pengguna lain."
+  },
   "summary": "{count, plural, one {# generasi} other {# generasi}} · arahkan untuk pratinjau, pilih untuk kelola sekaligus",
   "searchPlaceholder": "Cari menurut judul",
   "searchLabel": "Cari generasi",
   "new": "Baru",
   "filterLabel": "Filter generasi",
+  "deleteFailed": "Hapus yang gagal",
   "filters": {
     "all": "Semua",
     "ready": "Siap",

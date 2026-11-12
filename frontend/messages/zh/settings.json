@@ -7,6 +7,18 @@
     "intro": "管理个人信息以及登录 SKUBI CLIPPING 的方式。",
     "profile": "个人资料",
     "profileDescription": "姓名和照片会显示在你的账户中。",
+    "username": "用户名",
+    "usernameHint": "设置一个唯一的 3–30 位用户名，仅使用小写字母、数字或下划线。可用 @用户名或邮箱登录。",
+    "usernameInvalid": "请输入 3–30 位小写字母、数字或下划线。",
+    "usernameTaken": "该用户名已被使用。",
+    "usernameCheckFailed": "无法检查用户名是否可用，请重试。",
+    "usernameStatus": {
+      "checking": "正在检查用户名…",
+      "available": "该用户名可用。",
+      "taken": "该用户名已被使用。",
+      "invalid": "请输入 3–30 位小写字母、数字或下划线。",
+      "error": "无法检查用户名是否可用，请重试。"
+    },
     "name": "显示名称",
     "image": "个人照片（网址）",
     "imageInvalid": "请使用以 https:// 开头的安全图片链接。",
@@ -63,6 +75,12 @@
     "emails": "完成邮件",
     "emailsHint": "生成一结束就给你发邮件。"
   },
+  "usage": {
+    "title": "已使用的视频分钟数",
+    "description": "本月的视频处理用量。",
+    "minutesConsumed": "本月已使用 {used} 分钟视频",
+    "selfHostNote": "自托管模式没有方案额度限制；此数据仅用于查看用量。"
+  },
   "plan": {
     "title": "方案与账单",
     "paidDescription": "管理订阅和发票。",
@@ -76,6 +94,8 @@
     "usedPeriod": "本周期已用 {count} / {limit} 个视频",
     "appStore": "由 App Store 管理",
     "affiliate": "通过创作者计划免费获得",
+    "adminManaged": "方案由管理员分配。如需更改或续期，请联系管理员。",
+    "adminExpired": "管理员分配的方案已过期。请联系管理员续期。",
     "manage": "管理账单",
     "loading": "正在加载...",
     "openingCheckout": "正在打开结账…",
@@ -88,8 +108,8 @@
     "usageMinutesOf": "{used} / {limit} 分钟",
     "usageMinutes": "本月 {used} 分钟",
     "minutesThisMonth": "本月已剪辑 {used} 分钟视频",
-    "leftRefresh": "剩余 {left} 视频 · 将于 {date} 重置",
-    "leftPeriod": "本月剩余 {left} 视频",
+    "leftRefresh": "可用视频时长：{left} · 将于 {date} 重置",
+    "leftPeriod": "本月可用视频时长：{left}",
     "clipsResolution": "{resolution} 片段",
     "clipsResolutionLegacy": "{resolution} 片段，保留自你原来的 Pro 方案，持续订阅期间有效",
     "billedYearly": "按年计费",

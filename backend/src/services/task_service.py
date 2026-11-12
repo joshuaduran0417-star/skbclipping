@@ -410,7 +410,7 @@ class TaskService(ClipEditingMixin):
             include_broll=include_broll,
             processing_mode=processing_mode,
             source_duration_seconds=source_duration_seconds,
-            charge_minutes=self.config.monetization_enabled,
+            charge_minutes=True,
             workflow=workflow,
             workflow_options=workflow_options,
         )
@@ -487,6 +487,7 @@ class TaskService(ClipEditingMixin):
         cleanup_settings: Optional[Dict[str, Any]] = None,
         clip_length: str = "auto",
         max_clips: Optional[int] = None,
+        hook_style: str = "clean",
     ) -> Dict[str, Any]:
         """
         Process a task: download video, analyze, create clips.
@@ -515,20 +516,21 @@ class TaskService(ClipEditingMixin):
             task_row = await self.task_repo.get_task_by_id(self.db, task_id) or {}
             spec = workflow_spec_from_task(task_row, clip_length)
             prior_outputs = bool(await self.clip_repo.get_clips_by_task(self.db, task_id))
+            billing_service = BillingService(self.db, self.config)
+            billing = (
+                await billing_service.get_usage_summary(user_id)
+                if user_id
+                else {}
+            )
             # New tasks already have an atomic acceptance charge. Recover queued
             # legacy jobs with missing durations before doing paid processing.
-            if self.config.monetization_enabled and user_id:
+            if billing.get("monetization_enabled") and user_id:
                 async with generation_allowance_guard(self.db, user_id, enabled=True):
-                    await BillingService(self.db, self.config).assert_can_resume_task(
+                    await billing_service.assert_can_resume_task(
                         user_id, task_id, require_active_plan=False
                     )
             started_at = datetime.utcnow()
             stage_timings: Dict[str, float] = {}
-            billing = (
-                await BillingService(self.db, self.config).get_usage_summary(user_id)
-                if user_id
-                else {}
-            )
             # Reduced-resolution plans download at their output quality and get
             # a final downscale; 1080p plans keep the renderer's output.
             download_quality, output_short_side = reduced_media_limits(billing)
@@ -804,6 +806,7 @@ class TaskService(ClipEditingMixin):
                         max_clip_seconds=max_clip_seconds,
                         include_broll=include_broll,
                         broll_session=broll_session,
+                        hook_style=hook_style,
                     )
 
                 clip_info = await render_clip()
@@ -901,6 +904,8 @@ class TaskService(ClipEditingMixin):
                     f"Could not render {len(failed_positions)} clips. Your completed clips are saved. "
                     "Retry generation to create the missing clips."
                 )
+
+            await update_progress(96, "Saving clips to your library...")
 
             if workflow_plan is not None and any([
                 _fill_plan_output_starts(workflow_plan, segment, starts)
@@ -1179,7 +1184,7 @@ class TaskService(ClipEditingMixin):
         return task
 
     async def get_user_tasks(
-        self, user_id: str, limit: int = 50
+        self, user_id: str, limit: int | None = 50
     ) -> list[Dict[str, Any]]:
         """Get all tasks for a user."""
         return await self.task_repo.get_user_tasks(self.db, user_id, limit)

@@ -23,6 +23,10 @@ vi.mock("@/lib/auth-client", () => ({
   signOut: vi.fn(),
 }));
 
+vi.mock("@/components/app/app-shell", () => ({
+  AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
 vi.mock("@/lib/video-upload", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/video-upload")>()),
   readVideoDuration: vi.fn(async () => durations.seconds),
@@ -60,14 +64,16 @@ const workflowsInfo = {
 };
 
 const LINK = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
-// Exactly what the create screen sent before workflows existed.
+// The default create request retains its existing fields and adds the hook-title style.
 const LEGACY_KEYS = [
-  "source", "font_options", "caption_template", "processing_mode", "output_format", "clip_length", "add_subtitles",
+  "source", "font_options", "caption_template", "hook_style", "processing_mode", "output_format", "clip_length", "add_subtitles",
   "include_broll", "cut_long_pauses", "pause_threshold_ms", "remove_filler_words", "filtered_words",
 ];
 
 let workflowsResponse: () => Response | Promise<Response>;
 let createResponse: () => Response;
+let fontsResponse: () => Response;
+let taskListResponse: () => Response;
 let savedClipLength: string;
 let created: Record<string, unknown>[];
 let preferenceSaves: unknown[];
@@ -83,6 +89,8 @@ beforeEach(() => {
   analytics.track.mockReset();
   workflowsResponse = () => Response.json(workflowsInfo);
   createResponse = () => Response.json({ task_id: "task-1" });
+  fontsResponse = () => Response.json({ fonts: [] });
+  taskListResponse = () => Response.json({ tasks: [] });
   savedClipLength = "medium";
   created = [];
   preferenceSaves = [];
@@ -110,8 +118,8 @@ beforeEach(() => {
       }
       return Response.json({ clipLength: savedClipLength, createSettings: savedCreateSettings, fontFamily: savedFontFamily });
     }
-    if (url.includes("/api/tasks")) return Response.json({ tasks: [] });
-    if (url.includes("/api/fonts")) return Response.json({ fonts: [] });
+    if (url.includes("/api/tasks")) return taskListResponse();
+    if (url.includes("/api/fonts")) return fontsResponse();
     if (url.includes("caption-templates")) return Response.json({ templates: [] });
     if (url.includes("announcements")) return Response.json({ announcements: [] });
     if (url.includes("social")) return Response.json({ enabled: false });
@@ -190,6 +198,27 @@ it("explains when no video-duration cap is configured", async () => {
   expect(await screen.findByText(/No video-duration cap is configured/)).toBeInTheDocument();
 });
 
+it("shows font and recent-generation failures inline without console error overlays", async () => {
+  fontsResponse = () => Response.json({ error: "Font service unavailable" }, { status: 500 });
+  taskListResponse = () => Response.json({ error: "Task service unavailable" }, { status: 500 });
+
+  await renderHome();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not load recent generations. Please try again later.",
+  );
+  openSection(/^Captions/);
+  expect(await screen.findByText("Could not load fonts right now.")).toBeInTheDocument();
+  expect(console.error).not.toHaveBeenCalledWith(
+    "Failed to load fonts:",
+    expect.anything(),
+  );
+  expect(console.error).not.toHaveBeenCalledWith(
+    "Failed to load recent generations:",
+    expect.anything(),
+  );
+});
+
 it("states the upload limit and rejects a file over it before upload", async () => {
   render(<HomeApp />, { wrapper: TooltipProvider });
 
@@ -233,6 +262,33 @@ it("sends the caption defaults saved in Settings with a new task", async () => {
   const [, init] = fetchMock.mock.calls.find(([url]) => String(url).includes("/api/tasks/create"))!;
   // Size stays at its untouched stock value, so the caption template keeps deciding it.
   expect(JSON.parse(String(init?.body)).font_options).toEqual({ font_family: "Inter", font_size: null, font_color: "#FFD700" });
+});
+
+it("lets users preview, save, and generate with their preferred hook title style", async () => {
+  await renderHome();
+  openSection(/^Hook title style/);
+  fireEvent.click(screen.getByRole("radio", { name: "Boxed" }));
+  await waitFor(() => {
+    expect(settingsSaves.at(-1)?.createSettings).toMatchObject({ hookStyle: "boxed" });
+  }, { timeout: 2000 });
+
+  openSection(/^Captions/);
+  expect(document.querySelector("[data-hook-style]")).toHaveAttribute("data-hook-style", "boxed");
+
+  fireEvent.change(urlInput(), { target: { value: LINK } });
+  const body = await submit("Generate clips");
+  expect(body.hook_style).toBe("boxed");
+});
+
+it("restores a saved hook title style for the next generation", async () => {
+  savedCreateSettings = { hookStyle: "outlined" };
+  await renderHome();
+  openSection(/^Hook title style/);
+  expect(screen.getByRole("radio", { name: "Outlined" })).toHaveAttribute("aria-checked", "true");
+
+  fireEvent.change(urlInput(), { target: { value: LINK } });
+  const body = await submit("Generate clips");
+  expect(body.hook_style).toBe("outlined");
 });
 
 it("updates the live caption preview with the selected template look", async () => {
@@ -953,14 +1009,14 @@ describe("remembering settings between videos", () => {
   });
 
   it("resets everything it remembers, and saves that", async () => {
-    savedCreateSettings = { captionTemplate: "minimal", includeBroll: true, advanced: { series: { cold_open: true } } };
+    savedCreateSettings = { captionTemplate: "minimal", hookStyle: "boxed", includeBroll: true, advanced: { series: { cold_open: true } } };
     savedFontFamily = "Inter";
     await renderHome();
     openSettings();
     fireEvent.click(await screen.findByRole("button", { name: "Reset all settings" }));
     await waitFor(() => expect(settingsSaves.length).toBeGreaterThan(0), { timeout: 2000 });
     const last = settingsSaves[settingsSaves.length - 1];
-    expect(last.createSettings).toMatchObject({ captionTemplate: "default", includeBroll: false, advanced: {} });
+    expect(last.createSettings).toMatchObject({ captionTemplate: "default", hookStyle: "clean", includeBroll: false, advanced: {} });
     expect(last.fontFamily).toBe("TikTokSans-Regular");
   });
 });

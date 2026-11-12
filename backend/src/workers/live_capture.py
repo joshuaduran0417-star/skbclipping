@@ -59,7 +59,15 @@ async def _is_stop_requested(session_id: str) -> bool:
         return await LiveSessionRepository().should_stop(db, session_id)
 
 
-async def _enqueue_segment(session: dict, index: int, path: Path, duration: int) -> None:
+async def _enqueue_segment(
+    session: dict,
+    index: int,
+    path: Path,
+    duration: int,
+    caption_template: str = "default",
+    hook_style: str = "clean",
+    output_format: str = "vertical",
+) -> None:
     config = get_config()
     session_id = session["id"]
     repository = LiveSessionRepository()
@@ -69,14 +77,17 @@ async def _enqueue_segment(session: dict, index: int, path: Path, duration: int)
         task_service = TaskService(db, config)
         user_id = session["user_id"]
         try:
+            billing_service = BillingService(db, config)
+            billing = await billing_service.get_usage_summary(user_id)
             async with generation_allowance_guard(
-                db, user_id, enabled=config.monetization_enabled
+                db, user_id, enabled=billing.get("monetization_enabled", False)
             ):
-                await BillingService(db, config).assert_can_create_task(user_id, duration)
+                await billing_service.assert_can_create_task(user_id, duration)
                 task_id = await task_service.create_task_with_source(
                     user_id=user_id,
                     url=url,
                     title=f"{session.get('source_title') or 'Live stream'} · {index + 1}",
+                    caption_template=caption_template,
                     processing_mode=config.default_processing_mode,
                     source_duration_seconds=duration,
                 )
@@ -88,6 +99,9 @@ async def _enqueue_segment(session: dict, index: int, path: Path, duration: int)
                     "url": url,
                     "source_type": "video_url",
                     "clip_length": session["clip_length"],
+                    "output_format": output_format,
+                    "caption_template": caption_template,
+                    "hook_style": hook_style,
                     "processing_job_id": processing_job_id,
                 })
                 await repository.update_segment(
@@ -110,14 +124,15 @@ async def _enqueue_segment(session: dict, index: int, path: Path, duration: int)
             None,
             None,
             None,
-            "default",
+            caption_template,
             config.default_processing_mode,
-            "vertical",
+            output_format,
             True,
             None,
             session["clip_length"],
             max_clips=session["clips_per_interval"],
             live_segment_id=segment["id"],
+            hook_style=hook_style,
             _job_id=processing_job_id,
         )
     except Exception:
@@ -143,6 +158,9 @@ async def _handle_ready_segments(
     *,
     next_index: int,
     process_exited: bool = False,
+    caption_template: str = "default",
+    hook_style: str = "clean",
+    output_format: str = "vertical",
 ) -> int:
     config = get_config()
     session_id = session["id"]
@@ -185,7 +203,15 @@ async def _handle_ready_segments(
             await repository.add_captured_seconds(db, session_id, duration)
         try:
             billing_seconds = min(duration, session["interval_seconds"])
-            await _enqueue_segment(session, next_index, path, billing_seconds)
+            await _enqueue_segment(
+                session,
+                next_index,
+                path,
+                billing_seconds,
+                caption_template,
+                hook_style,
+                output_format,
+            )
         except BillingLimitExceeded as exc:
             async with AsyncSessionLocal() as db:
                 await repository.finish(
@@ -216,7 +242,13 @@ async def _stop_process(process: asyncio.subprocess.Process) -> int:
         return await process.wait()
 
 
-async def capture_live_session(ctx: dict, session_id: str) -> dict:
+async def capture_live_session(
+    ctx: dict,
+    session_id: str,
+    caption_template: str = "default",
+    hook_style: str = "clean",
+    output_format: str = "vertical",
+) -> dict:
     """Record a supported public live URL into intervals and queue each interval."""
     set_trace_id(f"live-{session_id}")
     repository = LiveSessionRepository()
@@ -233,12 +265,16 @@ async def capture_live_session(ctx: dict, session_id: str) -> dict:
             return {"session_id": session_id, "status": final_status}
 
     try:
-        inputs, title = await asyncio.to_thread(
+        inputs, title, source_video_id = await asyncio.to_thread(
             resolve_live_inputs, session["source_url"]
         )
         async with AsyncSessionLocal() as db:
             if not await repository.start_capture(db, session_id, title):
                 return {"session_id": session_id, "status": "stopping"}
+            if source_video_id:
+                await repository.set_source_video_id(
+                    db, session_id, source_video_id
+                )
             session = await repository.get(db, session_id)
             existing_segments = await repository.list_segments(db, session_id)
     except Exception as exc:
@@ -295,7 +331,13 @@ async def capture_live_session(ctx: dict, session_id: str) -> dict:
                 stderr=asyncio.subprocess.DEVNULL,
             )
             while process.returncode is None:
-                next_index = await _handle_ready_segments(session, next_index=next_index)
+                next_index = await _handle_ready_segments(
+                    session,
+                    next_index=next_index,
+                    caption_template=caption_template,
+                    hook_style=hook_style,
+                    output_format=output_format,
+                )
                 if await _is_stop_requested(session_id):
                     async with AsyncSessionLocal() as db:
                         current_session = await repository.get(db, session_id)
@@ -316,7 +358,12 @@ async def capture_live_session(ctx: dict, session_id: str) -> dict:
 
             process_code = await process.wait()
             next_index = await _handle_ready_segments(
-                session, next_index=next_index, process_exited=True
+                session,
+                next_index=next_index,
+                process_exited=True,
+                caption_template=caption_template,
+                hook_style=hook_style,
+                output_format=output_format,
             )
             if status == "error" or await _is_stop_requested(session_id):
                 break
@@ -329,7 +376,7 @@ async def capture_live_session(ctx: dict, session_id: str) -> dict:
                 break
             await asyncio.sleep(min(2 ** restart_count, 30))
             try:
-                inputs, _title = await asyncio.to_thread(
+                inputs, _title, _source_video_id = await asyncio.to_thread(
                     resolve_live_inputs, session["source_url"]
                 )
             except Exception:

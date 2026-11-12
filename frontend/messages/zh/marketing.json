@@ -244,7 +244,10 @@
     "play": "播放演示",
     "pause": "暂停演示",
     "channel": "你的频道",
-    "caption": "坚持胜过一切。每周一固定更新，让这档播客的听众增长了 10 倍。",
+    "creatorSourceTitle": "SKUBI CLIPPING 使用演示",
+    "creatorClipOneHook": "值得分享的精彩片段",
+    "creatorClipTwoHook": "几秒钟再生成一个精彩片段",
+    "caption": "SKUBI CLIPPING 会找到关键时刻，并准备好可分享的短片。",
     "hashtags": "播客, 创作者, 增长",
     "progress": {
       "downloading": "正在下载视频…",

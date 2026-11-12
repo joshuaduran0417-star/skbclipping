@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -9,9 +9,11 @@ import {
   Info, ListOrdered, Loader2, MessageSquareText, Timer, Paperclip, Sparkles, Target, Upload, Link2, Wand2, X,
 } from "lucide-react";
 import { CaptionSizeControl } from "@/components/caption-size-control";
+import { ClipStylePreview, type ClipStyleTemplate } from "@/components/clip-style-preview";
 import { ComposerSettings } from "@/components/composer-settings";
+import { FramingGlyph, FramingPreview } from "@/components/framing-preview";
 import { FeatureTourHost } from "@/components/feature-tour";
-import { OUTPUT_FORMATS, parseCreateSettings, type CreateSettings, type LengthWorkflow, type OutputFormat } from "@/lib/create-settings";
+import { HOOK_TITLE_STYLES, OUTPUT_FORMATS, parseCreateSettings, type CreateSettings, type HookTitleStyle, type LengthWorkflow, type OutputFormat } from "@/lib/create-settings";
 import { VideoSourceIcon } from "@/components/video-source-icon";
 import { availableWorkflows, useWorkflowsInfo, WorkflowPicker } from "@/components/workflow-picker";
 import { changedSettings, invalidSetting, WorkflowAdvancedSettings, type AdvancedValues } from "@/components/workflow-advanced";
@@ -49,26 +51,10 @@ import { detectWorkflowIntent, looksLikeInstruction, splitSourceAndInstructions,
 import { cn } from "@/lib/utils";
 import { FontSelectOption, type FontOption } from "@/components/font-select-option";
 
-interface CaptionTemplate {
-  id: string;
+interface CaptionTemplate extends ClipStyleTemplate {
   name: string;
   description: string;
   animation: string;
-  font_family?: string;
-  font_size?: number;
-  font_color?: string;
-  highlight_color?: string;
-  background?: boolean;
-  background_color?: string | null;
-  word_box?: boolean;
-  word_box_color?: string | null;
-  uppercase?: boolean;
-  stroke_color?: string | null;
-  stroke_width?: number;
-  shadow?: boolean;
-  glow?: boolean;
-  max_words_per_line?: number;
-  position_y?: number;
 }
 
 
@@ -172,6 +158,7 @@ export default function HomeApp() {
   const fontUploadInputRef = useRef<HTMLInputElement | null>(null);
 
   const [captionTemplate, setCaptionTemplate] = useState("default");
+  const [hookStyle, setHookStyle] = useState<HookTitleStyle>("clean");
   const [availableTemplates, setAvailableTemplates] = useState<CaptionTemplate[]>([]);
   const [outputFormat, setOutputFormat] = useState<OutputFormat>("vertical");
   const [clipLength, setClipLength] = useState<ClipLength>("auto");
@@ -234,6 +221,8 @@ export default function HomeApp() {
   const setWorkflowLength = (length: ClipLength) => setWorkflowLengths((current) => ({ ...current, [lengthWorkflow]: length }));
 
   const requestedWorkflow = searchParams.get("workflow");
+  const requestedLiveUrl = searchParams.get("live_url");
+  const appliedLiveUrl = useRef<string | null>(null);
   useEffect(() => {
     // "/create?workflow=series" from the command palette: pick it, then tidy the address bar.
     if (!isWorkflow(requestedWorkflow)) return;
@@ -242,10 +231,20 @@ export default function HomeApp() {
   }, [requestedWorkflow, router]);
 
   useEffect(() => {
+    if (!requestedLiveUrl || appliedLiveUrl.current === requestedLiveUrl) return;
+    appliedLiveUrl.current = requestedLiveUrl;
+    setUrl(requestedLiveUrl);
+    setFile(null);
+    setError(null);
+    router.replace("/create", { scroll: false });
+  }, [requestedLiveUrl, router]);
+
+  useEffect(() => {
     try { window.localStorage.setItem(WORKFLOW_STORAGE_KEY, workflow); } catch { /* storage blocked: still works for this visit */ }
   }, [workflow]);
 
   const [recent, setRecent] = useState<GenerationSummary[] | null>(null);
+  const [recentLoadError, setRecentLoadError] = useState(false);
   const [billingSummary, updateBillingSummary] = useBillingSummary(Boolean(session?.user?.id));
   const [upgradeReason, setUpgradeReason] = useState<UpgradeReason | null>(null);
   const [lastUpgradeReason, setLastUpgradeReason] = useState<UpgradeReason>({ kind: "start" });
@@ -296,6 +295,7 @@ export default function HomeApp() {
     };
     unlessChanged(setWorkflow, initialWorkflow.current, saved.workflow);
     unlessChanged(setCaptionTemplate, "default", saved.captionTemplate);
+    unlessChanged<HookTitleStyle>(setHookStyle, "clean", saved.hookStyle);
     unlessChanged(setAddSubtitles, true, saved.addSubtitles);
     unlessChanged<OutputFormat>(setOutputFormat, "vertical", saved.outputFormat);
     unlessChanged(setIncludeBroll, false, saved.includeBroll);
@@ -314,6 +314,7 @@ export default function HomeApp() {
     setFontSize(null);
     setFontColor(null);
     setCaptionTemplate("default");
+    setHookStyle("clean");
     setAddSubtitles(true);
     setOutputFormat("vertical");
     setIncludeBroll(false);
@@ -365,8 +366,7 @@ export default function HomeApp() {
         }`).join("\n");
       document.getElementById("custom-fonts")?.remove();
       document.head.appendChild(styleElement);
-    } catch (error) {
-      console.error("Failed to load fonts:", error);
+    } catch {
       setFontLoadError(t("errors.fonts"));
     }
   }, [t]);
@@ -386,10 +386,25 @@ export default function HomeApp() {
   }, []);
 
   useEffect(() => {
-    if (!session?.user?.id) return;
+    if (!session?.user?.id) {
+      setRecent(null);
+      setRecentLoadError(false);
+      return;
+    }
+
+    let cancelled = false;
+    setRecent(null);
+    setRecentLoadError(false);
     fetchGenerations()
-      .then((tasks) => setRecent(tasks.slice(0, 8)))
-      .catch((error) => { console.error("Failed to load recent generations:", error); setRecent([]); });
+      .then((tasks) => {
+        if (!cancelled) setRecent(tasks.slice(0, 8));
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setRecent([]);
+        setRecentLoadError(true);
+      });
+    return () => { cancelled = true; };
   }, [session?.user?.id]);
 
   const attachFile = (next: File | null) => {
@@ -640,17 +655,19 @@ export default function HomeApp() {
     lengthText(selectedLength),
     ...(activeWorkflow === "series" ? [t("parts.picker", { value: partLabel })] : []),
     addSubtitles ? `${t("captions")}: ${captionSummary}` : captionSummary,
+    `${t("hookStyle")}: ${t(`hookStyles.${hookStyle}`)}`,
     t(`framingOptions.${outputFormat}.label`),
   ].join(" · ");
   // Cleanup is on by default, so it isn't counted as a change here; its own section shows what's on.
   const changedCount = advancedCount + (includeBroll ? 1 : 0);
-  const settingsChanged = changedCount > 0 || selectedLength !== "auto" || partCount !== "auto" || customized || !addSubtitles;
+  const settingsChanged = changedCount > 0 || selectedLength !== "auto" || partCount !== "auto" || customized || !addSubtitles || hookStyle !== "clean";
 
   // Only what is valid is remembered, so a half-typed number never comes back to block the form.
   const settingsToSave = JSON.stringify({
     createSettings: {
       workflow,
       captionTemplate,
+      hookStyle,
       addSubtitles,
       outputFormat,
       includeBroll,
@@ -769,6 +786,7 @@ export default function HomeApp() {
         source: { url: videoUrl, title: sourceType === "upload" && file?.name ? file.name.slice(0, 500) : null },
         font_options: fontOptions,
         caption_template: captionTemplate,
+        hook_style: hookStyle,
         processing_mode: "fast",
         output_format: outputFormat,
         clip_length: selectedLength,
@@ -1132,6 +1150,41 @@ export default function HomeApp() {
                   {!usesWorkflowLength && clipLengthSaveError && <p role="status" className="mt-2 text-xs text-destructive">{t("clipLength.saveError")}</p>}
                     </>
                   ) },
+                  { id: "hook-style", label: t("hookStyle"), icon: <Sparkles />, value: t(`hookStyles.${hookStyle}`), content: (
+                    <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_180px]">
+                      <div className="space-y-4">
+                        <p className="mb-2 text-sm font-medium">{t("hookStyle")}</p>
+                        <div role="radiogroup" aria-label={t("hookStyle")} className="grid gap-1">
+                          {HOOK_TITLE_STYLES.map((style) => (
+                            <button
+                              key={style}
+                              type="button"
+                              role="radio"
+                              aria-checked={hookStyle === style}
+                              disabled={controlsDisabled}
+                              onClick={() => setHookStyle(style)}
+                              className={cn("flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-accent disabled:opacity-50", hookStyle === style && "bg-accent")}
+                            >
+                              <span>{t(`hookStyles.${style}`)}</span>
+                              {hookStyle === style && <Check className="size-4" />}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="flex flex-col items-center rounded-xl border bg-muted/40 p-3">
+                        <ClipStylePreview
+                          template={selectedTemplate}
+                          thumbnail={youtubeThumbnailUrl}
+                          fontFamily={previewFontFamily}
+                          fontSize={previewFontSize}
+                          color={previewFontColor}
+                          hookStyle={hookStyle}
+                        />
+                        <p className="mt-2 text-center text-[11px] text-muted-foreground">{t("livePreview")}</p>
+                        <p className="mt-1 text-center text-xs text-muted-foreground">{t("hookStyleHint")}</p>
+                      </div>
+                    </div>
+                  ) },
                   ...(activeWorkflow === "series" ? [{ id: "parts", label: t("parts.title"), icon: <ListOrdered />, value: partLabel, content: (
                     <>
                     <p className="mb-2 text-sm font-medium">{t("parts.title")}</p>
@@ -1254,12 +1307,13 @@ export default function HomeApp() {
                     </div>
 
                     <div className="flex flex-col items-center border-t bg-muted/40 p-4 sm:border-l sm:border-t-0">
-                      <CaptionPreview
+                      <ClipStylePreview
                         template={selectedTemplate}
                         thumbnail={youtubeThumbnailUrl}
                         fontFamily={previewFontFamily}
                         fontSize={previewFontSize}
                         color={previewFontColor}
+                        hookStyle={hookStyle}
                       />
                       <p className="mt-3 text-center text-[11px] text-muted-foreground">{t("livePreview")}</p>
                     </div>
@@ -1413,7 +1467,11 @@ export default function HomeApp() {
               </Link>
             )}
           </div>
-          {recent === null ? (
+          {recentLoadError ? (
+            <p role="alert" className="rounded-2xl border border-dashed p-10 text-center text-sm text-muted-foreground">
+              {t("errors.recent")}
+            </p>
+          ) : recent === null ? (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
               {[0, 1, 2, 3].map((key) => <Skeleton key={key} className="aspect-[3/4] rounded-xl" />)}
             </div>
@@ -1462,181 +1520,6 @@ function Chip({ active, className, children, ...props }: React.ComponentProps<"b
     >
       {children}
     </button>
-  );
-}
-
-function CaptionPreview({
-  template,
-  thumbnail,
-  fontFamily,
-  fontSize,
-  color,
-}: {
-  template?: CaptionTemplate;
-  thumbnail: string | null;
-  fontFamily: string;
-  fontSize: number;
-  color: string;
-}) {
-  const t = useTranslations("home");
-  const words = t("previewCaptions").split(/\s+/);
-  const highlightedWord = Math.max(0, Math.ceil(words.length / 2) - 1);
-  const wordsPerLine = Math.max(1, template?.max_words_per_line ?? 4);
-  const highlightColor = template?.highlight_color || "#FFE000";
-  const positionY = Math.min(0.92, Math.max(0.5, template?.position_y ?? 0.78));
-  const strokeWidth = Math.max(0, template?.stroke_width ?? 0);
-  const isBoldFont = /bold|black|heavy|extra|semibold/i.test(fontFamily);
-  return (
-    <div
-      data-caption-preview
-      data-caption-template={template?.id ?? "default"}
-      className="relative mx-auto aspect-[9/16] w-full max-w-[180px] overflow-hidden rounded-xl bg-stone-800 shadow-inner"
-    >
-      {thumbnail ? (
-        <div className="absolute inset-0 scale-110 bg-cover bg-center blur-[2px]" style={{ backgroundImage: `url(${thumbnail})` }} />
-      ) : (
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_30%,oklch(0.55_0.05_50),oklch(0.22_0.01_50))]" />
-      )}
-      <div aria-hidden="true" className="absolute inset-0 bg-black/25" />
-      <div className="absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-black/40 to-transparent" />
-      <p className="absolute inset-x-2 top-[10%] text-center text-[10px] font-bold leading-tight text-white drop-shadow">{t("previewHook")}</p>
-      <p
-        data-caption-sample
-        className="absolute inset-x-2 -translate-y-1/2 text-center leading-snug"
-        style={{
-          top: `${positionY * 100}%`,
-          color,
-          fontFamily: `'${fontFamily}', system-ui, sans-serif`,
-          fontSize: `${Math.max(Math.min(fontSize * 0.5, 18), 10)}px`,
-          fontWeight: isBoldFont ? 700 : 400,
-          textTransform: template?.uppercase ? "uppercase" : "none",
-          backgroundColor: template?.background
-            ? template.background_color || "#00000080"
-            : "transparent",
-          padding: template?.background ? "0.12em 0.3em" : undefined,
-          borderRadius: template?.background ? "0.2em" : undefined,
-          WebkitTextStroke: strokeWidth
-            ? `${Math.min(strokeWidth, 4) * 0.2}px ${template?.stroke_color || "#000000"}`
-            : undefined,
-          paintOrder: "stroke fill",
-          textShadow: template?.glow
-            ? `0 0 8px ${highlightColor}, 0 0 3px ${highlightColor}`
-            : template?.shadow
-              ? "0 2px 6px rgba(0,0,0,0.8), 0 0 2px rgba(0,0,0,0.9)"
-              : undefined,
-        }}
-      >
-        {words.map((word, index) => (
-          <Fragment key={`${word}-${index}`}>
-            <span
-              data-caption-word={index === highlightedWord ? "highlight" : undefined}
-              style={index === highlightedWord ? {
-                color: highlightColor,
-                backgroundColor: template?.word_box
-                  ? template.word_box_color || highlightColor
-                  : undefined,
-                borderRadius: template?.word_box ? "0.2em" : undefined,
-                padding: template?.word_box ? "0 0.12em" : undefined,
-              } : undefined}
-            >
-              {word}
-            </span>
-            {index < words.length - 1 && (
-              index % wordsPerLine === wordsPerLine - 1
-                ? <br />
-                : " "
-            )}
-          </Fragment>
-        ))}
-      </p>
-    </div>
-  );
-}
-
-function FramingGlyph({ kind }: { kind: OutputFormat }) {
-  return (
-    <span className="flex h-12 items-center justify-center rounded-lg bg-muted" aria-hidden>
-      {kind === "original" ? (
-        <span className="h-6 w-10 rounded-[3px] border-2 border-foreground/70" />
-      ) : kind === "vertical_fit" ? (
-        <span className="flex h-9 w-5 items-center rounded-[3px] border-2 border-foreground/70"><span className="h-3 w-full bg-foreground/30" /></span>
-      ) : kind === "vertical_split" ? (
-        <span className="flex h-9 w-5 flex-col gap-0.5 rounded-[3px] border-2 border-foreground/70 p-0.5"><span className="flex-1 rounded-[1px] bg-foreground/30" /><span className="flex-1 rounded-[1px] bg-foreground/30" /></span>
-      ) : (
-        <span className="relative flex h-9 w-5 items-center justify-center rounded-[3px] border-2 border-foreground/70">
-          <span className={cn("size-2 rounded-full bg-brand", kind === "vertical_pan" && "motion-safe:animate-[pulse_1.4s_ease-in-out_infinite]")} />
-        </span>
-      )}
-    </span>
-  );
-}
-
-function FramingPreview({ kind, thumbnail }: { kind: OutputFormat; thumbnail: string | null }) {
-  const t = useTranslations("home");
-  const original = kind === "original";
-  const split = kind === "vertical_split";
-  const fit = kind === "vertical_fit";
-  const pan = kind === "vertical_pan";
-  const sceneStyle = thumbnail ? { backgroundImage: `url("${thumbnail}")` } : undefined;
-
-  return (
-    <div className="w-full">
-      <div
-        data-testid="framing-preview"
-        data-framing={kind}
-        aria-label={`${t("livePreview")}: ${t(`framingOptions.${kind}.label`)}`}
-        className={cn(
-          "relative mx-auto overflow-hidden rounded-lg border border-white/20 bg-[radial-gradient(ellipse_at_55%_38%,#bd9874_0%,#775b4c_28%,#343944_68%,#1d222b_100%)] shadow-lg",
-          original ? "aspect-video w-full" : "aspect-[9/16] w-[88px]",
-        )}
-      >
-        {thumbnail && (
-          <div
-            aria-hidden="true"
-            className={cn("absolute inset-0 bg-cover bg-center", fit && "scale-110 blur-sm")}
-            style={sceneStyle}
-          />
-        )}
-        {fit && (
-          <div className="absolute inset-0 flex items-center bg-black/20">
-            <div className="h-[42%] w-full border-y border-white/40 bg-black/10" />
-          </div>
-        )}
-        {split ? (
-          <div className="absolute inset-0 flex flex-col gap-[2px] bg-black p-[3px]">
-            {[0, 1].map((speaker) => (
-              <div
-                key={speaker}
-                aria-hidden="true"
-                className="relative min-h-0 flex-1 overflow-hidden rounded-sm bg-[radial-gradient(ellipse_at_50%_35%,#d1a283_0%,#806351_38%,#343944_100%)]"
-              >
-                {thumbnail && (
-                  <div
-                    className="absolute inset-0 bg-cover"
-                    style={{ ...sceneStyle, backgroundPosition: speaker === 0 ? "50% 35%" : "50% 65%" }}
-                  />
-                )}
-              </div>
-            ))}
-          </div>
-        ) : original ? (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="h-2/3 w-1/2 rounded-full bg-white/10" />
-          </div>
-        ) : (
-          <>
-            {!thumbnail && (
-            <div className={cn("absolute left-1/2 top-[27%] size-[28%] -translate-x-1/2 rounded-full bg-[#d1a283] shadow-[0_24px_0_16px_#303541]", fit && "top-[15%] size-[22%] shadow-[0_16px_0_10px_#303541]")} />
-            )}
-            {pan && <div aria-hidden="true" className="absolute inset-y-[18%] left-[18%] w-[64%] rounded border-2 border-dashed border-white/80 bg-white/10" />}
-          </>
-        )}
-        <div className="absolute inset-x-1 bottom-[10%] flex justify-center">
-          <span className="rounded bg-black/70 px-1 py-0.5 text-[7px] font-bold text-white">SUBTITLES</span>
-        </div>
-      </div>
-      <p className="mt-1 text-center text-[10px] text-muted-foreground">{t(`framingOptions.${kind}.label`)}</p>
-    </div>
   );
 }
 

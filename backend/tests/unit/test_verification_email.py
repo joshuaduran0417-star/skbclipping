@@ -71,6 +71,9 @@ async def test_template_escapes_html_and_preserves_link():
     await service.send_verification_email(user, url)
     recipient, content = service.email_service.send_email.call_args.args
     assert recipient == user.email
+    assert content.subject == "Verify your SKBClipping email address"
+    assert "SKBClipping" in content.html
+    assert "SupoClip" not in content.html
     assert "&lt;Ada&gt;" in content.html
     assert "&quot;quoted&quot;" in content.html
     assert url in content.text

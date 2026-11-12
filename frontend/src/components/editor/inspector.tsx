@@ -46,6 +46,7 @@ import {
   type CaptionStyle,
   type CaptionTransform,
   type EditorState,
+  type HookTitleStyle,
 } from "@/lib/editor/document";
 import { cn } from "@/lib/utils";
 import { editorMessage, Field, Panel, Range, Section } from "./studio-ui";
@@ -148,6 +149,24 @@ export function Inspector({
     [applying, setApplying] = useState(false);
   const caption = (change: Partial<CaptionStyle>, group = "caption-style") =>
     update((d) => ({ ...d, captions: { ...d.captions, ...change } }), group);
+  const hookWords = (doc.hookTitle ?? "").trim().split(/\s+/).filter(Boolean);
+  const hookStyle: HookTitleStyle = {
+    look: doc.hookStyle?.look ?? "clean",
+    textColor: doc.hookStyle?.textColor ?? doc.captions.color,
+    highlightColor: doc.hookStyle?.highlightColor ?? doc.captions.accent,
+    highlightedWord: doc.hookStyle?.highlightedWord ?? null,
+  };
+  const updateHookStyle = (change: Partial<HookTitleStyle>) =>
+    update((d) => ({
+      ...d,
+      hookStyle: {
+        look: d.hookStyle?.look ?? "clean",
+        textColor: d.hookStyle?.textColor ?? d.captions.color,
+        highlightColor: d.hookStyle?.highlightColor ?? d.captions.accent,
+        highlightedWord: d.hookStyle?.highlightedWord ?? null,
+        ...change,
+      },
+    }), "hook-style");
   return (
     <Panel
       aria-label={t("inspector.tools")}
@@ -385,6 +404,88 @@ export function Inspector({
                   update((d) => ({ ...d, hookTitle }), "hook-title");
                 }}
               />
+              {hookWords.length > 0 && (
+                <div className="space-y-4">
+                  <Field label={t("captions.hookLooks")}>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(["clean", "highlight", "boxed", "outlined"] as const).map((look) => (
+                        <button
+                          key={look}
+                          type="button"
+                          aria-pressed={hookStyle.look === look}
+                          className={cn(
+                            "rounded-lg border p-2 text-left transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                            hookStyle.look === look && "border-primary ring-1 ring-primary",
+                          )}
+                          onClick={() => updateHookStyle({ look })}
+                        >
+                          <span className={cn(
+                            "flex h-9 items-center justify-center rounded-md bg-stone-900 px-2 text-xs font-bold text-white",
+                            look === "boxed" && "ring-2 ring-stone-700",
+                            look === "outlined" && "[-webkit-text-stroke:0.6px]",
+                          )}>
+                            {hookWords.slice(0, 3).map((word, index) => (
+                              <span
+                                key={`${word}-${index}`}
+                                style={{
+                                  color: hookStyle.highlightedWord === index
+                                    ? hookStyle.highlightColor
+                                    : hookStyle.textColor,
+                                  WebkitTextStrokeColor: look === "outlined" ? hookStyle.highlightColor : undefined,
+                                }}
+                                className={cn(
+                                  hookStyle.highlightedWord === index && look === "highlight" && "rounded-sm bg-black px-0.5",
+                                )}
+                              >
+                                {index > 0 ? " " : ""}{word}
+                              </span>
+                            ))}
+                          </span>
+                          <span className="block pt-1.5 text-xs font-medium">
+                            {t(`captions.hookLooksOptions.${look}`)}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </Field>
+                  <div className="grid grid-cols-2 gap-3">
+                    <ColorField
+                      label={t("captions.hookTextColor")}
+                      inputLabel={t("captions.hookTextColor")}
+                      value={hookStyle.textColor}
+                      onChange={(textColor) => updateHookStyle({ textColor })}
+                    />
+                    <ColorField
+                      label={t("captions.hookHighlightColor")}
+                      inputLabel={t("captions.hookHighlightColor")}
+                      value={hookStyle.highlightColor}
+                      onChange={(highlightColor) => updateHookStyle({ highlightColor })}
+                    />
+                  </div>
+                  <Field label={t("captions.hookHighlightWord")}>
+                    <Select
+                      value={hookStyle.highlightedWord !== null && hookStyle.highlightedWord >= 0 && hookStyle.highlightedWord < hookWords.length
+                        ? String(hookStyle.highlightedWord)
+                        : "none"}
+                      onValueChange={(value) => updateHookStyle({
+                        highlightedWord: value === "none" ? null : Number(value),
+                      })}
+                    >
+                      <SelectTrigger aria-label={t("captions.hookHighlightWord")} className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">{t("captions.noHookHighlight")}</SelectItem>
+                        {hookWords.map((word, index) => (
+                          <SelectItem key={`${index}-${word}`} value={String(index)}>
+                            {index + 1}. {word}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                </div>
+              )}
             </Section>
             <Section
               title={

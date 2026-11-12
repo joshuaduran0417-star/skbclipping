@@ -36,6 +36,7 @@ async def test_create_task_with_source_creates_queued_task(monkeypatch):
     service.task_repo.create_task.assert_awaited_once()
     service.video_service.measure_source_duration.assert_awaited_once()
     assert service.task_repo.create_task.await_args.kwargs["source_duration_seconds"] == 61
+    assert service.task_repo.create_task.await_args.kwargs["charge_minutes"] is True
 
 @pytest.mark.asyncio
 async def test_create_task_with_source_requires_existing_user():
@@ -310,6 +311,25 @@ async def test_process_task_sends_completion_email_when_enabled(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_process_task_reports_library_save_before_completion():
+    service = build_task_service()
+    progress_callback = AsyncMock()
+
+    await service.process_task(
+        task_id="task-1",
+        url="upload://source.mp4",
+        source_type="upload",
+        progress_callback=progress_callback,
+    )
+
+    progress_updates = [call.args for call in progress_callback.await_args_list]
+    saving_update = (96, "Saving clips to your library...", "processing")
+    completed_update = (100, "Complete!", "completed")
+    assert saving_update in progress_updates
+    assert progress_updates.index(saving_update) < progress_updates.index(completed_update)
+
+
+@pytest.mark.asyncio
 async def test_process_task_skips_completion_email_when_disabled(monkeypatch):
     service = build_task_service()
     service.task_repo.get_task_notification_context = AsyncMock(
@@ -535,8 +555,13 @@ async def test_process_task_skips_completion_email_when_already_sent(monkeypatch
 
 
 @pytest.mark.asyncio
-async def test_processing_rolls_back_failed_write_before_recording_error():
+async def test_processing_rolls_back_failed_write_before_recording_error(monkeypatch):
     service = build_task_service()
+    monkeypatch.setattr(
+        task_service_module.BillingService,
+        "get_usage_summary",
+        AsyncMock(return_value={"monetization_enabled": False}),
+    )
     transaction_failed = False
 
     async def fail_insert(*args, **kwargs):
@@ -716,7 +741,12 @@ async def test_performance_context_uses_its_own_session(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_personalized_run_is_not_reported_as_a_cache_hit():
+async def test_personalized_run_is_not_reported_as_a_cache_hit(monkeypatch):
+    monkeypatch.setattr(
+        task_service_module.BillingService,
+        "get_usage_summary",
+        AsyncMock(return_value={"monetization_enabled": False}),
+    )
     service = build_task_service()
     service.cache_repo.get_cache = AsyncMock(
         return_value={"transcript_text": "Transcript", "analysis_json": "{}"}
@@ -742,7 +772,11 @@ async def test_worker_checks_legacy_charge_before_processing(monkeypatch):
     charge = AsyncMock(return_value={})
     monkeypatch.setattr(task_service_module, "generation_allowance_guard", lambda *_args, **_kwargs: nullcontext())
     monkeypatch.setattr(task_service_module.BillingService, "assert_can_resume_task", charge)
-    monkeypatch.setattr(task_service_module.BillingService, "get_usage_summary", AsyncMock(return_value={}))
+    monkeypatch.setattr(
+        task_service_module.BillingService,
+        "get_usage_summary",
+        AsyncMock(return_value={"monetization_enabled": True}),
+    )
     events = []
     charge.side_effect = lambda *_args, **_kwargs: events.append("charge")
     service.video_service.process_video_complete.side_effect = lambda **_kwargs: events.append("process") or service.video_service.process_video_complete.return_value
@@ -758,6 +792,11 @@ async def test_worker_does_not_process_uncharged_over_limit_task(monkeypatch):
     service = build_task_service()
     service.config.monetization_enabled = True
     monkeypatch.setattr(task_service_module, "generation_allowance_guard", lambda *_args, **_kwargs: nullcontext())
+    monkeypatch.setattr(
+        task_service_module.BillingService,
+        "get_usage_summary",
+        AsyncMock(return_value={"monetization_enabled": True}),
+    )
     monkeypatch.setattr(task_service_module.BillingService, "assert_can_resume_task", AsyncMock(side_effect=BillingLimitExceeded({})))
     with pytest.raises(BillingLimitExceeded):
         await service.process_task(task_id="task-1", url="upload://source.mp4", source_type="video_url", user_id="user-1")
@@ -827,10 +866,15 @@ async def test_auto_task_keeps_its_analysis_on_the_source_row():
 
 
 @pytest.mark.asyncio
-async def test_geo_restriction_has_specific_task_error_and_actionable_message():
+async def test_geo_restriction_has_specific_task_error_and_actionable_message(monkeypatch):
     from src.youtube_proxy import YouTubeGeoRestrictedError
 
     service = build_task_service()
+    monkeypatch.setattr(
+        task_service_module.BillingService,
+        "get_usage_summary",
+        AsyncMock(return_value={"monetization_enabled": False}),
+    )
     service.video_service.process_video_complete.side_effect = YouTubeGeoRestrictedError()
     progress = AsyncMock()
 

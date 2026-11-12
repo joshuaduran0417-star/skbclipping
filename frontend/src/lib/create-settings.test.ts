@@ -7,6 +7,7 @@ describe("parseCreateSettings", () => {
     const settings = {
       workflow: "trailer",
       captionTemplate: "minimal",
+      hookStyle: "outlined",
       addSubtitles: false,
       outputFormat: "original",
       includeBroll: true,
@@ -27,6 +28,7 @@ describe("parseCreateSettings", () => {
       instructions: "secret",
       outputFormat: "square",
       pauseThresholdMs: 10,
+      hookStyle: "animated",
       filteredWords: "x".repeat(2001),
       lengths: { highlights: "long", recap: "huge" },
       advanced: { montage: { a: true }, series: { "bad key": true, cold_open: { nested: true }, part_labels: false } },

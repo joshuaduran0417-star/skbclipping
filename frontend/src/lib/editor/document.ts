@@ -43,6 +43,12 @@ export interface CaptionLook {
   glow: boolean;
   backgroundColor: string | null;
 }
+export interface HookTitleStyle {
+  look: "clean" | "highlight" | "boxed" | "outlined";
+  textColor: string;
+  highlightColor: string;
+  highlightedWord: number | null;
+}
 export interface Framing {
   aspect: "vertical" | "square" | "original";
   fit: "contain" | "cover" | "auto";
@@ -97,6 +103,8 @@ export interface EditDocument {
   muted: boolean;
   /** Headline shown at the top for the first seconds; absent on very old drafts. */
   hookTitle?: string;
+  /** Optional custom look for the hook headline; absent drafts retain their generated style. */
+  hookStyle?: HookTitleStyle;
   /** Hook visibility in edited/output seconds. Missing preserves the generated default. */
   hookTiming?: { start: number; end: number } | null;
   /** Normalized offsets from the original text anchors; independent font scales. */

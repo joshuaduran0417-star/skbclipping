@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { draft } from "./document.test-fixture";
-import { formatHookEditorText, prepareTextDraft, textEditorLayout } from "./render";
+import { drawEditorTextLayer, formatHookEditorText, prepareTextDraft, textEditorLayout } from "./render";
 
 function context() {
   return {
@@ -32,4 +32,37 @@ it("balances hook editor lines without changing stored casing or eating a typed 
   const formatted = formatHookEditorText({ ...draft, captions: { ...draft.captions, uppercase: true } }, 1080, 1920, text);
   expect(formatted.replace(/\s+/g, " ")).toBe(text);
   expect(prepareTextDraft(draft, .2, "hook", formatted).hookText).toBe(text.trim());
+});
+
+it("renders only the selected hook-title word in its custom highlight color", () => {
+  const painted: Array<{ text: string; color: string }> = [];
+  const ctx = {
+    canvas: { width: 1080, height: 1920 },
+    font: "10px sans-serif",
+    fillStyle: "#000000",
+    measureText(this: { font: string }, text: string) {
+      const px = Number.parseFloat(this.font);
+      return { width: text.length * px * .5, fontBoundingBoxAscent: px * .9, fontBoundingBoxDescent: px * .3 };
+    },
+    save() {}, restore() {}, scale() {}, translate() {}, clearRect() {}, fillRect() {}, beginPath() {}, roundRect() {}, fill() {}, stroke() {}, strokeText() {},
+    fillText(this: { fillStyle: string }, text: string) { painted.push({ text, color: this.fillStyle }); },
+  } as unknown as CanvasRenderingContext2D;
+  const doc = {
+    ...draft,
+    hookTitle: "Hello bright world",
+    hookStyle: {
+      look: "highlight" as const,
+      textColor: "#FFFFFF",
+      highlightColor: "#00FF66",
+      highlightedWord: 1,
+    },
+  };
+
+  drawEditorTextLayer(ctx, doc, 1080, 1920, .2, undefined, "hook");
+
+  expect(painted).toEqual([
+    { text: "Hello", color: "#FFFFFF" },
+    { text: "bright", color: "#00FF66" },
+    { text: "world", color: "#FFFFFF" },
+  ]);
 });

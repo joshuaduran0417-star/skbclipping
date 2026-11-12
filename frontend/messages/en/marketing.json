@@ -244,7 +244,10 @@
     "play": "Play walkthrough",
     "pause": "Pause walkthrough",
     "channel": "Your channel",
-    "caption": "Consistency beat everything else. Publishing every Monday grew this podcast's listeners 10x.",
+    "creatorSourceTitle": "How SKUBI CLIPPING works",
+    "creatorClipOneHook": "A standout moment, ready to share",
+    "creatorClipTwoHook": "Create another highlight in seconds",
+    "caption": "SKUBI CLIPPING finds key moments and prepares short clips ready to share.",
     "hashtags": "podcast, creators, growth",
     "progress": {
       "downloading": "Downloading video…",

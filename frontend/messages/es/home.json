@@ -9,6 +9,7 @@
   "subtitle": "Suelta un video largo. Recibe clips con subtítulos, listos para publicar.",
   "errors": {
     "fonts": "No se pudieron cargar las fuentes en este momento.",
+    "recent": "No se pudieron cargar las generaciones recientes. Inténtalo de nuevo más tarde.",
     "notVideo": "Eso no parece un archivo de video. Prueba con MP4, MOV, MKV o WebM.",
     "fontType": "Solo se admiten archivos .ttf y .otf para fuentes personalizadas.",
     "uploadFont": "No se pudo subir la fuente",
@@ -34,6 +35,14 @@
   "defaultTemplate": "Predeterminado",
   "defaultTemplateDescription": "Subtítulos palabra por palabra",
   "captionStyle": "Estilo de subtítulos",
+  "hookStyle": "Estilo del título de enganche",
+  "hookStyleHint": "Elige cómo aparece el título inicial en la parte superior de cada clip.",
+  "hookStyles": {
+    "clean": "Limpio",
+    "highlight": "Resaltado",
+    "boxed": "Con recuadro",
+    "outlined": "Con contorno"
+  },
   "customize": "Personalizar",
   "resetTemplate": "Restablecer a la plantilla",
   "font": "Fuente",
@@ -60,11 +69,11 @@
     },
     "vertical_pan": {
       "label": "Paneo del hablante",
-      "hint": "Sigue a quien está hablando"
+      "hint": "Panea entre hablantes detectados; si no, usa Auto 9:16"
     },
     "vertical_split": {
       "label": "Pantalla dividida",
-      "hint": "Dos hablantes, uno sobre el otro"
+      "hint": "Apila dos hablantes detectados; si no, usa Auto 9:16"
     },
     "original": {
       "label": "Original",

@@ -8,6 +8,8 @@ export interface GenerationSummary extends WorkflowSummaryFields {
   source_type: string;
   source_url?: string | null;
   status: string;
+  progress?: number | null;
+  progress_message?: string | null;
   clips_count: number;
   top_virality_score?: number | null;
   cover_clip_id?: string | null;

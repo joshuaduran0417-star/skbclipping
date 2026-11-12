@@ -23,6 +23,9 @@ async def live_client(monkeypatch):
         "interval_seconds": 300,
         "clips_per_interval": 1,
         "clip_length": "auto",
+        "output_format": "vertical",
+        "caption_template": "default",
+        "hook_style": "clean",
     }
     db = SimpleNamespace(rollback=AsyncMock())
     app = FastAPI()
@@ -34,6 +37,9 @@ async def live_client(monkeypatch):
         yield
 
     class BillingStub:
+        async def get_usage_summary(self, _user_id):
+            return {"monetization_enabled": False}
+
         async def assert_can_create_task(self, _user_id):
             return None
 
@@ -48,6 +54,7 @@ async def live_client(monkeypatch):
     monkeypatch.setattr(live.repository, "finish", AsyncMock())
     monkeypatch.setattr(live.repository, "list_for_user", AsyncMock(return_value=[]))
     monkeypatch.setattr(live.repository, "list_segments", AsyncMock(return_value=[]))
+    monkeypatch.setattr(live.repository, "update_segment", AsyncMock())
     monkeypatch.setattr(live.repository, "get_tasks_with_clips", AsyncMock(return_value={}))
     monkeypatch.setattr(live.JobQueue, "enqueue_job", AsyncMock(return_value="job-1"))
 
@@ -57,7 +64,11 @@ async def live_client(monkeypatch):
         yield client, session, db
 
 
-async def test_start_live_session_enqueues_capture_job(live_client):
+@pytest.mark.parametrize(
+    "output_format",
+    ["vertical", "vertical_fit", "vertical_pan", "vertical_split", "original"],
+)
+async def test_start_live_session_enqueues_capture_job(live_client, output_format):
     client, session, db = live_client
 
     response = await client.post(
@@ -67,6 +78,9 @@ async def test_start_live_session_enqueues_capture_job(live_client):
             "interval_seconds": 300,
             "clips_per_interval": 1,
             "clip_length": "auto",
+            "caption_template": "hormozi",
+            "hook_style": "boxed",
+            "output_format": output_format,
         },
     )
 
@@ -75,12 +89,72 @@ async def test_start_live_session_enqueues_capture_job(live_client):
     live.JobQueue.enqueue_job.assert_awaited_once_with(
         "capture_live_session",
         session["id"],
+        "hormozi",
+        "boxed",
+        output_format,
         _queue_name="supoclip_live",
         _job_id=f"live:{session['id']}",
     )
     live.repository.set_worker_job.assert_awaited_once_with(
         db, session["id"], "job-1"
     )
+    live.repository.create.assert_awaited_once_with(
+        db,
+        user_id="owner",
+        url="https://twitch.tv/example",
+        source_type="twitch",
+        interval_seconds=300,
+        clips_per_interval=1,
+        clip_length="auto",
+        output_format=output_format,
+    )
+
+async def test_start_live_session_rejects_unknown_caption_template(live_client):
+    client, _session, _db = live_client
+
+    response = await client.post(
+        "/live/sessions",
+        json={
+            "source_url": "https://twitch.tv/example",
+            "caption_template": "not-a-template",
+        },
+    )
+
+    assert response.status_code == 422
+    live.repository.create.assert_not_awaited()
+    live.JobQueue.enqueue_job.assert_not_awaited()
+
+
+async def test_start_live_session_rejects_unknown_hook_style(live_client):
+    client, _session, _db = live_client
+
+    response = await client.post(
+        "/live/sessions",
+        json={
+            "source_url": "https://twitch.tv/example",
+            "hook_style": "animated",
+        },
+    )
+
+    assert response.status_code == 422
+    live.repository.create.assert_not_awaited()
+    live.JobQueue.enqueue_job.assert_not_awaited()
+
+
+async def test_start_live_session_rejects_unknown_output_format(live_client):
+    client, _session, _db = live_client
+
+    response = await client.post(
+        "/live/sessions",
+        json={
+            "source_url": "https://twitch.tv/example",
+            "output_format": "square",
+        },
+    )
+
+    assert response.status_code == 422
+    live.repository.create.assert_not_awaited()
+    live.JobQueue.enqueue_job.assert_not_awaited()
 
 
 async def test_start_live_session_rejects_unsupported_source(live_client):
@@ -124,9 +198,9 @@ async def test_start_live_session_marks_error_when_worker_is_unavailable(
 async def test_live_session_details_batch_task_and_clip_lookup(live_client):
     client, session, db = live_client
     live.repository.list_segments.return_value = [
-        {"id": "segment-1", "task_id": "task-1"},
-        {"id": "segment-2", "task_id": "task-1"},
-        {"id": "segment-3", "task_id": None},
+        {"id": "segment-1", "task_id": "task-1", "status": "processing"},
+        {"id": "segment-2", "task_id": "task-1", "status": "processing"},
+        {"id": "segment-3", "task_id": None, "status": "queued"},
     ]
     task = {"id": "task-1", "status": "completed", "clips": []}
     live.repository.get_tasks_with_clips.return_value = {"task-1": task}
@@ -137,7 +211,45 @@ async def test_live_session_details_batch_task_and_clip_lookup(live_client):
     assert [segment["task"] for segment in response.json()["segments"]] == [
         task, task, None
     ]
+    assert [segment["status"] for segment in response.json()["segments"]] == [
+        "completed", "completed", "queued"
+    ]
+    assert live.repository.update_segment.await_count == 2
     live.repository.get_tasks_with_clips.assert_awaited_once_with(db, ["task-1"])
+
+
+async def test_live_session_details_sync_failed_task_to_segment(live_client):
+    client, session, db = live_client
+    live.repository.list_segments.return_value = [
+        {
+            "id": "segment-1",
+            "task_id": "task-1",
+            "status": "queued",
+            "error_message": None,
+        },
+    ]
+    live.repository.get_tasks_with_clips.return_value = {
+        "task-1": {
+            "id": "task-1",
+            "status": "error",
+            "progress_message": "The worker could not process this interval.",
+            "clips": [],
+        },
+    }
+
+    response = await client.get(f"/live/sessions/{session['id']}")
+
+    assert response.status_code == 200
+    assert response.json()["segments"][0]["status"] == "error"
+    assert response.json()["segments"][0]["error_message"] == (
+        "The worker could not process this interval."
+    )
+    live.repository.update_segment.assert_awaited_once_with(
+        db,
+        "segment-1",
+        status="error",
+        error="The worker could not process this interval.",
+    )
 
 
 async def test_repository_groups_live_task_clips_in_one_query():
@@ -145,6 +257,7 @@ async def test_repository_groups_live_task_clips_in_one_query():
         {
             "task_id": "task-1",
             "task_status": "completed",
+            "progress_message": None,
             "created_at": None,
             "updated_at": None,
             "clip_id": "clip-1",
@@ -157,6 +270,7 @@ async def test_repository_groups_live_task_clips_in_one_query():
         {
             "task_id": "task-2",
             "task_status": "processing",
+            "progress_message": "Analyzing video",
             "created_at": None,
             "updated_at": None,
             "clip_id": None,
@@ -180,6 +294,7 @@ async def test_repository_groups_live_task_clips_in_one_query():
         "task-1": {
             "id": "task-1",
             "status": "completed",
+            "progress_message": None,
             "created_at": None,
             "updated_at": None,
             "clips": [{
@@ -194,6 +309,7 @@ async def test_repository_groups_live_task_clips_in_one_query():
         "task-2": {
             "id": "task-2",
             "status": "processing",
+            "progress_message": "Analyzing video",
             "created_at": None,
             "updated_at": None,
             "clips": [],

@@ -8,7 +8,20 @@
     "agents": "Agents & API",
     "settings": "Settings",
     "admin": "Admin",
+    "adminShort": "Admin",
     "newGeneration": "New generation"
+  },
+  "liveLaunch": {
+    "badge": "NEW · LIVE STUDIO",
+    "title": "Live recording is here",
+    "description": "Record public YouTube, Twitch, or Kick streams in intervals, and let AI find highlight clips while the stream is still live. Choose your subtitle and hook-title styles, too.",
+    "features": {
+      "intervals": "Capture in intervals",
+      "highlights": "AI-picked highlights",
+      "styles": "Custom clip styles"
+    },
+    "go": "Go to Live",
+    "dismiss": "Not now"
   },
   "search": {
     "generations": "Search generations",
@@ -35,12 +48,15 @@
     "left": "{count} left this period",
     "videosThisPeriod": "videos this period",
     "minutesOf": "{used} / {limit} min",
-    "minutes": "{used} min",
-    "minutesLeft": "{count} min left this month",
-    "minutesThisMonth": "minutes of video this month"
+    "minutes": "{used} min used",
+    "minutesLeft": "{count} min available this month",
+    "minutesThisMonth": "video minutes used this month",
+    "mobileAccessible": "{used} video minutes used this month",
+    "adminExpired": "Admin-assigned plan expired"
   },
   "user": {
     "creator": "Creator",
+    "activePlan": "Active plan: {name}",
     "accountProfile": "Account & profile",
     "signOut": "Sign out",
     "signingOut": "Signing out…",

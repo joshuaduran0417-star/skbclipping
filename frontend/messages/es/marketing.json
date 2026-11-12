@@ -244,7 +244,10 @@
     "play": "Reproducir recorrido",
     "pause": "Pausar recorrido",
     "channel": "Tu canal",
-    "caption": "La constancia ganó a todo lo demás. Publicar cada lunes multiplicó por 10 los oyentes de este pódcast.",
+    "creatorSourceTitle": "Así funciona SKUBI CLIPPING",
+    "creatorClipOneHook": "Un momento destacado, listo para compartir",
+    "creatorClipTwoHook": "Crea otro clip destacado en segundos",
+    "caption": "SKUBI CLIPPING encuentra momentos clave y prepara clips cortos listos para compartir.",
     "hashtags": "podcast, creadores, crecimiento",
     "progress": {
       "downloading": "Descargando el video…",

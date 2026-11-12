@@ -8,7 +8,20 @@
     "agents": "Agenten & API",
     "settings": "Einstellungen",
     "admin": "Verwaltung",
+    "adminShort": "Admin",
     "newGeneration": "Neue Generierung"
+  },
+  "liveLaunch": {
+    "badge": "NEU · LIVE STUDIO",
+    "title": "Live-Aufnahmen sind jetzt verfügbar",
+    "description": "Nimm öffentliche YouTube-, Twitch- oder Kick-Streams in Abschnitten auf und lass die KI Highlights finden, während der Stream noch läuft. Untertitel- und Hook-Stile kannst du ebenfalls auswählen.",
+    "features": {
+      "intervals": "Aufnahme in Intervallen",
+      "highlights": "KI-ausgewählte Highlights",
+      "styles": "Individuelle Clip-Stile"
+    },
+    "go": "Zu Live",
+    "dismiss": "Jetzt nicht"
   },
   "search": {
     "generations": "Generierungen suchen",
@@ -35,12 +48,15 @@
     "left": "Noch {count} in diesem Zeitraum",
     "videosThisPeriod": "Videos in diesem Zeitraum",
     "minutesOf": "{used} / {limit} Min.",
-    "minutes": "{used} Min.",
-    "minutesLeft": "noch {count} Min. diesen Monat",
-    "minutesThisMonth": "Minuten Video diesen Monat"
+    "minutes": "{used} Min. genutzt",
+    "minutesLeft": "{count} Min. diesen Monat verfügbar",
+    "minutesThisMonth": "Videominuten diesen Monat genutzt",
+    "mobileAccessible": "Diesen Monat {used} Videominuten genutzt",
+    "adminExpired": "Der Admin-Tarif ist abgelaufen"
   },
   "user": {
     "creator": "Creator",
+    "activePlan": "Aktiver Tarif: {name}",
     "accountProfile": "Konto & Profil",
     "signOut": "Abmelden",
     "signingOut": "Du wirst abgemeldet…",

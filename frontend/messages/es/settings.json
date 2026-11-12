@@ -7,6 +7,18 @@
     "intro": "Administra tu información personal y cómo accedes a SKUBI CLIPPING.",
     "profile": "Perfil",
     "profileDescription": "Tu nombre y foto se muestran en tu cuenta.",
+    "username": "Nombre de usuario",
+    "usernameHint": "Elige un nombre único de 3 a 30 caracteres con letras minúsculas, números o guiones bajos. Inicia sesión con @usuario o correo.",
+    "usernameInvalid": "Usa de 3 a 30 letras minúsculas, números o guiones bajos.",
+    "usernameTaken": "Ese nombre de usuario ya está en uso.",
+    "usernameCheckFailed": "No se pudo comprobar la disponibilidad. Inténtalo de nuevo.",
+    "usernameStatus": {
+      "checking": "Comprobando disponibilidad…",
+      "available": "Este nombre de usuario está disponible.",
+      "taken": "Ese nombre de usuario ya está en uso.",
+      "invalid": "Usa de 3 a 30 letras minúsculas, números o guiones bajos.",
+      "error": "No se pudo comprobar la disponibilidad. Inténtalo de nuevo."
+    },
     "name": "Nombre visible",
     "image": "Foto de perfil (URL)",
     "imageInvalid": "Usa un enlace seguro de imagen que empiece por https://.",
@@ -63,6 +75,12 @@
     "emails": "Correos al terminar",
     "emailsHint": "Recibe un correo en cuanto termine una generación."
   },
+  "usage": {
+    "title": "Minutos de vídeo usados",
+    "description": "Tu consumo de procesamiento de vídeo este mes.",
+    "minutesConsumed": "{used} minutos de vídeo usados este mes",
+    "selfHostNote": "El modo autohospedado no tiene límite de plan; este dato se muestra como referencia."
+  },
   "plan": {
     "title": "Plan y facturación",
     "paidDescription": "Administra tu suscripción y tus facturas.",
@@ -76,6 +94,8 @@
     "usedPeriod": "{count} de {limit} videos usados en este período",
     "appStore": "Administrado en el App Store",
     "affiliate": "Gratis con el programa de creadores",
+    "adminManaged": "Plan asignado por un administrador. Contáctalo para cambiarlo o renovarlo.",
+    "adminExpired": "Tu plan asignado por un administrador venció. Contacta al administrador para renovarlo.",
     "manage": "Administrar facturación",
     "loading": "Cargando...",
     "openingCheckout": "Abriendo el pago…",
@@ -88,8 +108,8 @@
     "usageMinutesOf": "{used} / {limit} min",
     "usageMinutes": "{used} min este mes",
     "minutesThisMonth": "{used} minutos de vídeo recortados este mes",
-    "leftRefresh": "Te quedan {left} de vídeo · se renueva el {date}",
-    "leftPeriod": "Te quedan {left} de vídeo este mes",
+    "leftRefresh": "Disponibles: {left} de vídeo · se renueva el {date}",
+    "leftPeriod": "Disponibles: {left} de vídeo este mes",
     "clipsResolution": "Clips en {resolution}",
     "clipsResolutionLegacy": "Clips en {resolution}, conservado de tu plan Pro original mientras sigas suscrito",
     "billedYearly": "facturación anual",

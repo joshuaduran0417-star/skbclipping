@@ -7,6 +7,18 @@
     "intro": "Kelola informasi pribadi dan cara masuk ke SKUBI CLIPPING.",
     "profile": "Profil",
     "profileDescription": "Nama dan fotomu ditampilkan di akun.",
+    "username": "Nama pengguna",
+    "usernameHint": "Pilih nama unik 3–30 karakter menggunakan huruf kecil, angka, atau garis bawah. Masuk dengan @username atau email.",
+    "usernameInvalid": "Gunakan 3–30 huruf kecil, angka, atau garis bawah.",
+    "usernameTaken": "Nama pengguna itu sudah digunakan.",
+    "usernameCheckFailed": "Tidak dapat memeriksa ketersediaan. Coba lagi.",
+    "usernameStatus": {
+      "checking": "Memeriksa ketersediaan…",
+      "available": "Nama pengguna ini tersedia.",
+      "taken": "Nama pengguna itu sudah digunakan.",
+      "invalid": "Gunakan 3–30 huruf kecil, angka, atau garis bawah.",
+      "error": "Tidak dapat memeriksa ketersediaan. Coba lagi."
+    },
     "name": "Nama tampilan",
     "image": "Foto profil (URL)",
     "imageInvalid": "Gunakan tautan gambar aman yang dimulai dengan https://.",
@@ -63,6 +75,12 @@
     "emails": "Email selesai",
     "emailsHint": "Dapatkan email begitu sebuah generasi selesai."
   },
+  "usage": {
+    "title": "Menit video yang digunakan",
+    "description": "Penggunaan pemrosesan video bulan ini.",
+    "minutesConsumed": "{used} menit video digunakan bulan ini",
+    "selfHostNote": "Mode self-hosted tidak memiliki batas paket; angka ini ditampilkan untuk pelacakan."
+  },
   "plan": {
     "title": "Paket & tagihan",
     "paidDescription": "Kelola langganan dan invoice-mu.",
@@ -76,6 +94,8 @@
     "usedPeriod": "{count} dari {limit} video terpakai periode ini",
     "appStore": "Dikelola lewat App Store",
     "affiliate": "Gratis lewat program kreator",
+    "adminManaged": "Ditetapkan oleh admin. Hubungi admin untuk mengubah atau memperpanjang paket.",
+    "adminExpired": "Paket yang ditetapkan admin sudah kedaluwarsa. Hubungi admin untuk memperpanjangnya.",
     "manage": "Kelola tagihan",
     "loading": "Memuat...",
     "openingCheckout": "Membuka checkout…",
@@ -88,8 +108,8 @@
     "usageMinutesOf": "{used} / {limit} mnt",
     "usageMinutes": "{used} mnt bulan ini",
     "minutesThisMonth": "{used} menit video di-clip bulan ini",
-    "leftRefresh": "{left} video tersisa · diperbarui pada {date}",
-    "leftPeriod": "{left} video tersisa bulan ini",
+    "leftRefresh": "{left} video tersedia · diperbarui pada {date}",
+    "leftPeriod": "{left} video tersedia bulan ini",
     "clipsResolution": "Clip dalam {resolution}",
     "clipsResolutionLegacy": "Clip dalam {resolution}, dipertahankan dari paket Pro awalmu selama kamu tetap berlangganan",
     "billedYearly": "ditagih tahunan",

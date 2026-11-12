@@ -138,16 +138,19 @@ class BillingService:
             if not row:
                 raise ValueError("User not found")
 
+            provider = row.subscription_provider.lower() if row.subscription_provider else None
+            status = (row.subscription_status or "inactive").lower()
+            period_end = row.billing_period_end
+            now = datetime.now(timezone.utc)
+            if provider == "admin" and (period_end is None or period_end <= now):
+                status = "expired"
+
             return {
                 "plan": (row.plan or "free").lower(),
-                "subscription_status": (row.subscription_status or "inactive").lower(),
-                "subscription_provider": (
-                    row.subscription_provider.lower()
-                    if row.subscription_provider
-                    else None
-                ),
+                "subscription_status": status,
+                "subscription_provider": provider,
                 "billing_period_start": row.billing_period_start,
-                "billing_period_end": row.billing_period_end,
+                "billing_period_end": period_end,
                 "trial_ends_at": row.trial_ends_at,
                 "cancel_at": row.subscription_cancel_at,
                 "legacy_hd": bool(getattr(row, "legacy_hd", False)),
@@ -195,7 +198,13 @@ class BillingService:
         return total, int(minutes) if minutes is not None else 0
 
     async def get_usage_summary(self, user_id: str) -> dict[str, Any]:
-        if not self.config.monetization_enabled:
+        now = datetime.now(timezone.utc)
+        row = await self._load_user_billing_row(user_id)
+        admin_managed = row.get("subscription_provider") == "admin"
+
+        if not self.config.monetization_enabled and not admin_managed:
+            start, end = self._month_window(now)
+            usage_count, usage_minutes = await self._count_usage(user_id, start, end)
             return {
                 "monetization_enabled": False,
                 "plan": "self_host",
@@ -206,10 +215,11 @@ class BillingService:
                 "subscription_provider": None,
                 "period_start": None,
                 "period_end": None,
-                "usage_count": 0,
+                "subscription_expires_at": None,
+                "usage_count": usage_count,
                 "usage_limit": None,
                 "remaining": None,
-                "usage_minutes": 0,
+                "usage_minutes": usage_minutes,
                 "minute_limit": None,
                 "remaining_minutes": None,
                 # Self-hosted output is never downscaled.
@@ -221,8 +231,6 @@ class BillingService:
                 "reason": None,
             }
 
-        row = await self._load_user_billing_row(user_id)
-        now = datetime.now(timezone.utc)
         start, end = self._usage_window(
             row.get("billing_period_start"), row.get("billing_period_end"), now
         )
@@ -245,6 +253,7 @@ class BillingService:
             "subscription_provider": row.get("subscription_provider"),
             "period_start": start,
             "period_end": end,
+            "subscription_expires_at": row.get("billing_period_end"),
             "trial_ends_at": row.get("trial_ends_at"),
             "cancel_at": row.get("cancel_at"),
             "usage_count": usage_count,
@@ -333,7 +342,7 @@ class BillingService:
         resumes and all new/reinstated charges still require paid access.
         """
         summary = await self.get_usage_summary(user_id)
-        if not self.config.monetization_enabled:
+        if not summary.get("monetization_enabled"):
             return summary
         paid_access = grants_paid_access(
             summary.get("plan"), summary.get("subscription_status"),

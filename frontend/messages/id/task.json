@@ -4,6 +4,7 @@
     "load": "Gagal memuat tugas",
     "fetchTask": "Gagal mengambil tugas: {status}",
     "fetchClips": "Gagal mengambil clip: {status}",
+    "accessDenied": "Anda tidak memiliki akses ke generasi ini. Buka generasi dari pustaka Anda.",
     "updateTitle": "Gagal memperbarui judul",
     "deleteTask": "Gagal menghapus tugas",
     "deleteClip": "Gagal menghapus clip",
@@ -123,7 +124,8 @@
     "fetching": "Mengambil video",
     "transcribing": "Mentranskripsi",
     "finding": "Mencari momen",
-    "rendering": "Merender clip"
+    "cutting": "Memotong clip",
+    "uploading": "Menyimpan clip ke pustaka"
   },
   "eta": {
     "queued": "Menunggu worker",
@@ -178,19 +180,19 @@
   "stepsByWorkflow": {
     "series": {
       "finding": "Memetakan cerita",
-      "rendering": "Memotong bagian"
+      "cutting": "Memotong bagian"
     },
     "topic": {
       "finding": "Mencari momen tentang topikmu",
-      "rendering": "Merender clip"
+      "cutting": "Memotong clip"
     },
     "recap": {
       "finding": "Memilih poin utama",
-      "rendering": "Mengedit rangkumanmu"
+      "cutting": "Mengedit rangkumanmu"
     },
     "trailer": {
       "finding": "Menulis trailer",
-      "rendering": "Mengedit trailermu"
+      "cutting": "Mengedit trailermu"
     }
   },
   "workflowNotes": {

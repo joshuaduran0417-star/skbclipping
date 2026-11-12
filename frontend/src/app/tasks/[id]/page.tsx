@@ -11,7 +11,7 @@ import { getClipUrl, requestAction, EXPORT_PRESETS } from "@/lib/clip-actions";
 import { clipExportFilePath, pollClipExport, triggerFileDownload } from "@/lib/clip-export";
 import { downloadAllClips } from "@/lib/clip-archive";
 import { trackClipExport } from "@/lib/clip-export-tracking";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { PageLoading, PageError } from "@/components/app/page-state";
 import { Input } from "@/components/ui/input";
@@ -188,6 +188,8 @@ export default function TaskPage() {
   const locale = useLocale();
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const libraryUserId = searchParams.get("user");
   const { data: session } = useSession();
   const [task, setTask] = useState<TaskDetails | null>(null);
   const failureCode = task?.status === "error" && isWorkflowErrorCode(task.error_code) ? task.error_code : null;
@@ -196,6 +198,7 @@ export default function TaskPage() {
   const [clips, setClips] = useState<Clip[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [taskAccessDenied, setTaskAccessDenied] = useState(false);
   const [progress, setProgress] = useState(0);
   const [progressMessage, setProgressMessage] = useState("");
   const [isEditing, setIsEditing] = useState(false);
@@ -321,6 +324,10 @@ export default function TaskPage() {
         }
 
         if (!taskResponse.ok) {
+          if (taskResponse.status === 403) {
+            setTaskAccessDenied(true);
+            throw new Error(t("errors.accessDenied"));
+          }
           throw new Error(await buildSupportError(taskResponse, t("errors.fetchTask", { status: taskResponse.status })));
         }
 
@@ -328,6 +335,7 @@ export default function TaskPage() {
         setProgress(taskData.progress ?? 0);
         setProgressMessage(taskData.progress_message ?? "");
         setError(null);
+        setTaskAccessDenied(false);
         if (!background) {
         setProjectFontFamily(taskData.font_family ?? null);
         setProjectFontSize(typeof taskData.font_size === "number" ? taskData.font_size : null);
@@ -350,9 +358,12 @@ export default function TaskPage() {
         });
 
         if (!clipsResponse.ok) {
+          if (clipsResponse.status === 403) {
+            setTaskAccessDenied(true);
+            throw new Error(t("errors.accessDenied"));
+          }
           throw new Error(await buildSupportError(clipsResponse, t("errors.fetchClips", { status: clipsResponse.status })));
         }
-
         const clipsData = await clipsResponse.json();
         const nextClips = clipsData.clips || [];
         setClips((prev) => {
@@ -377,7 +388,7 @@ export default function TaskPage() {
         setTask(taskData);
         return true;
       } catch (err) {
-        console.error("Error fetching task data:", err);
+        console.warn("Error fetching task data:", err);
         if (!background) setError(err instanceof Error ? err.message : t("errors.load"));
         return false;
       }
@@ -763,10 +774,23 @@ export default function TaskPage() {
   };
 
   if (isLoading) return <PageLoading />;
-  if (error) return <PageError message={error} retry={() => void fetchTaskStatus()} />;
+  if (error) {
+    return (
+      <PageError
+        message={error}
+        retry={taskAccessDenied ? undefined : () => void fetchTaskStatus()}
+        action={taskAccessDenied ? (
+          <Button asChild variant="outline">
+            <Link href="/library">{t("back")}</Link>
+          </Button>
+        ) : undefined}
+      />
+    );
+  }
 
   const readOnly = Boolean(session?.user?.id && task?.user_id && session.user.id !== task.user_id);
   const sourceVideoUrl = task ? originalVideoUrl(task) : null;
+  const failureMessage = task?.progress_message?.trim() || t("failedBody");
   const hasClips = task?.status === "completed" && clips.length > 0;
   const isActive = task?.status === "processing" || task?.status === "queued";
   const workflow = taskWorkflow(task);
@@ -817,7 +841,7 @@ export default function TaskPage() {
     </div>
   );
 
-  const publishButton = (clip: Clip) => task?.status === "completed" ? (
+  const publishButton = (clip: Clip) => task?.status === "completed" && !readOnly ? (
     <ClipPublishButton
       taskId={task.id}
       clip={clip}
@@ -844,7 +868,10 @@ export default function TaskPage() {
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-8 md:py-8">
-      <Link href="/library" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link
+        href={libraryUserId ? `/library?user=${encodeURIComponent(libraryUserId)}` : "/library"}
+        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+      >
         <ArrowLeft className="size-3.5" />{t("back")}
       </Link>
 
@@ -1016,7 +1043,7 @@ export default function TaskPage() {
             onResume={handleResume}
           />
         ) : task.status === "error" && clips.length === 0 ? (
-          <EmptyState tone="error" icon={<AlertCircle className="size-7" />} title={t("failedTitle")} body={t("failedBody")}>
+          <EmptyState tone="error" icon={<AlertCircle className="size-7" />} title={t("failedTitle")} body={failureMessage}>
             <Button asChild variant="outline"><Link href="/"><ArrowLeft className="size-4" />{t("backHome")}</Link></Button>
           </EmptyState>
         ) : clips.length === 0 ? (
@@ -1059,7 +1086,7 @@ export default function TaskPage() {
             {task.status === "error" && (
               <div role="status" className="mb-6 rounded-lg border border-destructive/20 bg-destructive/5 p-4">
                 <p className="font-medium">{t("failedTitle")}</p>
-                <p className="mt-1 text-sm text-muted-foreground">{t("failedBody")}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{failureMessage}</p>
               </div>
             )}
                         {workflow === "topic" && topicName && (

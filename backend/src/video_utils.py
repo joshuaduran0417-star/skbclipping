@@ -279,6 +279,7 @@ def create_optimized_clip(
     broll_overlays: Optional[List[Dict[str, Any]]] = None,
     output_offsets: Optional[List[float]] = None,
     point_labels: Optional[List[Dict[str, Any]]] = None,
+    hook_style: str = "clean",
 ) -> bool:
     """Create clip with optional subtitles. output_format: 'vertical' (9:16) or 'original' (keep source size).
 
@@ -484,6 +485,7 @@ def create_optimized_clip(
                 position_y_override=caption_y,
                 avoid_band=source_caption_band,
                 caption_layout_report=layout_report,
+                hook_style=hook_style,
                 **offsets_kwargs,
                 **labels_kwargs,
             ):

@@ -64,6 +64,13 @@ export async function POST(request: Request) {
     },
   });
 
+  if (user?.subscription_provider === "admin") {
+    return NextResponse.json(
+      { error: "This plan is managed by an administrator" },
+      { status: 409 }
+    );
+  }
+
   if (
     user?.subscription_provider === "apple" &&
     PAID_SUBSCRIPTION_STATUSES.has(user.subscription_status)

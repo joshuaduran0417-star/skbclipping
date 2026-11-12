@@ -1,7 +1,7 @@
 import asyncio
 import traceback
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import httpx
 import pytest
@@ -45,16 +45,104 @@ async def test_analysis_recovers_from_gemini_overload_without_changing_prompt(
     retry_sleep.assert_awaited_once_with(5)
 
 
+async def test_analysis_recovers_after_extended_transient_outage(retry_sleep):
+    agent = SimpleNamespace(run=AsyncMock(side_effect=[
+        ModelHTTPError(503, "gemini-test"),
+        ModelHTTPError(503, "gemini-test"),
+        ModelHTTPError(503, "gemini-test"),
+        ModelHTTPError(503, "gemini-test"),
+        "result",
+    ]))
+
+    assert await ai._run_transcript_analysis(agent, "prompt") == "result"
+    assert agent.run.await_count == 5
+    assert [call.args[0] for call in retry_sleep.await_args_list] == [5, 10, 20, 40]
+
+
+async def test_analysis_fails_over_after_primary_transient_retries(retry_sleep):
+    primary = SimpleNamespace(run=AsyncMock(side_effect=[
+        ModelHTTPError(503, "gemini-test"),
+        ModelHTTPError(503, "gemini-test"),
+        ModelHTTPError(503, "gemini-test"),
+        ModelHTTPError(503, "gemini-test"),
+        ModelHTTPError(503, "gemini-test"),
+    ]))
+    fallback = SimpleNamespace(run=AsyncMock(return_value="fallback result"))
+    fallback_factory = Mock(return_value=fallback)
+
+    result = await ai._run_transcript_analysis(
+        primary,
+        "prompt",
+        fallback_agent_factory=fallback_factory,
+    )
+
+    assert result == "fallback result"
+    assert primary.run.await_count == 5
+    fallback_factory.assert_called_once_with()
+    fallback.run.assert_awaited_once_with("prompt")
+    assert [call.args[0] for call in retry_sleep.await_args_list] == [5, 10, 20, 40]
+
+
+async def test_analysis_does_not_fail_over_for_permanent_primary_error(retry_sleep):
+    primary_error = ModelHTTPError(403, "gemini-test")
+    primary = SimpleNamespace(run=AsyncMock(side_effect=primary_error))
+    fallback_factory = Mock()
+
+    with pytest.raises(ModelHTTPError) as caught:
+        await ai._run_transcript_analysis(
+            primary,
+            "prompt",
+            fallback_agent_factory=fallback_factory,
+        )
+
+    assert caught.value is primary_error
+    fallback_factory.assert_not_called()
+    retry_sleep.assert_not_awaited()
+
+
+async def test_analysis_reports_unavailable_fallback_without_leaking_provider_body(
+    retry_sleep, caplog
+):
+    primary = SimpleNamespace(
+        run=AsyncMock(side_effect=ModelHTTPError(503, "gemini-test"))
+    )
+    fallback_factory = Mock(
+        side_effect=RuntimeError("OPENROUTER_API_KEY is not configured")
+    )
+
+    with pytest.raises(RuntimeError, match="configured backup are unavailable") as caught:
+        await ai._run_transcript_analysis(
+            primary,
+            "prompt",
+            fallback_agent_factory=fallback_factory,
+        )
+
+    assert "Configured AI analysis fallback could not start (RuntimeError)" in caplog.text
+    assert "OPENROUTER_API_KEY is not configured" not in caplog.text
+    assert "sensitive transcript" not in str(caught.value)
+    assert primary.run.await_count == 5
+    fallback_factory.assert_called_once_with()
+
+
 async def test_exhausted_overload_is_bounded_and_has_safe_error(monkeypatch, retry_sleep, caplog):
     error = ModelHTTPError(503, "gemini-test", {"message": "sensitive transcript"})
     agent = SimpleNamespace(run=AsyncMock(side_effect=error))
     monkeypatch.setattr(ai, "get_transcript_agent", lambda clip_length="auto": agent)
+    monkeypatch.setattr(
+        ai,
+        "get_config",
+        lambda: SimpleNamespace(
+            ai_analysis_fallback_llm=None,
+            llm="google-gla:gemini-test",
+            max_clips=10,
+        ),
+    )
 
     with pytest.raises(RuntimeError, match="temporarily unavailable") as caught:
         await ai.get_most_relevant_parts_by_transcript("transcript")
 
-    assert agent.run.await_count == 3
-    assert [call.args[0] for call in retry_sleep.await_args_list] == [5, 10]
+    assert agent.run.await_count == 5
+    assert [call.args[0] for call in retry_sleep.await_args_list] == [5, 10, 20, 40]
     assert "sensitive transcript" not in str(caught.value)
     assert "sensitive transcript" not in caplog.text
     assert "sensitive transcript" not in "".join(traceback.format_exception(caught.value))

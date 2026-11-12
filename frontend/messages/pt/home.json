@@ -9,6 +9,7 @@
   "subtitle": "Solte um vídeo longo. Receba clipes legendados, prontos para publicar.",
   "errors": {
     "fonts": "Não foi possível carregar as fontes agora.",
+    "recent": "Não foi possível carregar as gerações recentes. Tente novamente mais tarde.",
     "notVideo": "Isso não parece um arquivo de vídeo. Tente MP4, MOV, MKV ou WebM.",
     "fontType": "Só arquivos .ttf e .otf são aceitos como fontes personalizadas.",
     "uploadFont": "Falha ao enviar a fonte",
@@ -34,6 +35,14 @@
   "defaultTemplate": "Padrão",
   "defaultTemplateDescription": "Legendas palavra por palavra",
   "captionStyle": "Estilo das legendas",
+  "hookStyle": "Estilo do título de gancho",
+  "hookStyleHint": "Escolha como o título de abertura aparece no topo de cada clipe.",
+  "hookStyles": {
+    "clean": "Limpo",
+    "highlight": "Destacado",
+    "boxed": "Com caixa",
+    "outlined": "Contornado"
+  },
   "customize": "Personalizar",
   "resetTemplate": "Restaurar o modelo",
   "font": "Fonte",
@@ -60,11 +69,11 @@
     },
     "vertical_pan": {
       "label": "Panorâmica do falante",
-      "hint": "Segue quem está falando"
+      "hint": "Move entre os falantes detectados; se não encontrar, usa Auto 9:16"
     },
     "vertical_split": {
       "label": "Tela dividida",
-      "hint": "Dois falantes, um sobre o outro"
+      "hint": "Empilha dois falantes detectados; se não encontrar, usa Auto 9:16"
     },
     "original": {
       "label": "Original",

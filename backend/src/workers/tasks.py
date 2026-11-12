@@ -35,6 +35,7 @@ async def process_video_task(
     clip_length: str = "auto",
     max_clips: Optional[int] = None,
     live_segment_id: Optional[str] = None,
+    hook_style: str = "clean",
 ) -> Dict[str, Any]:
     """
     Background worker task to process a video.
@@ -110,6 +111,7 @@ async def process_video_task(
                 cleanup_settings=cleanup_settings,
                 clip_length=clip_length,
                 max_clips=max_clips,
+                hook_style=hook_style,
             )
 
             if live_segment_id:

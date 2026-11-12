@@ -4,6 +4,7 @@
     "load": "无法加载任务",
     "fetchTask": "无法获取任务：{status}",
     "fetchClips": "无法获取片段：{status}",
+    "accessDenied": "你无权访问此生成任务。请从你的媒体库中打开一个任务。",
     "updateTitle": "无法更新标题",
     "deleteTask": "无法删除任务",
     "deleteClip": "无法删除片段",
@@ -123,7 +124,8 @@
     "fetching": "获取视频",
     "transcribing": "转录中",
     "finding": "寻找片段",
-    "rendering": "渲染片段"
+    "cutting": "正在剪辑片段",
+    "uploading": "正在保存到素材库"
   },
   "eta": {
     "queued": "正在等待处理",
@@ -178,19 +180,19 @@
   "stepsByWorkflow": {
     "series": {
       "finding": "梳理故事线",
-      "rendering": "剪辑分集"
+      "cutting": "剪辑分集"
     },
     "topic": {
       "finding": "寻找与你的话题相关的片段",
-      "rendering": "渲染片段"
+      "cutting": "剪辑片段"
     },
     "recap": {
       "finding": "挑选要点",
-      "rendering": "剪辑回顾"
+      "cutting": "剪辑回顾"
     },
     "trailer": {
       "finding": "撰写预告",
-      "rendering": "剪辑预告"
+      "cutting": "剪辑预告"
     }
   },
   "workflowNotes": {

@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -5,14 +6,30 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppShell } from "./app-shell";
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
+const mockNavigation = vi.hoisted(() => ({ pathname: "/library" }));
+const mockUser = vi.hoisted(() => ({
+  id: "user-1",
+  name: "Ada",
+  email: "ada@example.com",
+  is_admin: false,
+}));
+const mockAuthState = vi.hoisted(() => ({ signedIn: true, pending: false }));
+const mockBillingSummary = vi.hoisted(() => ({
+  monetization_enabled: false,
+  plan: "self_host",
+  usage_minutes: 0,
+}));
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/library",
+  usePathname: () => mockNavigation.pathname,
   useRouter: () => ({ push: router.push, refresh: vi.fn(), replace: vi.fn() }),
 }));
 
 vi.mock("@/lib/auth-client", () => ({
-  useSession: () => ({ data: { user: { id: "user-1", name: "Ada", email: "ada@example.com" } }, isPending: false }),
+  useSession: () => ({
+    data: mockAuthState.signedIn ? { user: mockUser } : null,
+    isPending: mockAuthState.pending,
+  }),
   signOut: vi.fn(),
 }));
 
@@ -20,6 +37,12 @@ let workflowsEnabled: boolean;
 
 beforeEach(() => {
   workflowsEnabled = true;
+  mockBillingSummary.usage_minutes = 13;
+  mockNavigation.pathname = "/library";
+  mockUser.is_admin = false;
+  mockAuthState.signedIn = true;
+  mockAuthState.pending = false;
+  window.localStorage.clear();
   router.push.mockReset();
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
@@ -31,7 +54,7 @@ beforeEach(() => {
         instructions_max_chars: 500,
       });
     }
-    if (url.includes("billing-summary")) return Response.json({ monetization_enabled: false });
+    if (url.includes("billing-summary")) return Response.json(mockBillingSummary);
     if (url.includes("/api/tasks")) return Response.json({ tasks: [] });
     if (url.includes("announcements")) return Response.json({ announcements: [] });
     if (url.includes("social")) return Response.json({ enabled: false });
@@ -43,13 +66,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function openPalette() {
+async function renderShellWithoutLiveNotice() {
   render(<AppShell><p>Library</p></AppShell>, { wrapper: TooltipProvider });
+  fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
+}
+
+async function openPalette() {
+  await renderShellWithoutLiveNotice();
   fireEvent.keyDown(window, { key: "k", metaKey: true });
 }
 
 it("routes app creation links to the dedicated create page", async () => {
-  render(<AppShell><p>Library</p></AppShell>, { wrapper: TooltipProvider });
+  await renderShellWithoutLiveNotice();
   const createLinks = await screen.findAllByRole("link", { name: "Create" });
   const liveLinks = await screen.findAllByRole("link", { name: "Live" });
   const newGenerationLinks = await screen.findAllByRole("link", { name: /New generation/ });
@@ -62,8 +90,108 @@ it("routes app creation links to the dedicated create page", async () => {
   }
 });
 
-it("keeps account settings and sign out available from the profile menu", async () => {
+it("shows the admin destination in mobile navigation for admin accounts", async () => {
+  mockUser.is_admin = true;
+  await renderShellWithoutLiveNotice();
+
+  const mobileNav = screen.getByRole("navigation", { name: "Mobile navigation" });
+  expect(within(mobileNav).getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin");
+});
+
+it("shows monthly video usage in the sidebar for self-hosted accounts", async () => {
+  await renderShellWithoutLiveNotice();
+
+  const sidebar = screen.getByRole("complementary");
+  expect(within(sidebar).getByText("13 min used")).toBeInTheDocument();
+  expect(within(sidebar).getByText("video minutes used this month")).toBeInTheDocument();
+});
+
+it("announces Live to signed-in users with a link and a dismiss option", async () => {
   render(<AppShell><p>Library</p></AppShell>, { wrapper: TooltipProvider });
+
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByRole("heading", { name: "Live recording is here" })).toBeInTheDocument();
+  expect(dialog.querySelector(".lucide-radio")?.parentElement).toHaveClass("text-red-500");
+  expect(dialog.querySelector(".relative.overflow-hidden")).toHaveClass("dark:from-[#292724]", "dark:via-[#211f1d]", "dark:to-[#302923]");
+  expect(screen.getByText(/record public YouTube, Twitch, or Kick streams/i)).toBeInTheDocument();
+  expect(within(dialog).getByText("Capture in intervals")).toBeInTheDocument();
+  expect(within(dialog).getByRole("link", { name: "Go to Live" })).toHaveAttribute("href", "/live");
+  fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(window.localStorage.getItem("supoclip:live-launch-shown:v1:user-1")).toBe("1");
+});
+
+it("shows the Live announcement again each time the user signs in", async () => {
+  const { rerender } = render(<AppShell><p>Library</p></AppShell>, { wrapper: TooltipProvider });
+  fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
+
+  mockAuthState.signedIn = false;
+  rerender(<AppShell><p>Library</p></AppShell>);
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(window.localStorage.getItem("supoclip:live-launch-shown:v1:user-1")).toBeNull();
+
+  mockAuthState.signedIn = true;
+  rerender(<AppShell><p>Library</p></AppShell>);
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
+});
+
+it("shows the Live announcement even when the user signs in on the Live page", async () => {
+  mockNavigation.pathname = "/live";
+  render(<AppShell><p>Live</p></AppShell>, { wrapper: TooltipProvider });
+
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
+});
+
+it("does not reopen the Live announcement when a signed-in user visits the root page", async () => {
+  const { rerender } = render(<AppShell><p>Library</p></AppShell>, { wrapper: TooltipProvider });
+  fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
+
+  mockNavigation.pathname = "/";
+  rerender(<AppShell><p>Home</p></AppShell>);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("does not show the Live announcement again after a page refresh in the same login session", async () => {
+  const firstRender = render(<AppShell><p>Library</p></AppShell>, { wrapper: TooltipProvider });
+  fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
+  firstRender.unmount();
+  render(<AppShell><p>Library</p></AppShell>, { wrapper: TooltipProvider });
+  await act(async () => {});
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("waits for auth hydration before deciding whether to show the Live announcement", async () => {
+  mockAuthState.pending = true;
+  mockAuthState.signedIn = false;
+  const { rerender } = render(<AppShell><p>Library</p></AppShell>, { wrapper: TooltipProvider });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+  mockAuthState.pending = false;
+  mockAuthState.signedIn = true;
+  rerender(<AppShell><p>Library</p></AppShell>);
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
+});
+
+it("keeps the Live announcement visible during Strict Mode effect replay", async () => {
+  render(
+    <StrictMode><AppShell><p>Library</p></AppShell></StrictMode>,
+    { wrapper: TooltipProvider },
+  );
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
+});
+
+it("uses warm neutrals for the dark-mode Live modal accents", async () => {
+  render(<AppShell><p>Library</p></AppShell>, { wrapper: TooltipProvider });
+  const dialog = await screen.findByRole("dialog");
+
+  expect(dialog.querySelector(".absolute.-right-14")).toHaveClass("dark:bg-[#8b7964]/10");
+  expect(dialog.querySelector(".inline-flex.items-center.gap-1\\.5.rounded-full")).toHaveClass("dark:bg-[#494238]/60", "dark:text-[#d0c4b3]");
+  expect(dialog.querySelector("a[href='/live']")).toHaveClass("dark:bg-[#6b5d4c]", "dark:hover:bg-[#80705c]");
+});
+
+it("keeps account settings and sign out available from the profile menu", async () => {
+  await renderShellWithoutLiveNotice();
   fireEvent.keyDown(screen.getAllByTestId("profile-menu-trigger")[0], { key: "Enter" });
 
   const menu = await screen.findByRole("menu");
@@ -73,8 +201,8 @@ it("keeps account settings and sign out available from the profile menu", async 
   expect(within(menu).getByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();
 });
 
-it("shows search in the desktop sidebar and the profile row at its bottom", () => {
-  render(<AppShell><p>Library</p></AppShell>, { wrapper: TooltipProvider });
+it("shows search in the desktop sidebar and the profile row at its bottom", async () => {
+  await renderShellWithoutLiveNotice();
 
   const profileRow = screen.getByTestId("desktop-profile-row");
   expect(within(profileRow).getByText("Ada")).toBeInTheDocument();
@@ -85,7 +213,7 @@ it("shows search in the desktop sidebar and the profile row at its bottom", () =
 });
 
 it("offers a shortcut to each workflow in the command palette", async () => {
-  openPalette();
+  await openPalette();
   expect(await screen.findByRole("option", { name: /New series/ })).toBeInTheDocument();
   for (const label of ["New topic search", "New recap", "New trailer"]) {
     expect(screen.getByRole("option", { name: new RegExp(label) })).toBeInTheDocument();
@@ -98,7 +226,7 @@ it("offers a shortcut to each workflow in the command palette", async () => {
 });
 
 it("offers the Live recordings page in the command palette", async () => {
-  openPalette();
+  await openPalette();
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Live" } });
   const live = await screen.findByRole("option", { name: /Live/ });
   expect(live).toBeInTheDocument();
@@ -108,7 +236,7 @@ it("offers the Live recordings page in the command palette", async () => {
 
 it("leaves the shortcuts out when workflows are not enabled", async () => {
   workflowsEnabled = false;
-  openPalette();
+  await openPalette();
   expect(await screen.findByRole("option", { name: /New generation/ })).toBeInTheDocument();
   await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input).includes("/api/tasks/workflows"))).toBe(true));
   await act(async () => {});

@@ -9,6 +9,7 @@
   "subtitle": "Masukkan video panjang. Dapatkan clip ber-caption, siap diposting.",
   "errors": {
     "fonts": "Font tidak bisa dimuat sekarang.",
+    "recent": "Generasi terbaru tidak dapat dimuat. Coba lagi nanti.",
     "notVideo": "Ini tidak terlihat seperti file video. Coba MP4, MOV, MKV, atau WebM.",
     "fontType": "Font kustom hanya mendukung file .ttf dan .otf.",
     "uploadFont": "Gagal mengunggah font",
@@ -34,6 +35,14 @@
   "defaultTemplate": "Bawaan",
   "defaultTemplateDescription": "Caption kata per kata",
   "captionStyle": "Gaya caption",
+  "hookStyle": "Gaya judul hook",
+  "hookStyleHint": "Pilih tampilan judul pembuka di bagian atas setiap klip.",
+  "hookStyles": {
+    "clean": "Sederhana",
+    "highlight": "Sorotan",
+    "boxed": "Kotak",
+    "outlined": "Garis tepi"
+  },
   "customize": "Sesuaikan",
   "resetTemplate": "Kembalikan ke template",
   "font": "Font",
@@ -60,11 +69,11 @@
     },
     "vertical_pan": {
       "label": "Pan pembicara",
-      "hint": "Mengikuti siapa yang sedang bicara"
+      "hint": "Bergerak di antara pembicara yang terdeteksi; jika tidak, Auto 9:16"
     },
     "vertical_split": {
       "label": "Split-screen",
-      "hint": "Dua pembicara bertumpuk"
+      "hint": "Menampilkan dua pembicara terdeteksi; jika tidak, Auto 9:16"
     },
     "original": {
       "label": "Asli",

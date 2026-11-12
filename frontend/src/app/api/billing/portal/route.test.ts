@@ -59,6 +59,25 @@ describe("/api/billing/portal", () => {
     expect(getStripeClient).not.toHaveBeenCalled();
   });
 
+  it("blocks Stripe portal access for administrator-managed plans", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      id: "user-1",
+      email: "user@example.com",
+      name: "User",
+      stripe_customer_id: "cus_123",
+      subscription_provider: "admin",
+      subscription_status: "active",
+    } as never);
+
+    const response = await POST();
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toEqual({
+      error: "This plan is managed by an administrator",
+    });
+    expect(getStripeClient).not.toHaveBeenCalled();
+  });
+
   it("allows App Store users with a Stripe customer to open the Stripe portal", async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue({
       id: "user-1",

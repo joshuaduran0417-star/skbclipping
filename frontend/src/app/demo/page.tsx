@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { ArrowRight, Captions, ExternalLink, Github, Info, ScanFace, Sparkles, Type, Youtube } from "lucide-react";
+import { ArrowRight, Captions, Film, Github, Info, ScanFace, Sparkles, Type } from "lucide-react";
 
 import { RelatedGuides } from "@/components/marketing/related-guides";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { intlLocale } from "@/i18n/config";
-import { DEMO_CLIPS, DEMO_PUBLISHED_AT, DEMO_SOURCE, getDemoSourceMomentUrl } from "@/lib/demo";
+import { DEMO_CLIPS, DEMO_PUBLISHED_AT, DEMO_SOURCE } from "@/lib/demo";
 import { SELF_HOSTING_GUIDE_HREF } from "@/lib/marketing-links";
 import { GITHUB_URL, getSiteUrl } from "@/lib/site";
 
@@ -62,7 +62,6 @@ export default async function DemoPage() {
         contentUrl: `${siteUrl}${clip.src}`,
         uploadDate: DEMO_PUBLISHED_AT,
         duration: `PT${clip.previewSeconds}S`,
-        isBasedOn: DEMO_SOURCE.url,
       })),
     ],
   };
@@ -90,14 +89,13 @@ export default async function DemoPage() {
             {t("demo.heading")}
           </h1>
           <p className="mt-6 max-w-3xl text-lg leading-8 text-muted-foreground">{t("demo.intro")}</p>
-          <a href={DEMO_SOURCE.url} target="_blank" rel="noopener noreferrer" className="mt-8 inline-flex items-center gap-3 rounded-lg border bg-background p-3 pr-4 text-sm transition-colors hover:border-foreground/30">
-            <span className="flex h-9 w-9 items-center justify-center rounded-md bg-red-500/10"><Youtube className="h-4 w-4 text-red-500" /></span>
+          <div className="mt-8 inline-flex items-center gap-3 rounded-lg border bg-background p-3 pr-4 text-sm">
+            <span className="flex h-9 w-9 items-center justify-center rounded-md bg-red-500/10"><Film className="h-4 w-4 text-red-500" /></span>
             <span>
               <span className="block font-medium">{DEMO_SOURCE.title}</span>
               <span className="block text-xs text-muted-foreground">{t("demo.sourceLabel")}</span>
             </span>
-            <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
-          </a>
+          </div>
         </div>
       </section>
 
@@ -121,11 +119,6 @@ export default async function DemoPage() {
                 <h3 className="mt-5 text-center text-lg font-semibold">{clip.hook}</h3>
                 <p className="mt-1 text-center text-sm tabular-nums text-muted-foreground">
                   {t("demo.clipMeta", { range: clip.range, duration: clip.duration })}
-                </p>
-                <p className="mt-3 text-center text-sm">
-                  <a href={getDemoSourceMomentUrl(clip)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-medium underline underline-offset-4">
-                    {t("demo.watchOriginal")} <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
                 </p>
               </article>
             ))}

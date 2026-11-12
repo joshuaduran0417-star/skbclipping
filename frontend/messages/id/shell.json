@@ -8,7 +8,20 @@
     "agents": "Agen & API",
     "settings": "Pengaturan",
     "admin": "Admin",
+    "adminShort": "Admin",
     "newGeneration": "Generasi baru"
+  },
+  "liveLaunch": {
+    "badge": "BARU · LIVE STUDIO",
+    "title": "Perekaman Live kini tersedia",
+    "description": "Rekam siaran publik YouTube, Twitch, atau Kick dalam beberapa interval, lalu biarkan AI menemukan klip terbaik saat siaran masih berlangsung. Kamu juga bisa memilih gaya subtitle dan judul hook.",
+    "features": {
+      "intervals": "Rekam per interval",
+      "highlights": "Momen pilihan AI",
+      "styles": "Gaya klip kustom"
+    },
+    "go": "Buka Live",
+    "dismiss": "Nanti saja"
   },
   "search": {
     "generations": "Cari generasi",
@@ -35,12 +48,15 @@
     "left": "{count} tersisa periode ini",
     "videosThisPeriod": "video periode ini",
     "minutesOf": "{used} / {limit} mnt",
-    "minutes": "{used} mnt",
-    "minutesLeft": "{count} mnt tersisa bulan ini",
-    "minutesThisMonth": "menit video bulan ini"
+    "minutes": "{used} mnt digunakan",
+    "minutesLeft": "{count} mnt tersedia bulan ini",
+    "minutesThisMonth": "menit video digunakan bulan ini",
+    "mobileAccessible": "{used} menit video digunakan bulan ini",
+    "adminExpired": "Paket admin sudah kedaluwarsa"
   },
   "user": {
     "creator": "Kreator",
+    "activePlan": "Paket aktif: {name}",
     "accountProfile": "Akun & profil",
     "signOut": "Keluar",
     "signingOut": "Sedang keluar…",

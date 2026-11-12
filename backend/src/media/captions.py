@@ -409,6 +409,7 @@ def build_hook_title_ass(
     caption_font_px: int,
     position_y: Optional[float] = None,
     editor_style: Optional[Dict[str, Any]] = None,
+    hook_look: Optional[str] = None,
 ) -> Tuple[str, List[str]]:
     """Build the (style_line, dialogue_events) for a burned-in hook title.
 
@@ -426,6 +427,14 @@ def build_hook_title_ass(
     )
     outline = hex_to_ass_color(template.get("stroke_color") or "#000000", "#000000")
     back_color = hex_to_ass_color(template.get("background_color"), "#00000080")
+    custom_style = editor_style.get("hookStyle") if editor_style else None
+    if custom_style is None and hook_look and hook_look != "clean":
+        custom_style = {"look": hook_look}
+    if custom_style:
+        primary = hex_to_ass_color(custom_style.get("textColor"), "#FFFFFF")
+        highlight = hex_to_ass_color(custom_style.get("highlightColor"), "#FACC15")
+        if custom_style.get("look") == "outlined":
+            outline = hex_to_ass_color(custom_style.get("highlightColor"), "#FACC15")
 
     # Larger than the captions: the headline is what a scrolling viewer reads
     # before the spoken line. Long titles wrap to two lines, and a line that
@@ -450,7 +459,10 @@ def build_hook_title_ass(
 
     base_stroke = int(template.get("stroke_width", 3) or 0)
     has_outline = template.get("stroke_color") is not None and base_stroke > 0
-    border_style = 3 if (not has_outline and template.get("background_color")) else 1
+    custom_box = bool(custom_style and custom_style.get("look") == "boxed")
+    border_style = 3 if custom_box or (not has_outline and template.get("background_color")) else 1
+    if custom_box:
+        outline = hex_to_ass_color("#000000B3")
     outline_px = (
         max(base_stroke, round(hook_px * base_stroke / 26)) if has_outline else 0
     )
@@ -468,13 +480,26 @@ def build_hook_title_ass(
 
     # Accent power words / numbers in the template highlight colour.
     rendered_lines: List[str] = []
+    word_index = 0
     for line in lines:
         spans: List[str] = []
         for word in line.split():
             token = normalize_token(word)
-            accented = bool(token) and (token in POWER_WORDS or any(c.isdigit() for c in token))
+            if custom_style and "highlightedWord" in custom_style:
+                accented = word_index == custom_style.get("highlightedWord")
+            else:
+                accented = bool(token) and (token in POWER_WORDS or any(c.isdigit() for c in token))
             color = highlight if accented else primary
-            spans.append(f"{{\\c{color}}}{escape_ass_text(word)}")
+            overrides = f"\\c{color}"
+            if custom_style and custom_style.get("look") == "highlight":
+                token_outline = outline
+                token_outline_px = outline_px
+                if accented:
+                    token_outline = hex_to_ass_color("#000000")
+                    token_outline_px = max(2, hook_px // 14)
+                overrides += f"\\3c{token_outline}\\bord{token_outline_px}"
+            spans.append(f"{{{overrides}}}{escape_ass_text(word)}")
+            word_index += 1
         rendered_lines.append(" ".join(spans))
     text = "\\N".join(rendered_lines)
 
@@ -567,6 +592,7 @@ def build_assemblyai_ass_subtitles(
     caption_layout_report: Optional[Dict[str, Any]] = None,
     output_offsets: Optional[List[float]] = None,
     point_labels: Optional[List[Dict[str, Any]]] = None,
+    hook_style: str = "clean",
 ) -> bool:
     """Generate animated word-synced ASS subtitles from cached AssemblyAI words.
 
@@ -705,6 +731,7 @@ def build_assemblyai_ass_subtitles(
             # the headline below the source subject, off the reactor's face.
             position_y=0.94 if position_y_override is not None and position_y_override < .4 else None,
             editor_style=hook_editor_style,
+            hook_look=hook_style,
         )
         hook_style_block = f"{hook_style_line}\n"
     if point_labels:

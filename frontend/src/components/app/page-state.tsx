@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
@@ -14,11 +15,20 @@ export function PageLoading() {
   </div>;
 }
 
-export function PageError({ message, retry }: { message: string; retry?: () => void }) {
+export function PageError({
+  message,
+  retry,
+  action,
+}: {
+  message: string;
+  retry?: () => void;
+  action?: ReactNode;
+}) {
   const t = useTranslations("library");
   return <div role="alert" className="mx-auto max-w-xl space-y-4 px-4 py-12 text-center">
     <h1 className="text-2xl font-semibold">{t("somethingWrong")}</h1>
     <p className="text-muted-foreground">{message}</p>
     {retry && <Button variant="outline" onClick={retry}>{t("tryAgain")}</Button>}
+    {action}
   </div>;
 }

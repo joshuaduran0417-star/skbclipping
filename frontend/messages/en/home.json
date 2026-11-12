@@ -9,6 +9,7 @@
   "subtitle": "Drop in a long video. Get back captioned, ready-to-post clips.",
   "errors": {
     "fonts": "Could not load fonts right now.",
+    "recent": "Could not load recent generations. Please try again later.",
     "notVideo": "That doesn't look like a video file. Try MP4, MOV, MKV or WebM.",
     "fontType": "Only .ttf and .otf files are supported for custom fonts.",
     "uploadFont": "Failed to upload font",
@@ -34,6 +35,14 @@
   "defaultTemplate": "Default",
   "defaultTemplateDescription": "Word-by-word captions",
   "captionStyle": "Caption style",
+  "hookStyle": "Hook title style",
+  "hookStyleHint": "Choose how the opening title appears at the top of each clip.",
+  "hookStyles": {
+    "clean": "Clean",
+    "highlight": "Highlight",
+    "boxed": "Boxed",
+    "outlined": "Outlined"
+  },
   "customize": "Customize",
   "resetTemplate": "Reset to template",
   "font": "Font",
@@ -60,11 +69,11 @@
     },
     "vertical_pan": {
       "label": "Speaker pan",
-      "hint": "Follows whoever is talking"
+      "hint": "Pans between detected speakers; falls back to Auto 9:16 if unavailable"
     },
     "vertical_split": {
       "label": "Split-screen",
-      "hint": "Two speakers stacked"
+      "hint": "Stacks two detected speakers; falls back to Auto 9:16 if unavailable"
     },
     "original": {
       "label": "Original",

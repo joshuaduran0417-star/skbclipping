@@ -4,6 +4,13 @@ import type { NextRequest } from "next/server";
 const PUBLIC_FILE = /\.(.*)$/;
 
 export function middleware(request: NextRequest) {
+  const isMaintenanceModeEnabled = process.env.MAINTENANCE_MODE === "true";
+  if (isMaintenanceModeEnabled) {
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set("x-pathname", request.nextUrl.pathname);
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
+
   const isLandingOnlyModeEnabled =
     process.env.NEXT_PUBLIC_LANDING_ONLY_MODE === "true";
 

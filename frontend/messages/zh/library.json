@@ -21,6 +21,8 @@
   "card": {
     "queued": "排队中",
     "finding": "正在寻找最精彩的片段…",
+    "progress": "{progress}%",
+    "progressLabel": "生成进度：{progress}%",
     "needsAttention": "需要处理",
     "youtube": "YouTube",
     "upload": "上传",
@@ -41,11 +43,18 @@
     }
   },
   "title": "资料库",
+  "adminView": {
+    "title": "{name}的资料库",
+    "notice": "管理员只读查看{name}（{email}）的资料库。",
+    "back": "返回管理后台中的用户",
+    "denied": "只有管理员可以查看其他用户的资料库。"
+  },
   "summary": "{count, plural, one {# 次生成} other {# 次生成}} · 悬停可预览，选中后可批量管理",
   "searchPlaceholder": "按标题搜索",
   "searchLabel": "搜索生成记录",
   "new": "新建",
   "filterLabel": "筛选生成记录",
+  "deleteFailed": "删除失败记录",
   "filters": {
     "all": "全部",
     "ready": "已完成",

@@ -280,11 +280,14 @@ generated clips are never overwritten.
 - **B-roll** has its own track in the timeline (drag to move, drag an edge to resize) and a tab with AI auto-fill and
   Pexels search. It follows cuts like captions and is included in both browser and server exports.
 - **AI editing:** Pro includes 10 AI edits per month and Creator includes 100, shared across clips. The editor shows how many remain and when they reset. Failed requests restore the allowance; completed requests count even if nothing changes. To edit, type a request in the "AI edit" field under the preview (or press ⌘J), e.g. "remove the filler words", "make it under
-  30 seconds", "bigger yellow captions", "add B-roll where he talks about biking". The AI worker asks Claude Sonnet 5.5
-  for edit operations, applies them to the draft, and the change arrives as one step you can undo. Requests it can't
+  30 seconds", "bigger yellow captions", "add B-roll where he talks about biking". The configured AI model plans
+  edit operations, applies them to the draft, and the change arrives as one step you can undo. Requests it can't
   do (music, voiceover, transitions) are explained instead. Defaults to Sonnet with `ANTHROPIC_API_KEY`;
-  for local editing set `AI_EDIT_MODEL=ollama:qwen3.8:27b` on the API and AI worker, using the existing
-  `OLLAMA_BASE_URL` setting. Local requests do not fall back to a hosted model. Both modes are limited by `AI_EDIT_DAILY_LIMIT`.
+  Gemini editing can be selected by setting `AI_EDIT_MODEL=google-gla:gemini-flash-latest` and `GOOGLE_API_KEY`
+  on the API and AI worker.
+  For local editing set `AI_EDIT_MODEL=ollama:qwen3.8:27b` on the API and AI worker, using the existing
+  `OLLAMA_BASE_URL` setting. Gemini and local requests do not fall back to another provider. All modes are
+  limited by `AI_EDIT_DAILY_LIMIT`.
 
 ### Output format
 

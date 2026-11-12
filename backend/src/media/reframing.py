@@ -1514,12 +1514,72 @@ def describe_vertical_layout(
         adjusted = caption_y_below_subject(bottom)
         return adjusted if adjusted > 0.805 else None
 
-    # Narrow/portrait source: no horizontal room to crop — static fit, with a
-    # slow punch-in so the frame still breathes.
+    # Narrow/portrait sources need a vertical crop; follow the face track when
+    # it moves.
     if crop_w >= width:
-        sx, sy, sw, sh = detect_optimal_crop_region(input_path, 0, min(duration, 12.0))
+        portrait_track = []
+        portrait_cuts = []
+        try:
+            _, portrait_cuts, portrait_faces, _ = analyze_vertical_clip(
+                input_path, analyze_context=False
+            )
+            for timestamp, boxes in portrait_faces:
+                if boxes:
+                    _, y, face_width, face_height = max(
+                        boxes, key=lambda box: box[2] * box[3]
+                    )
+                    portrait_track.append(
+                        (
+                            timestamp,
+                            y + face_height / 2,
+                            face_width * face_height / (width * height),
+                        )
+                    )
+                else:
+                    portrait_track.append((timestamp, None, 0.0))
+            y_keys = build_crop_trajectory(portrait_track, height, crop_h)
+        except Exception as exc:
+            logger.warning(
+                "Portrait face tracking failed (%s); using a static crop", exc
+            )
+            y_keys = []
+        if y_keys and trajectory_has_movement(y_keys, crop_h):
+            y_expression = (
+                build_scene_crop_expression(
+                    portrait_track, portrait_cuts, duration, height, crop_h
+                )
+                if portrait_cuts
+                else build_smooth_pan_expression(y_keys)
+            )
+            tail = kenburns_zoom_fragment(duration) or VERTICAL_SCALE_CHAIN
+            logger.info("Portrait face-aware vertical tracking enabled")
+            return _described(
+                "crop",
+                f"crop={crop_w}:{crop_h}:x=0:y='{y_expression}',{tail}",
+                "vf",
+                None,
+            )
+        tracked_centers = [
+            (center, area)
+            for _, center, area in portrait_track
+            if center is not None and area > 0
+        ]
+        if tracked_centers:
+            total_weight = sum(area for _, area in tracked_centers)
+            face_y = sum(center * area for center, area in tracked_centers) / total_weight
+            static_y = clamp_even(
+                int(face_y - crop_h * 0.1 - crop_h / 2),
+                0,
+                max(0, height - crop_h),
+            )
+        else:
+            static_y = clamp_even(
+                (height - crop_h) // 2, 0, max(0, height - crop_h)
+            )
         tail = kenburns_zoom_fragment(duration) or VERTICAL_SCALE_CHAIN
-        return _described("crop", f"crop={sw}:{sh}:{sx}:{sy},{tail}", "vf", None)
+        return _described(
+            "crop", f"crop={crop_w}:{crop_h}:x=0:y={static_y},{tail}", "vf", None
+        )
 
     # One fast decode pass yields the face track, face boxes, and scene cuts.
     try:

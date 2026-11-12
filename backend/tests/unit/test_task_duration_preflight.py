@@ -59,6 +59,42 @@ async def test_plan_boundary_and_longer_entitlement_are_accepted(monkeypatch, cr
 
 
 @pytest.mark.asyncio
+async def test_hook_title_style_is_saved_and_passed_to_the_worker(monkeypatch, creation):
+    request, _service, queue, _billing = creation
+    request.json.return_value = {
+        "source": {"url": "https://youtu.be/abcdefghijk"},
+        "hook_style": "boxed",
+    }
+    monkeypatch.setattr(
+        tasks, "async_get_youtube_video_info",
+        AsyncMock(return_value={"duration": 120, "title": "Verified title"}),
+    )
+
+    await tasks.create_task(request, db=None)
+
+    assert queue.enqueue_processing_job.await_args.kwargs["hook_style"] == "boxed"
+    saved_metadata = tasks._save_task_source_metadata.await_args.args[1]
+    assert saved_metadata["hook_style"] == "boxed"
+
+
+@pytest.mark.asyncio
+async def test_unknown_hook_title_style_is_rejected(monkeypatch, creation):
+    request, service, queue, _billing = creation
+    request.json.return_value = {
+        "source": {"url": "https://youtu.be/abcdefghijk"},
+        "hook_style": "animated",
+    }
+
+    with pytest.raises(HTTPException) as error:
+        await tasks.create_task(request, db=None)
+
+    assert error.value.status_code == 422
+    assert error.value.detail == "Unsupported hook title style."
+    service.create_task_with_source.assert_not_awaited()
+    queue.enqueue_processing_job.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_three_hour_youtube_video_is_accepted_when_duration_cap_is_disabled(monkeypatch, creation):
     request, service, queue, billing = creation
     billing["max_youtube_duration_seconds"] = 0

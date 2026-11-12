@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   updateUser: vi.fn(),
+  isUsernameAvailable: vi.fn(),
   changeEmail: vi.fn(),
   changePassword: vi.fn(),
   useSession: vi.fn(),
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/auth-client", () => ({
   authClient: {
     updateUser: mocks.updateUser,
+    isUsernameAvailable: mocks.isUsernameAvailable,
     changeEmail: mocks.changeEmail,
     changePassword: mocks.changePassword,
   },
@@ -35,6 +37,7 @@ describe("account settings", () => {
       isPending: false,
     });
     mocks.updateUser.mockResolvedValue({ error: null });
+    mocks.isUsernameAvailable.mockResolvedValue({ data: { available: true }, error: null });
     mocks.changeEmail.mockResolvedValue({ error: null });
     mocks.changePassword.mockResolvedValue({ error: null });
   });
@@ -53,6 +56,33 @@ describe("account settings", () => {
       image: "https://example.com/ada.png",
     }));
     expect(mocks.toast.success).toHaveBeenCalledWith("profileSaved");
+  });
+
+  it("checks username availability and saves a normalized username", async () => {
+    const user = userEvent.setup();
+    render(<AccountSettings />);
+
+    await user.type(screen.getByLabelText("username"), "@Ada_2026");
+    await user.click(screen.getByRole("button", { name: "saveProfile" }));
+
+    await waitFor(() => expect(mocks.updateUser).toHaveBeenCalledWith({
+      name: "Ada Lovelace",
+      image: null,
+      username: "ada_2026",
+    }));
+    expect(mocks.isUsernameAvailable).toHaveBeenCalledWith({ username: "ada_2026" });
+  });
+
+  it("does not save a username that is already taken", async () => {
+    mocks.isUsernameAvailable.mockResolvedValue({ data: { available: false }, error: null });
+    const user = userEvent.setup();
+    render(<AccountSettings />);
+
+    await user.type(screen.getByLabelText("username"), "taken_name");
+    await user.click(screen.getByRole("button", { name: "saveProfile" }));
+
+    await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith("usernameTaken"));
+    expect(mocks.updateUser).not.toHaveBeenCalled();
   });
 
   it("rejects insecure profile image URLs", async () => {

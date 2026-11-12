@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
 import pytest
 
 from src import live_capture
+from src.workers import live_capture as live_worker
 
 
 @pytest.mark.parametrize(
@@ -69,10 +74,91 @@ def test_build_capture_command_rejects_non_http_media_urls():
         )
 
 
+async def test_live_segment_processing_preserves_selected_styles(monkeypatch, tmp_path):
+    config = SimpleNamespace(
+        default_processing_mode="fast",
+        monetization_enabled=False,
+        temp_dir=str(tmp_path),
+    )
+    db = object()
+    session = {
+        "id": "session-1",
+        "user_id": "owner",
+        "clip_length": "auto",
+        "clips_per_interval": 2,
+        "output_format": "vertical_split",
+    }
+
+    @asynccontextmanager
+    async def no_op_allowance_guard(*_args, **_kwargs):
+        yield
+
+    class TaskServiceStub:
+        def __init__(self, *_args):
+            pass
+
+        async def create_task_with_source(self, **kwargs):
+            assert kwargs["caption_template"] == "hormozi"
+            return "task-1"
+
+    class BillingStub:
+        async def get_usage_summary(self, _user_id):
+            return {"monetization_enabled": False}
+
+        async def assert_can_create_task(self, *_args):
+            return None
+
+    monkeypatch.setattr(live_worker, "get_config", lambda: config)
+    monkeypatch.setattr(live_worker, "AsyncSessionLocal", lambda: _db_context(db))
+    monkeypatch.setattr(live_worker, "generation_allowance_guard", no_op_allowance_guard)
+    monkeypatch.setattr(live_worker, "TaskService", TaskServiceStub)
+    monkeypatch.setattr(live_worker, "BillingService", lambda *_args: BillingStub())
+    monkeypatch.setattr(live_worker.TaskRepository, "save_source_metadata", AsyncMock())
+    repository = live_worker.LiveSessionRepository()
+    monkeypatch.setattr(
+        repository, "create_segment", AsyncMock(return_value={"id": "segment-1"})
+    )
+    monkeypatch.setattr(repository, "update_segment", AsyncMock())
+    monkeypatch.setattr(live_worker, "LiveSessionRepository", lambda: repository)
+    enqueue = AsyncMock(return_value="job-1")
+    monkeypatch.setattr(live_worker.JobQueue, "enqueue_processing_job", enqueue)
+
+    await live_worker._enqueue_segment(
+        session,
+        0,
+        tmp_path / "segment.mp4",
+        300,
+        caption_template="hormozi",
+        hook_style="boxed",
+        output_format="vertical_split",
+    )
+
+    live_worker.TaskRepository.save_source_metadata.assert_awaited_once()
+    metadata = live_worker.TaskRepository.save_source_metadata.await_args.args[2]
+    assert metadata["caption_template"] == "hormozi"
+    assert metadata["hook_style"] == "boxed"
+    assert metadata["output_format"] == "vertical_split"
+    assert enqueue.await_args.kwargs["hook_style"] == "boxed"
+    assert enqueue.await_args.args[9] == "hormozi"
+    assert enqueue.await_args.args[11] == "vertical_split"
+
+
+def _db_context(db):
+    @asynccontextmanager
+    async def context():
+        yield db
+
+    return context()
+
+
 def test_live_media_resolution_requires_an_active_broadcast(monkeypatch):
     class FakeYoutubeDL:
         def __init__(self, _options):
-            pass
+            assert _options["format"] == (
+                "best[protocol^=m3u8]/"
+                "bestvideo[protocol^=m3u8]+bestaudio[protocol^=m3u8]/"
+                "bestvideo+bestaudio/bestvideo/best"
+            )
 
         def __enter__(self):
             return self
@@ -92,6 +178,68 @@ def test_live_media_resolution_requires_an_active_broadcast(monkeypatch):
     assert live_capture.resolve_live_inputs("https://twitch.tv/example") == (
         [("https://media.example/live.m3u8", "av")],
         "Public live",
+        None,
+    )
+
+
+def test_live_media_resolution_accepts_separate_video_and_audio_formats(monkeypatch):
+    class FakeYoutubeDL:
+        def __init__(self, _options):
+            assert "bestvideo[protocol^=m3u8]+bestaudio[protocol^=m3u8]" in _options["format"]
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def extract_info(self, _url, download=False):
+            assert download is False
+            return {
+                "is_live": True,
+                "title": "Public live",
+                "requested_formats": [
+                    {"url": "https://media.example/video.m3u8", "vcodec": "avc1", "acodec": "none"},
+                    {"url": "https://media.example/audio.m3u8", "vcodec": "none", "acodec": "mp4a"},
+                ],
+            }
+
+    monkeypatch.setattr("yt_dlp.YoutubeDL", FakeYoutubeDL)
+    assert live_capture.resolve_live_inputs("https://www.youtube.com/watch?v=DxgDeW-gIcU") == (
+        [
+            ("https://media.example/video.m3u8", "v"),
+            ("https://media.example/audio.m3u8", "a"),
+        ],
+        "Public live",
+        "DxgDeW-gIcU",
+    )
+
+
+def test_live_media_resolution_returns_video_id_for_youtube_channel(monkeypatch):
+    class FakeYoutubeDL:
+        def __init__(self, _options):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def extract_info(self, _url, download=False):
+            assert download is False
+            return {
+                "is_live": True,
+                "id": "DxgDeW-gIcU",
+                "title": "Public live",
+                "url": "https://media.example/live.m3u8",
+            }
+
+    monkeypatch.setattr("yt_dlp.YoutubeDL", FakeYoutubeDL)
+    assert live_capture.resolve_live_inputs("https://youtube.com/@creator/live") == (
+        [("https://media.example/live.m3u8", "av")],
+        "Public live",
+        "DxgDeW-gIcU",
     )
 
 

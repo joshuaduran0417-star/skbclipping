@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import messages from "../../../messages/en/task.json";
@@ -50,13 +51,13 @@ describe("workflow progress", () => {
   it("counts parts while a series renders", () => {
     render(<ProcessingPanel status="processing" progress={80} message="Creating part 2/4" workflow="series" />);
     expect(screen.getByText("Part 2 of 4")).toBeInTheDocument();
-    expect(screen.getByText("Cutting parts").closest("li")).toHaveClass("font-medium");
+    expect(screen.getByText("Cutting parts", { selector: "li span" }).closest("li")).toHaveClass("font-medium");
   });
 
   it("stays on the planning step whatever the searched topic says", () => {
     const message = "Finding where 'render farm clip 3/4' comes up...";
     render(<ProcessingPanel status="processing" progress={54} message={message} workflow="topic" />);
-    expect(screen.getByText("Finding moments about your topic").closest("li")).toHaveClass("font-medium");
+    expect(screen.getByText("Finding moments about your topic", { selector: "li span" }).closest("li")).toHaveClass("font-medium");
     expect(clipProgressFromMessage(message)).toBeNull();
     expect(screen.queryByText(/Clip 3 of 4/)).not.toBeInTheDocument();
   });
@@ -64,7 +65,49 @@ describe("workflow progress", () => {
   it("keeps the highlights labels", () => {
     render(<ProcessingPanel status="processing" progress={80} message="Creating clip 1/3" />);
     expect(screen.getByText("Clip 1 of 3")).toBeInTheDocument();
-    expect(screen.getByText("Finding moments")).toBeInTheDocument();
+    expect(screen.getByText("Finding moments with AI")).toBeInTheDocument();
+    expect(screen.getByText("Cutting clips", { selector: "li span" })).toBeInTheDocument();
+  });
+
+  it("shows the live percentage inside the bar and the stage that is running", () => {
+    render(<ProcessingPanel status="processing" progress={53} message="Analyzing content with AI..." />);
+
+    const progressbar = screen.getByRole("progressbar", { name: "53% complete" });
+    expect(progressbar).toHaveAttribute("aria-valuenow", "53");
+    expect(progressbar).toHaveTextContent("53%");
+    expect(progressbar).toHaveTextContent("Finding moments with AI");
+    expect(screen.getByText("Finding moments with AI", { selector: "li span" }).closest("li")).toHaveClass("font-medium");
+  });
+
+  it("marks the library upload stage after clip creation", () => {
+    render(<ProcessingPanel status="processing" progress={96} message="Saving clips to your library..." />);
+
+    expect(screen.getByText("Saving clips to your library", { selector: "li span" }).closest("li")).toHaveClass("font-medium");
+    expect(screen.getByRole("progressbar")).toHaveTextContent("96%");
+  });
+
+  it("falls back safely when a cached catalog is missing the new stage labels", () => {
+    const steps = Object.fromEntries(
+      Object.entries(messages.steps).filter(([key]) => key !== "cutting" && key !== "uploading"),
+    );
+    const staleMessages = { task: { ...messages, steps } };
+
+    render(
+      <NextIntlClientProvider locale="en" messages={staleMessages}>
+        <ProcessingPanel status="processing" progress={96} message="Saving clips to your library..." />
+      </NextIntlClientProvider>,
+    );
+
+    expect(screen.getByText("Cutting clips", { selector: "li span" })).toBeInTheDocument();
+    expect(screen.getByText("Saving clips to your library", { selector: "li span" }).closest("li")).toHaveClass("font-medium");
+    expect(screen.getByRole("progressbar")).toHaveTextContent("96%");
+  });
+
+  it("clamps the progress value to the visible 0–100 range", () => {
+    render(<ProcessingPanel status="processing" progress={140} message="Complete!" />);
+
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
+    expect(screen.getByRole("progressbar")).toHaveTextContent("100%");
   });
 });
 
@@ -168,6 +211,20 @@ describe("GenerationCard", () => {
     render(<GenerationCard generation={{ ...generation, status: "processing", workflow: "recap", clips_count: 0 }} />);
     expect(screen.getByText("Picking the main points…")).toBeInTheDocument();
   });
+
+  it("shows the saved percentage and a matching progress bar for active generations", () => {
+    render(<GenerationCard generation={{ ...generation, status: "processing", progress: 45 }} />);
+
+    expect(screen.getByText("45%")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Generation progress: 45%" })).toHaveAttribute("aria-valuenow", "45");
+  });
+
+  it("clamps invalid progress values before displaying them", () => {
+    render(<GenerationCard generation={{ ...generation, status: "processing", progress: 140 }} />);
+
+    expect(screen.getByText("100%")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
+  });
 });
 
 describe("download recovery progress", () => {
@@ -221,7 +278,7 @@ describe("download recovery progress", () => {
 
     rerender(<ProcessingPanel status="queued" progress={0}
       message="Using a backup video download option..." elapsedSeconds={30} />);
-    expect(screen.getByText("Waiting for a worker")).toBeVisible();
+    expect(screen.getByText("Waiting for a worker", { selector: "span" })).toBeVisible();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });

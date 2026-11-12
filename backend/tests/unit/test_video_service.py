@@ -1,10 +1,12 @@
 import json
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
 from src.services import video_service as video_service_module
 from src.services.video_service import VideoService, resolve_upload_for_edit
+from src.media.transcription import get_video_transcript
 
 
 @pytest.fixture(autouse=True)
@@ -18,6 +20,34 @@ class _EmptyAnalysis:
     summary = "No strong standalone segment found"
     key_topics = []
     most_relevant_segments = []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("processing_mode", "expected_beam_size"),
+    [("fast", 1), ("balanced", 3), ("quality", 5)],
+)
+async def test_whisper_beam_size_tracks_processing_mode(
+    monkeypatch, tmp_path, processing_mode, expected_beam_size
+):
+    config = SimpleNamespace(transcription_provider="whisper")
+    run_in_thread = AsyncMock(return_value="transcript")
+    monkeypatch.setattr(video_service_module, "get_config", lambda: config)
+    monkeypatch.setattr(video_service_module, "run_in_thread", run_in_thread)
+    video_path = tmp_path / "source.mp4"
+
+    transcript = await VideoService.generate_transcript(
+        video_path, processing_mode=processing_mode
+    )
+
+    assert transcript == "transcript"
+    run_in_thread.assert_awaited_once_with(
+        get_video_transcript,
+        video_path,
+        "best",
+        None,
+        whisper_beam_size=expected_beam_size,
+    )
 
 
 @pytest.mark.asyncio

@@ -78,7 +78,7 @@ describe("/api/billing/revenuecat-webhook", () => {
   });
 
   it("grants Pro for an initial purchase", async () => {
-    const update = vi.fn().mockResolvedValue({});
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     vi.mocked(getPrismaClient).mockReturnValue({
       revenueCatWebhookEvent: {
         create: vi.fn().mockResolvedValue({}),
@@ -86,15 +86,21 @@ describe("/api/billing/revenuecat-webhook", () => {
       },
       user: {
         findUnique: vi.fn().mockResolvedValue({ id: "user-1" }),
-        update,
+        updateMany,
       },
     } as never);
 
     const response = await POST(createRequest(event()));
 
     expect(response.status).toBe(200);
-    expect(update).toHaveBeenCalledWith({
-      where: { id: "user-1" },
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        id: "user-1",
+        OR: [
+          { subscription_provider: { not: "admin" } },
+          { subscription_provider: null },
+        ],
+      },
       data: expect.objectContaining({
         plan: "pro",
         subscription_status: "active",
@@ -104,6 +110,26 @@ describe("/api/billing/revenuecat-webhook", () => {
       }),
     });
     expect(fetchBackend).toHaveBeenCalled();
+  });
+
+  it("does not replace a plan assigned by an administrator", async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 0 });
+    vi.mocked(getPrismaClient).mockReturnValue({
+      revenueCatWebhookEvent: {
+        create: vi.fn().mockResolvedValue({}),
+        delete: vi.fn().mockResolvedValue({}),
+      },
+      user: {
+        findUnique: vi.fn().mockResolvedValue({ id: "user-1" }),
+        updateMany,
+      },
+    } as never);
+
+    const response = await POST(createRequest(event()));
+
+    expect(response.status).toBe(200);
+    expect(updateMany).toHaveBeenCalled();
+    expect(fetchBackend).not.toHaveBeenCalled();
   });
 
   it("downgrades an Apple user on expiration", async () => {
@@ -172,7 +198,6 @@ describe("/api/billing/revenuecat-webhook", () => {
   });
 
   it("does not treat PRODUCT_CHANGE as an immediate grant", async () => {
-    const update = vi.fn();
     const updateMany = vi.fn();
     vi.mocked(getPrismaClient).mockReturnValue({
       revenueCatWebhookEvent: {
@@ -181,7 +206,6 @@ describe("/api/billing/revenuecat-webhook", () => {
       },
       user: {
         findUnique: vi.fn().mockResolvedValue({ id: "user-1" }),
-        update,
         updateMany,
       },
     } as never);
@@ -196,7 +220,6 @@ describe("/api/billing/revenuecat-webhook", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(update).not.toHaveBeenCalled();
     expect(updateMany).not.toHaveBeenCalled();
     expect(fetchBackend).not.toHaveBeenCalled();
   });
@@ -250,7 +273,7 @@ describe("/api/billing/revenuecat-webhook", () => {
   });
 
   it("maps trial RevenueCat purchases to trialing", async () => {
-    const update = vi.fn().mockResolvedValue({});
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     vi.mocked(getPrismaClient).mockReturnValue({
       revenueCatWebhookEvent: {
         create: vi.fn().mockResolvedValue({}),
@@ -258,14 +281,14 @@ describe("/api/billing/revenuecat-webhook", () => {
       },
       user: {
         findUnique: vi.fn().mockResolvedValue({ id: "user-1" }),
-        update,
+        updateMany,
       },
     } as never);
 
     const response = await POST(createRequest(event({ period_type: "TRIAL" })));
 
     expect(response.status).toBe(200);
-    expect(update).toHaveBeenCalledWith(
+    expect(updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           subscription_status: "trialing",

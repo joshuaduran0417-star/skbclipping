@@ -34,6 +34,13 @@ class Config:
         self.llm = self._get_runtime_setting("LLM") or self._infer_default_llm()
         # Optional separate model for the cross-window candidate rerank pass.
         self.rerank_llm = self._get_optional_env("RERANK_LLM") or self.llm
+        fallback_model = self._get_optional_env("AI_ANALYSIS_FALLBACK_LLM")
+        primary_provider = self.llm.split(":", 1)[0].strip().lower()
+        self.ai_analysis_fallback_llm = fallback_model or (
+            "openrouter:anthropic/claude-sonnet-5.5"
+            if self.openrouter_api_key and primary_provider in {"google", "google-gla"}
+            else None
+        )
         self.assembly_ai_api_key = self._get_runtime_setting("ASSEMBLY_AI_API_KEY")
         # An explicit deployment choice overrides the model for every processing mode.
         self.assembly_ai_speech_model = os.getenv("ASSEMBLY_AI_SPEECH_MODEL", "").strip()
@@ -189,7 +196,7 @@ class Config:
         self.aws_access_key_id = self._get_optional_env("AWS_ACCESS_KEY_ID")
         self.aws_secret_access_key = self._get_optional_env("AWS_SECRET_ACCESS_KEY")
         self.ses_from_email = os.getenv(
-            "SES_FROM_EMAIL", "SKUBI CLIPPING <onboarding@example.com>"
+            "SES_FROM_EMAIL", "SKBClipping <onboarding@example.com>"
         )
         self.app_base_url = (
             self._get_optional_env("NEXT_PUBLIC_APP_URL") or "http://localhost:3107"

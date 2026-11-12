@@ -60,7 +60,7 @@ class TaskRepository:
                 # Plain highlights rely on the column defaults, so the insert is
                 # unchanged and still works before the workflows migration.
                 result = await db.execute(
-                    text("""
+                    text(f"""
                         INSERT INTO tasks (
                             id, user_id, source_id, status, font_family, font_size, font_color,
                             caption_template, include_broll, processing_mode,
@@ -78,7 +78,7 @@ class TaskRepository:
             else:
                 # No fallback without the columns: the task would run as highlights.
                 result = await db.execute(
-                    text("""
+                    text(f"""
                         INSERT INTO tasks (
                             id, user_id, source_id, status, font_family, font_size, font_color,
                             caption_template, include_broll, processing_mode,
@@ -456,16 +456,20 @@ class TaskRepository:
 
     @staticmethod
     async def get_user_tasks(
-        db: AsyncSession, user_id: str, limit: int = 50
+        db: AsyncSession, user_id: str, limit: int | None = 50
     ) -> List[Dict[str, Any]]:
         """Get all tasks for a user."""
-        params = {"user_id": user_id, "limit": limit}
+        params: dict[str, str | int] = {"user_id": user_id}
+        limit_clause = ""
+        if limit is not None:
+            params["limit"] = limit
+            limit_clause = "LIMIT :limit"
         try:
             async with db.begin_nested():
                 # Series, recap and trailer covers are the first output (Part 1),
                 # not the best-scored one: they have no scores.
                 result = await db.execute(
-                    text("""
+                    text(f"""
                         SELECT t.*, s.title as source_title, s.type as source_type, s.url as source_url,
                                (SELECT COUNT(*) FROM generated_clips WHERE task_id = t.id) as clips_count,
                                (SELECT MAX(virality_score) FROM generated_clips WHERE task_id = t.id) as top_virality_score,
@@ -477,7 +481,7 @@ class TaskRepository:
                         LEFT JOIN sources s ON t.source_id = s.id
                         WHERE t.user_id = :user_id
                         ORDER BY t.created_at DESC
-                        LIMIT :limit
+                        {limit_clause}
                     """),
                     params,
                 )
@@ -485,7 +489,7 @@ class TaskRepository:
             if getattr(exc.orig, "sqlstate", None) != "42703":
                 raise
             result = await db.execute(
-                text("""
+                text(f"""
                     SELECT t.*, s.title as source_title, s.type as source_type, s.url as source_url,
                            (SELECT COUNT(*) FROM generated_clips WHERE task_id = t.id) as clips_count,
                            (SELECT MAX(virality_score) FROM generated_clips WHERE task_id = t.id) as top_virality_score,
@@ -495,7 +499,7 @@ class TaskRepository:
                     LEFT JOIN sources s ON t.source_id = s.id
                     WHERE t.user_id = :user_id
                     ORDER BY t.created_at DESC
-                    LIMIT :limit
+                    {limit_clause}
                 """),
                 params,
             )
@@ -513,6 +517,8 @@ class TaskRepository:
                     "source_title": row.source_title,
                     "source_type": row.source_type,
                     "status": row.status,
+                    "progress": getattr(row, "progress", None),
+                    "progress_message": getattr(row, "progress_message", None),
                     "processing_mode": getattr(row, "processing_mode", "fast"),
                     "completion_notification_sent_at": getattr(
                         row, "completion_notification_sent_at", None
