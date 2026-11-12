@@ -87,7 +87,7 @@ test("settings shows Pro users the step up to Creator and yearly billing", async
   await page.goto("/settings#plan");
   await expect(page.getByText("Get 2.5× more video in 1080p with Creator")).toBeVisible();
   await expect(page.getByText("Switch to yearly and get 2 months free")).toBeVisible();
-  await expect(page.getByText("1 hour of video left", { exact: false })).toBeVisible();
+  await expect(page.getByText("1 hour of video available", { exact: false })).toBeVisible();
   await expect(page.getByText("Clips in 720p", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: "Save Preferences" })).toHaveCount(0);
   await page.locator("#plan").screenshot({ path: "test-results/upgrade-settings-pro.png" });
