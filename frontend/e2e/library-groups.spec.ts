@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 const common = {
   user_id: "user", source_type: "youtube", status: "completed", clips_count: 3,

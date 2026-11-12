@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 const seed = JSON.parse(
   fs.readFileSync(path.join(process.cwd(), "e2e", ".seed.json"), "utf8"),

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 const generation = { id: "retry", user_id: "user", source_title: "Recovery test", source_type: "youtube", status: "error", clips_count: 1, created_at: "2026-11-03T10:00:00Z", updated_at: "2026-11-03T10:00:00Z" };
 const clip = { id: "saved", filename: "saved.mp4", video_url: "/tasks/retry/clips/saved/file", hook_title: "My edited clip", clip_order: 1, duration: 12, start_time: "00:10", end_time: "00:22", text: "Keep this clip", relevance_score: 0.8, virality_score: 75 };

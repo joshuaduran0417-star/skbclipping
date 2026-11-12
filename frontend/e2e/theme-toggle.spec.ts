@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 const capture = Boolean(process.env.CAPTURE_THEME_SCREENSHOTS);
 async function shot(page: Page, name: string) {

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 const connections = [
   { id: "youtube-1", provider: "youtube", display_name: "DevBySami", username: null, status: "active" },
