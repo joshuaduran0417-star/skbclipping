@@ -18,6 +18,10 @@ async def test_failed_enqueue_releases_generation_allowance(
     await create_user(
         db_session, user_id="user-1", plan="pro", subscription_status="active"
     )
+    await db_session.execute(
+        text("DELETE FROM minute_usage_events WHERE user_id = 'user-1'")
+    )
+    await db_session.commit()
     enqueue = AsyncMock(side_effect=RuntimeError("Redis unavailable"))
     app.state.queue_adapter = SimpleNamespace(enqueue_processing_job=enqueue)
     metadata = AsyncMock()

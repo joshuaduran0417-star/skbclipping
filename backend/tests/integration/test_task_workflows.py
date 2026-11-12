@@ -363,7 +363,8 @@ async def test_resume_enqueues_the_same_arguments(
     assert args[0] == "process_video_task"
     assert args[1] == create_job["processing_mode"]
     assert args[2:] == create_job["args"]
-    assert set(enqueue.await_args.kwargs) == {"_job_id"}
+    assert set(enqueue.await_args.kwargs) == {"_job_id", "hook_style"}
+    assert enqueue.await_args.kwargs["hook_style"] == "clean"
     stored = await task_row(db_session, task_id)
     assert (stored.workflow, stored.workflow_options) == ("series", {"part_count": 3, "instructions": "Skip the intro"})
 

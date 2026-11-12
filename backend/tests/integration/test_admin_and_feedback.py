@@ -78,7 +78,7 @@ async def test_admin_can_read_another_users_active_task(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("status", ["completed", "error", "cancelled"])
-async def test_admin_cannot_read_another_users_finished_task(
+async def test_admin_can_read_another_users_finished_task(
     client, db_session, auth_headers, status
 ):
     await create_user(
@@ -92,8 +92,9 @@ async def test_admin_cannot_read_another_users_finished_task(
 
     response = await client.get(f"/tasks/{task['id']}", headers=auth_headers)
 
-    assert response.status_code == 403
-    assert response.json()["detail"] == "Not authorized for this task"
+    assert response.status_code == 200
+    assert response.json()["id"] == task["id"]
+    assert response.json()["user_id"] == owner["id"]
 
 
 @pytest.mark.asyncio
