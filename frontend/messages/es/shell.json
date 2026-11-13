@@ -8,7 +8,20 @@
     "agents": "Agentes y API",
     "settings": "Ajustes",
     "admin": "Administración",
+    "adminShort": "Admin",
     "newGeneration": "Nueva generación"
+  },
+  "liveLaunch": {
+    "badge": "NUEVO · ESTUDIO LIVE",
+    "title": "¡Ya puedes grabar tus Lives!",
+    "description": "Graba directos públicos de YouTube, Twitch o Kick por intervalos y deja que la IA encuentre los mejores momentos mientras la transmisión sigue en vivo. Personaliza también los subtítulos y títulos de enganche.",
+    "features": {
+      "intervals": "Grabación por intervalos",
+      "highlights": "Momentos elegidos por IA",
+      "styles": "Estilos de clips a tu gusto"
+    },
+    "go": "Ir a Live",
+    "dismiss": "Ahora no"
   },
   "search": {
     "generations": "Buscar generaciones",
@@ -35,12 +48,15 @@
     "left": "{count} restantes en este período",
     "videosThisPeriod": "videos en este período",
     "minutesOf": "{used} / {limit} min",
-    "minutes": "{used} min",
-    "minutesLeft": "quedan {count} min este mes",
-    "minutesThisMonth": "minutos de vídeo este mes"
+    "minutes": "{used} min usados",
+    "minutesLeft": "Disponibles: {count} min este mes",
+    "minutesThisMonth": "minutos de vídeo usados este mes",
+    "mobileAccessible": "{used} minutos de vídeo usados este mes",
+    "adminExpired": "El plan asignado por el admin venció"
   },
   "user": {
     "creator": "Creador",
+    "activePlan": "Plan activo: {name}",
     "accountProfile": "Cuenta y perfil",
     "signOut": "Cerrar sesión",
     "signingOut": "Cerrando sesión…",

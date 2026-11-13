@@ -1,4 +1,4 @@
-import { expect, test, type Page, type APIResponse } from "@playwright/test";
+import { expect, test, type Page, type APIResponse } from "./fixtures";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";

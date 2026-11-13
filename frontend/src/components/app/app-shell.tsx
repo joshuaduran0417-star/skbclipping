@@ -6,12 +6,13 @@ import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight, Bot, ChartColumn, CornerDownLeft, Film, ListChecks, ListOrdered, LogOut, Play, Plus, Radio, Search, Settings, Share2, Shield, Sparkles, Target, UserRound,
+  ArrowRight, BadgeCheck, Bot, ChartColumn, Clock3, CornerDownLeft, Film, ListChecks, ListOrdered, LogOut, Play, Plus, Radio, Search, Settings, Share2, Shield, Sparkles, Target, UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import { signOut, useSession } from "@/lib/auth-client";
 import { resetAnalytics } from "@/lib/posthog";
 import { useBillingSummary } from "@/hooks/use-billing-summary";
+import type { BillingSummary } from "@/hooks/use-billing-summary";
 import { useSocialAccess } from "@/hooks/use-social-access";
 import { billingPlanMessageKey } from "@/lib/billing-plans";
 import { getUpgradeState } from "@/components/billing/upgrade-prompt";
@@ -20,14 +21,15 @@ import { StatusBadge } from "@/components/app/status-badge";
 import { Announcements } from "@/components/announcements";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { availableWorkflows, useWorkflowsInfo } from "@/components/workflow-picker";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Kbd } from "@/components/ui/kbd";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { PRESENCE_HEARTBEAT_MS } from "@/lib/user-presence";
 
-// `mobile: false` keeps an item out of the five-slot mobile tab bar.
+// `mobile: false` keeps an item out of the bottom mobile tab bar.
 // `social: true` items only show when social publishing is enabled for the user.
 type NavItem = { href: string; labelKey: "create" | "live" | "library" | "social" | "analytics" | "agents" | "settings"; icon: typeof Film; match: (path: string) => boolean; mobile?: boolean; social?: boolean };
 
@@ -49,7 +51,7 @@ function initials(name?: string | null, email?: string | null) {
 /** Signed-in application chrome: sidebar on desktop, tab bar on mobile, ⌘K palette everywhere. */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const t = useTranslations("shell");
-  const { data: session } = useSession();
+  const { data: session, isPending: sessionPending } = useSession();
   const pathname = usePathname();
   const router = useRouter();
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -80,12 +82,80 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // Children must keep the same tree position whether or not the session has
   // loaded — otherwise the page remounts and re-runs its initial fetches.
   const user = session?.user;
+  const userId = user?.id;
   const admin = Boolean((user as { is_admin?: boolean } | undefined)?.is_admin);
+  useEffect(() => {
+    if (!userId) return;
+    const heartbeat = async () => {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const response = await fetch("/api/presence", { method: "POST", cache: "no-store" });
+        if (!response.ok && response.status !== 401) {
+          console.error("User presence heartbeat failed", response.status);
+        }
+      } catch (error) {
+        console.error("User presence heartbeat failed", error);
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void heartbeat();
+    };
+    void heartbeat();
+    const timer = window.setInterval(() => void heartbeat(), PRESENCE_HEARTBEAT_MS);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [userId]);
   const socialAccess = useSocialAccess(Boolean(user));
+  const [liveNoticeState, setLiveNoticeState] = useState<{ userId: string; visible: boolean } | null>(null);
+  const previousLiveNoticeUserId = useRef<string | null>(null);
   const labeled = NAV.map((item) => ({ ...item, label: t(`nav.${item.labelKey}`) }));
   const nav = labeled.filter((item) => !item.social || socialAccess === true);
-  const mobileNav = nav.filter((item) => item.mobile !== false);
-  const items = admin ? [...nav, { href: "/admin", label: t("nav.admin"), icon: Shield, match: (p: string) => p.startsWith("/admin") }] : nav;
+  const adminItem = admin
+    ? { href: "/admin", label: t("nav.admin"), mobileLabel: t("nav.adminShort"), icon: Shield, match: (p: string) => p.startsWith("/admin"), mobile: true }
+    : null;
+  const items = adminItem ? [...nav, adminItem] : nav;
+  const mobileNav = items.filter((item) => item.mobile !== false);
+
+  useEffect(() => {
+    if (sessionPending) return;
+
+    if (!userId) {
+      const previousUserId = previousLiveNoticeUserId.current;
+      if (previousUserId) {
+        try {
+          window.localStorage.removeItem(`supoclip:live-launch-shown:v1:${previousUserId}`);
+        } catch {
+          // A new login can still show the notice when browser storage is unavailable.
+        }
+      }
+      previousLiveNoticeUserId.current = null;
+      setLiveNoticeState(null);
+      return;
+    }
+
+    if (previousLiveNoticeUserId.current === userId) return;
+    previousLiveNoticeUserId.current = userId;
+    const storageKey = `supoclip:live-launch-shown:v1:${userId}`;
+    let alreadyShown = false;
+    try {
+      alreadyShown = window.localStorage.getItem(storageKey) === "1";
+      if (!alreadyShown) window.localStorage.setItem(storageKey, "1");
+    } catch {
+      // The notice remains available for this visit when browser storage is blocked.
+    }
+    setLiveNoticeState({ userId, visible: !alreadyShown });
+  }, [sessionPending, userId]);
+
+  const dismissLiveNotice = () => {
+    if (!userId) return;
+    setLiveNoticeState({ userId, visible: false });
+  };
+  const showLiveNotice = Boolean(
+    userId && !immersive && liveNoticeState?.userId === userId && liveNoticeState.visible,
+  );
 
   return (
     <div data-app-shell={user ? "" : undefined} className={cn(user && "flex min-h-dvh bg-canvas")}>
@@ -131,8 +201,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="mt-auto w-full space-y-2 pb-3">
           <Announcements key={user.id} userId={user.id} compact={compact} className="w-full" />
-          {!compact && billing?.monetization_enabled && <UsageCard billing={billing} />}
-          <DesktopUserRow user={user} />
+          {!compact && billing && <UsageCard billing={billing} />}
+          <DesktopUserRow user={user} billing={billing} />
         </div>
       </aside> : null}
 
@@ -143,14 +213,87 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span className="hidden min-[400px]:inline">SKUBI CLIPPING</span>
           </Link>
           <div className="flex items-center gap-1">
+            {billing && (
+              <Link
+                href="/settings#plan"
+                aria-label={t("usage.mobileAccessible", { used: billing.usage_minutes ?? 0 })}
+                className="inline-flex items-center gap-1 rounded-lg px-1.5 py-2 text-xs tabular-nums text-muted-foreground hover:bg-accent hover:text-foreground"
+              >
+                <Clock3 className="size-4" aria-hidden />
+                <span>{billing.usage_minutes ?? 0}</span>
+              </Link>
+            )}
             <Announcements key={user.id} userId={user.id} compact />
             <ThemeToggle tooltipSide="bottom" className="rounded-lg p-2 hover:bg-accent [&_svg]:size-5" />
             <button type="button" onClick={() => setPaletteOpen(true)} aria-label={t("search.generations")} className="rounded-lg p-2 text-muted-foreground hover:bg-accent">
               <Search className="size-5" />
             </button>
-            <ProfileMenu user={user} />
+            <ProfileMenu user={user} billing={billing} />
           </div>
         </header> : null}
+        <Dialog
+          open={showLiveNotice}
+          onOpenChange={(open) => {
+            if (!open) dismissLiveNotice();
+          }}
+        >
+          <DialogContent
+            showCloseButton={false}
+            onEscapeKeyDown={(event) => event.preventDefault()}
+            onInteractOutside={(event) => event.preventDefault()}
+            className="max-h-[calc(100dvh-2rem)] max-w-lg gap-0 overflow-y-auto rounded-3xl border-brand/20 p-0 shadow-2xl dark:border-[#514a40]"
+          >
+            <div className="relative overflow-hidden bg-gradient-to-br from-brand/15 via-background to-amber-500/15 px-6 pb-6 pt-8 dark:from-[#292724] dark:via-[#211f1d] dark:to-[#302923] sm:px-8 sm:pb-8 sm:pt-10">
+              <div aria-hidden className="pointer-events-none absolute -right-14 -top-20 size-56 rounded-full bg-brand/15 blur-3xl dark:bg-[#8b7964]/10" />
+              <div className="relative mx-auto flex size-16 items-center justify-center rounded-2xl border border-red-500/25 bg-background/80 text-red-500 shadow-sm sm:size-20">
+                <Radio className="size-8 sm:size-10" aria-hidden />
+                <span className="absolute -right-1 -top-1 size-3 rounded-full border-2 border-background bg-red-500">
+                  <span className="absolute inset-0 animate-ping rounded-full bg-red-500 opacity-50" />
+                </span>
+              </div>
+              <div className="relative mt-5 text-center">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-brand/20 bg-brand/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-brand dark:border-[#665c4f]/50 dark:bg-[#494238]/60 dark:text-[#d0c4b3]">
+                  <span className="size-1.5 rounded-full bg-red-500" aria-hidden />
+                  {t("liveLaunch.badge")}
+                </span>
+                <DialogTitle className="mx-auto mt-4 max-w-sm font-display text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
+                  {t("liveLaunch.title")}
+                </DialogTitle>
+                <DialogDescription className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
+                  {t("liveLaunch.description")}
+                </DialogDescription>
+              </div>
+              <div className="relative mt-6 grid grid-cols-1 gap-2 text-left sm:grid-cols-3">
+                {(["intervals", "highlights", "styles"] as const).map((feature) => (
+                  <div key={feature} className="flex items-center gap-2 rounded-xl border border-border/70 bg-background/70 px-3 py-2.5 text-xs font-medium leading-snug sm:flex-col sm:items-start sm:text-center dark:border-white/10 dark:bg-[#292724]/70">
+                    <span className={`flex size-7 shrink-0 items-center justify-center rounded-lg ${feature === "intervals" ? "bg-red-500/10 text-red-500" : "bg-brand/10 text-brand dark:bg-[#494238]/70 dark:text-[#c5b8a7]"}`}>
+                      {feature === "intervals" ? <Radio className="size-3.5" aria-hidden /> : feature === "highlights" ? <Sparkles className="size-3.5" aria-hidden /> : <Target className="size-3.5" aria-hidden />}
+                    </span>
+                    <span>{t(`liveLaunch.features.${feature}`)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-col-reverse gap-2 border-t bg-background p-4 sm:flex-row sm:justify-end sm:p-5 dark:border-white/10 dark:bg-[#211f1d]">
+              <button
+                type="button"
+                onClick={dismissLiveNotice}
+                className="inline-flex h-11 items-center justify-center rounded-xl px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {t("liveLaunch.dismiss")}
+              </button>
+              <Link
+                href="/live"
+                onClick={dismissLiveNotice}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold text-white shadow-md shadow-brand/20 transition-all hover:-translate-y-0.5 hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:bg-[#6b5d4c] dark:text-[#f4eee5] dark:shadow-[#6b5d4c]/20 dark:hover:bg-[#80705c] dark:focus-visible:ring-[#a89070]"
+              >
+                <Radio className="size-4" aria-hidden />
+                {t("liveLaunch.go")}
+                <ArrowRight className="size-4" aria-hidden />
+              </Link>
+            </div>
+          </DialogContent>
+        </Dialog>
         {children}
       </div>
 
@@ -160,7 +303,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           return (
             <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}
               className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium", active ? "text-foreground" : "text-muted-foreground")}>
-              <item.icon className={cn("size-5", active && "text-brand")} />{item.label}
+              <item.icon className={cn("size-5", active && "text-brand")} />{"mobileLabel" in item ? item.mobileLabel : item.label}
             </Link>
           );
         })}
@@ -202,11 +345,15 @@ function UsageCard({ billing }: { billing: NonNullable<ReturnType<typeof useBill
   const used = billing.usage_minutes ?? 0;
   const pct = limit ? Math.min(100, (used / limit) * 100) : 0;
   const upgrade = getUpgradeState(billing);
-  const nudge = !upgrade?.isPaid
-    ? t("usage.pickPlan")
-    : upgrade.nextPlan && (upgrade.atLimit || upgrade.nearLimit)
-    ? t("usage.moreWith", { name: tCommon(`plans.${billingPlanMessageKey(upgrade.nextPlan.id)}`) })
-    : null;
+  const expiredAdminPlan =
+    billing.subscription_provider === "admin" && billing.subscription_status === "expired";
+  const nudge = !billing.monetization_enabled || billing.subscription_provider === "admin"
+    ? null
+    : !upgrade?.isPaid
+      ? t("usage.pickPlan")
+      : upgrade.nextPlan && (upgrade.atLimit || upgrade.nearLimit)
+        ? t("usage.moreWith", { name: tCommon(`plans.${billingPlanMessageKey(upgrade.nextPlan.id)}`) })
+        : null;
   return (
     <Link href="/settings#plan" className="group block rounded-xl border border-sidebar-border bg-background p-3 text-xs transition-colors hover:border-foreground/20">
       <div className="flex items-center justify-between">
@@ -226,18 +373,30 @@ function UsageCard({ billing }: { billing: NonNullable<ReturnType<typeof useBill
           <ArrowRight className="ml-auto size-3 transition-transform group-hover:translate-x-0.5" />
         </p>
       ) : (
-        <p className="mt-2 text-muted-foreground">{limit && upgrade?.remaining !== null ? t("usage.minutesLeft", { count: upgrade?.remaining ?? 0 }) : t("usage.minutesThisMonth")}</p>
+        <p className="mt-2 text-muted-foreground">
+          {expiredAdminPlan
+            ? t("usage.adminExpired")
+            : limit && upgrade?.remaining !== null
+              ? t("usage.minutesLeft", { count: upgrade?.remaining ?? 0 })
+              : t("usage.minutesThisMonth")}
+        </p>
       )}
     </Link>
   );
 }
 
-function DesktopUserRow({ user }: { user: NonNullable<ReturnType<typeof useSession>["data"]>["user"] }) {
+function DesktopUserRow({
+  user,
+  billing,
+}: {
+  user: NonNullable<ReturnType<typeof useSession>["data"]>["user"];
+  billing: BillingSummary | null;
+}) {
   const t = useTranslations("shell");
 
   return (
     <div data-testid="desktop-profile-row" className="flex items-center gap-2 px-1.5 py-1">
-      <ProfileMenu user={user} placement="sidebar" />
+      <ProfileMenu user={user} placement="sidebar" billing={billing} />
       <div className="min-w-0 flex-1 leading-tight">
         <p className="truncate text-sm font-medium">{user.name || t("user.creator")}</p>
         <p className="truncate text-xs text-muted-foreground">{user.email}</p>
@@ -247,13 +406,31 @@ function DesktopUserRow({ user }: { user: NonNullable<ReturnType<typeof useSessi
   );
 }
 
-function ProfileMenu({ user, placement = "header" }: {
+function ProfileMenu({ user, placement = "header", billing }: {
   user: NonNullable<ReturnType<typeof useSession>["data"]>["user"];
   placement?: "header" | "sidebar";
+  billing: BillingSummary | null;
 }) {
   const t = useTranslations("shell");
-  const { handleSignOut, signingOut } = useSignOutAction();
+  const tCommon = useTranslations("common");
+  const { handleSignOut, signingOut } = useSignOutAction(user.id);
   const sidebar = placement === "sidebar";
+  const profilePlan = billing?.profile_plan ?? billing?.plan;
+  const profileProvider = billing?.profile_subscription_provider ?? billing?.subscription_provider;
+  const profileStatus = billing?.profile_subscription_status ?? billing?.subscription_status;
+  const activePlan = profileProvider === "admin" && profileStatus === "expired"
+    ? "free"
+    : profilePlan === "self_host"
+      ? "free"
+      : profilePlan;
+  const activePlanName = activePlan
+    ? tCommon(`plans.${billingPlanMessageKey(activePlan)}`)
+    : null;
+  const activePlanColor = activePlan === "pro"
+    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+    : activePlan === "scale"
+      ? "bg-blue-500/10 text-blue-700 dark:text-blue-400"
+      : "bg-red-500/10 text-red-700 dark:text-red-400";
 
   return (
     <DropdownMenu>
@@ -275,7 +452,19 @@ function ProfileMenu({ user, placement = "header" }: {
       </DropdownMenuTrigger>
       <DropdownMenuContent align={sidebar ? "start" : "end"} side={sidebar ? "top" : "bottom"} className="w-56">
         <div className="px-2 py-1.5">
-          <p className="truncate text-sm font-medium">{user.name || t("user.creator")}</p>
+          <div className="flex items-center gap-2">
+            <p className="truncate text-sm font-medium">{user.name || t("user.creator")}</p>
+            {activePlanName && (
+              <span
+                aria-label={t("user.activePlan", { name: activePlanName })}
+                title={t("user.activePlan", { name: activePlanName })}
+                className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold", activePlanColor)}
+              >
+                <BadgeCheck className="size-3" aria-hidden />
+                {activePlanName}
+              </span>
+            )}
+          </div>
           <p className="truncate text-xs text-muted-foreground">{user.email}</p>
         </div>
         <DropdownMenuSeparator />
@@ -294,14 +483,25 @@ function ProfileMenu({ user, placement = "header" }: {
   );
 }
 
-function useSignOutAction() {
+function useSignOutAction(userId: string) {
   const t = useTranslations("shell");
   const [signingOut, setSigningOut] = useState(false);
 
   const handleSignOut = async () => {
     setSigningOut(true);
     try {
+      try {
+        const response = await fetch("/api/presence", { method: "DELETE", keepalive: true });
+        if (!response.ok) console.error("Could not stop user presence", response.status);
+      } catch (error) {
+        console.error("Could not stop user presence", error);
+      }
       await signOut();
+      try {
+        window.localStorage.removeItem(`supoclip:live-launch-shown:v1:${userId}`);
+      } catch {
+        // A new login will still show the notice if browser storage is unavailable.
+      }
       resetAnalytics();
       window.location.assign("/sign-in");
     } catch {

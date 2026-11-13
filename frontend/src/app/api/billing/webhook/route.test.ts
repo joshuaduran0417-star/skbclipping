@@ -164,6 +164,54 @@ describe("/api/billing/webhook", () => {
     await expect(response.json()).resolves.toEqual({ ok: true });
   });
 
+  it("does not link a Stripe checkout to an administrator-managed user", async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 0 });
+    const retrieve = vi.fn();
+    vi.mocked(getServerStripeClient).mockReturnValue({
+      webhooks: {
+        constructEvent: vi.fn().mockReturnValue({
+          id: "evt_checkout",
+          type: "checkout.session.completed",
+          data: {
+            object: {
+              mode: "subscription",
+              customer: "cus_123",
+              subscription: "sub_123",
+              metadata: { userId: "user-1" },
+            },
+          },
+        }),
+      },
+      subscriptions: { retrieve },
+    } as never);
+    vi.mocked(getPrismaClient).mockReturnValue({
+      stripeWebhookEvent: { create: vi.fn().mockResolvedValue({}) },
+      user: { updateMany },
+    } as never);
+
+    const response = await POST(
+      new Request("http://localhost/api/billing/webhook", {
+        method: "POST",
+        headers: { "stripe-signature": "sig" },
+        body: "{}",
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: "user-1",
+          OR: [
+            { subscription_provider: { not: "admin" } },
+            { subscription_provider: null },
+          ],
+        },
+      }),
+    );
+    expect(retrieve).not.toHaveBeenCalled();
+  });
+
   it("notifies the backend when a subscription is deleted", async () => {
     const deleteEvent = vi.fn().mockResolvedValue({});
     const updateMany = vi.fn().mockResolvedValue({ count: 1 });
@@ -788,8 +836,19 @@ describe("/api/billing/webhook upgrade payment", () => {
       ) {
         return { count: 0 };
       }
-      const providers = where?.OR as Array<{ subscription_provider: string | null }> | undefined;
-      if (providers && !providers.some((entry) => entry.subscription_provider === row.subscription_provider)) {
+      const providers = where?.OR as Array<{
+        subscription_provider?: string | null | { not?: string };
+      }> | undefined;
+      if (
+        providers &&
+        !providers.some((entry) => {
+          const provider = entry.subscription_provider;
+          if (typeof provider === "object" && provider !== null && "not" in provider) {
+            return row.subscription_provider !== provider.not;
+          }
+          return provider === row.subscription_provider;
+        })
+      ) {
         return { count: 0 };
       }
       row = { ...row, ...data };
@@ -888,6 +947,19 @@ describe("/api/billing/webhook upgrade payment", () => {
     expect(row.plan).toBe("scale");
     expect(row.pending_plan).toBeNull();
     expect(row.subscription_status).toBe("active");
+  });
+
+  it("does not overwrite an administrator-assigned plan", async () => {
+    const manual = { ...billingRow("pro"), subscription_provider: "admin" };
+    const { post } = harness(manual);
+
+    const row = await post(
+      "customer.subscription.updated",
+      subscription("price_scale", "active", upgradeInvoice("paid", 1500)),
+    );
+
+    expect(row.plan).toBe("pro");
+    expect(row.subscription_provider).toBe("admin");
   });
 
   it("keeps the paid tier until invoice.paid when the upgrade invoice is open", async () => {

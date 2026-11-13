@@ -108,4 +108,38 @@ describe("settings plan section", () => {
     expect(screen.queryByRole("button", { name: /Choose Pro/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Upgrade" })).not.toBeInTheDocument();
   });
+
+  it("shows remaining minutes and explains administrator-managed plans", async () => {
+    mockFetches(billing({
+      plan: "pro",
+      subscription_status: "active",
+      subscription_provider: "admin",
+      minute_limit: 600,
+      usage_minutes: 560,
+      remaining_minutes: 40,
+      can_create_task: true,
+      upgrade_required: false,
+      billing_interval: "month",
+    }));
+    render(<SettingsPage />);
+
+    expect(await screen.findByText("40 minutes of video available this month")).toBeInTheDocument();
+    expect(screen.getByText(/Assigned by an administrator/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Manage Billing" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Upgrade" })).not.toBeInTheDocument();
+  });
+
+  it("shows tracked monthly usage without a plan limit in self-hosted mode", async () => {
+    mockFetches(billing({
+      monetization_enabled: false,
+      plan: "self_host",
+      usage_minutes: 42,
+      minute_limit: null,
+    }));
+    render(<SettingsPage />);
+
+    expect(await screen.findByText("42 video minutes used this month")).toBeInTheDocument();
+    expect(screen.getByText(/Self-hosted mode has no plan limit/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Choose Pro/ })).not.toBeInTheDocument();
+  });
 });

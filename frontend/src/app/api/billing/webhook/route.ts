@@ -79,13 +79,20 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   }
 
   if (userId) {
-    await prisma.user.update({
-      where: { id: userId },
+    const linked = await prisma.user.updateMany({
+      where: {
+        id: userId,
+        OR: [
+          { subscription_provider: { not: "admin" } },
+          { subscription_provider: null },
+        ],
+      },
       data: {
         stripe_customer_id: customerId,
         stripe_subscription_id: subscriptionId,
       },
     });
+    if (linked.count === 0) return;
   }
 
   const stripe = getServerStripeClient();

@@ -4,6 +4,7 @@
     "load": "Failed to load task",
     "fetchTask": "Failed to fetch task: {status}",
     "fetchClips": "Failed to fetch clips: {status}",
+    "accessDenied": "You don't have access to this generation. Open one from your library instead.",
     "updateTitle": "Failed to update title",
     "deleteTask": "Failed to delete task",
     "deleteClip": "Failed to delete clip",
@@ -122,8 +123,9 @@
   "steps": {
     "fetching": "Fetching video",
     "transcribing": "Transcribing",
-    "finding": "Finding moments",
-    "rendering": "Rendering clips"
+    "finding": "Finding moments with AI",
+    "cutting": "Cutting clips",
+    "uploading": "Saving clips to your library"
   },
   "eta": {
     "queued": "Waiting for a worker",
@@ -178,19 +180,19 @@
   "stepsByWorkflow": {
     "series": {
       "finding": "Mapping the story",
-      "rendering": "Cutting parts"
+      "cutting": "Cutting parts"
     },
     "topic": {
       "finding": "Finding moments about your topic",
-      "rendering": "Rendering clips"
+      "cutting": "Cutting clips"
     },
     "recap": {
       "finding": "Picking the main points",
-      "rendering": "Editing your recap"
+      "cutting": "Editing your recap"
     },
     "trailer": {
       "finding": "Writing the trailer",
-      "rendering": "Editing your trailer"
+      "cutting": "Editing your trailer"
     }
   },
   "workflowNotes": {

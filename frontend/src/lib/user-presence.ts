@@ -1,0 +1,3 @@
+export const PRESENCE_HEARTBEAT_MS = 10_000;
+export const PRESENCE_TIMEOUT_MS = 30_000;
+export const ADMIN_PRESENCE_POLL_MS = 5_000;

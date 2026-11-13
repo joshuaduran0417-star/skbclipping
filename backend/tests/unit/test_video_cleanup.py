@@ -1,4 +1,6 @@
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
@@ -254,6 +256,37 @@ async def test_create_single_clip_keeps_timing_fields_consistent(monkeypatch, tm
     assert clip["duration"] == pytest.approx(3.0 - crossfade_fade_for_ranges([(10.0, 11.0), (12.0, 14.0)]))
     assert clip["start_time"] == "00:10"
     assert clip["end_time"] == "00:20"
+
+
+@pytest.mark.parametrize("failure", ["false", "exception"])
+@pytest.mark.asyncio
+async def test_create_single_clip_removes_partial_output_on_render_failure(
+    monkeypatch, tmp_path, failure
+):
+    clip_path = tmp_path / "clip_1_0000-0020_render.mp4"
+    monkeypatch.setattr(
+        "src.services.video_service.uuid.uuid4",
+        lambda: SimpleNamespace(hex="render"),
+    )
+
+    def failed_render(*_args, **_kwargs):
+        clip_path.write_bytes(b"partial render")
+        if failure == "exception":
+            raise RuntimeError("ffmpeg failed")
+        return False
+
+    monkeypatch.setattr("src.services.video_service.create_optimized_clip", failed_render)
+
+    result = await VideoService.create_single_clip(
+        Path("/tmp/source.mp4"),
+        {"start_time": "00:00", "end_time": "00:20", "text": "hello"},
+        0,
+        tmp_path,
+    )
+
+    assert result is None
+    assert not clip_path.exists()
+    assert not clip_path.with_suffix(".source_map.json").exists()
 
 
 def test_create_clips_from_segments_keeps_timing_fields_consistent(

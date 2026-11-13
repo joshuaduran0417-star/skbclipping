@@ -7,6 +7,18 @@
     "intro": "Gerencie suas informações pessoais e como você entra no SKUBI CLIPPING.",
     "profile": "Perfil",
     "profileDescription": "Seu nome e foto aparecem na sua conta.",
+    "username": "Nome de usuário",
+    "usernameHint": "Escolha um nome exclusivo de 3 a 30 caracteres com letras minúsculas, números ou sublinhados. Entre com @usuário ou e-mail.",
+    "usernameInvalid": "Use de 3 a 30 letras minúsculas, números ou sublinhados.",
+    "usernameTaken": "Esse nome de usuário já está em uso.",
+    "usernameCheckFailed": "Não foi possível verificar a disponibilidade. Tente novamente.",
+    "usernameStatus": {
+      "checking": "Verificando disponibilidade…",
+      "available": "Este nome de usuário está disponível.",
+      "taken": "Esse nome de usuário já está em uso.",
+      "invalid": "Use de 3 a 30 letras minúsculas, números ou sublinhados.",
+      "error": "Não foi possível verificar a disponibilidade. Tente novamente."
+    },
     "name": "Nome de exibição",
     "image": "Foto do perfil (URL)",
     "imageInvalid": "Use um link seguro de imagem iniciado por https://.",
@@ -63,6 +75,12 @@
     "emails": "E-mails ao concluir",
     "emailsHint": "Receba um e-mail assim que uma geração terminar."
   },
+  "usage": {
+    "title": "Minutos de vídeo usados",
+    "description": "Seu consumo de processamento de vídeo neste mês.",
+    "minutesConsumed": "{used} minutos de vídeo usados neste mês",
+    "selfHostNote": "O modo auto-hospedado não tem limite de plano; este número é exibido para acompanhamento."
+  },
   "plan": {
     "title": "Plano e cobrança",
     "paidDescription": "Gerencie sua assinatura e suas faturas.",
@@ -76,6 +94,8 @@
     "usedPeriod": "{count} de {limit} vídeos usados neste período",
     "appStore": "Gerenciado pela App Store",
     "affiliate": "Grátis pelo programa de criadores",
+    "adminManaged": "Plano atribuído por um administrador. Fale com ele para alterar ou renovar seu plano.",
+    "adminExpired": "Seu plano atribuído pelo administrador expirou. Fale com ele para renovar.",
     "manage": "Gerenciar cobrança",
     "loading": "Carregando...",
     "openingCheckout": "Abrindo o checkout…",
@@ -88,8 +108,8 @@
     "usageMinutesOf": "{used} / {limit} min",
     "usageMinutes": "{used} min este mês",
     "minutesThisMonth": "{used} minutos de vídeo cortados este mês",
-    "leftRefresh": "Restam {left} de vídeo · renova em {date}",
-    "leftPeriod": "Restam {left} de vídeo este mês",
+    "leftRefresh": "{left} de vídeo disponíveis · renova em {date}",
+    "leftPeriod": "{left} de vídeo disponíveis este mês",
     "clipsResolution": "Clipes em {resolution}",
     "clipsResolutionLegacy": "Clipes em {resolution}, mantido do seu plano Pro original enquanto você continuar assinante",
     "billedYearly": "cobrança anual",

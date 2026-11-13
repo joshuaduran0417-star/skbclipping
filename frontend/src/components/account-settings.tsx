@@ -16,6 +16,10 @@ export function AccountSettings() {
   const { data: session, isPending } = useSession();
   const t = useTranslations("settings.account");
   const [name, setName] = useState(session?.user?.name ?? "");
+  const [username, setUsername] = useState(session?.user?.username ?? "");
+  const [usernameStatus, setUsernameStatus] = useState<
+    "idle" | "checking" | "available" | "taken" | "invalid" | "error"
+  >("idle");
   const [image, setImage] = useState(session?.user?.image ?? "");
   const [newEmail, setNewEmail] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
@@ -28,6 +32,7 @@ export function AccountSettings() {
   useEffect(() => {
     if (!session?.user) return;
     setName(session.user.name);
+    setUsername(session.user.username ?? "");
     setImage(session.user.image ?? "");
   }, [session?.user]);
 
@@ -56,6 +61,29 @@ export function AccountSettings() {
   const user = session.user;
   const displayName = name;
   const imageUrl = image;
+  const normalizedUsername = username.trim().replace(/^@+/, "").toLowerCase();
+
+  const checkUsernameAvailability = async () => {
+    if (!normalizedUsername || normalizedUsername === user.username) {
+      setUsernameStatus("idle");
+      return;
+    }
+    if (!/^[a-z0-9_]{3,30}$/.test(normalizedUsername)) {
+      setUsernameStatus("invalid");
+      return;
+    }
+
+    setUsernameStatus("checking");
+    try {
+      const { data, error } = await authClient.isUsernameAvailable({
+        username: normalizedUsername,
+      });
+      if (error) throw new Error(error.message);
+      setUsernameStatus(data?.available ? "available" : "taken");
+    } catch {
+      setUsernameStatus("error");
+    }
+  };
 
   const handleProfileSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -75,16 +103,38 @@ export function AccountSettings() {
         return;
       }
     }
+    if (normalizedUsername && !/^[a-z0-9_]{3,30}$/.test(normalizedUsername)) {
+      setUsernameStatus("invalid");
+      toast.error(t("usernameInvalid"));
+      return;
+    }
 
     setProfilePending(true);
     try {
+      if (normalizedUsername && normalizedUsername !== user.username) {
+        const availability = await authClient.isUsernameAvailable({
+          username: normalizedUsername,
+        });
+        if (availability.error) {
+          throw new Error(availability.error.message || t("usernameCheckFailed"));
+        }
+        if (!availability.data?.available) {
+          setUsernameStatus("taken");
+          toast.error(t("usernameTaken"));
+          return;
+        }
+      }
+
       const { error } = await authClient.updateUser({
         name: nextName,
         image: nextImage || null,
+        ...(normalizedUsername ? { username: normalizedUsername } : {}),
       });
       if (error) throw new Error(error.message || t("profileFailed"));
       setName(nextName);
+      setUsername(normalizedUsername);
       setImage(nextImage);
+      setUsernameStatus("idle");
       toast.success(t("profileSaved"));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("profileFailed"));
@@ -186,6 +236,36 @@ export function AccountSettings() {
               />
               <p id="account-image-hint" className="text-xs text-muted-foreground">{t("imageHint")}</p>
             </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="account-username">{t("username")}</Label>
+            <div className="relative">
+              <span aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">@</span>
+              <Input
+                id="account-username"
+                className="pl-7"
+                value={username}
+                onChange={(event) => {
+                  setUsername(event.target.value.replace(/^@+/, "").toLowerCase());
+                  setUsernameStatus("idle");
+                }}
+                onBlur={() => void checkUsernameAvailability()}
+                autoComplete="username"
+                minLength={3}
+                maxLength={30}
+                aria-describedby="account-username-hint account-username-status"
+              />
+            </div>
+            <p id="account-username-hint" className="text-xs text-muted-foreground">{t("usernameHint")}</p>
+            {usernameStatus !== "idle" && (
+              <p
+                id="account-username-status"
+                role="status"
+                className={`text-xs ${usernameStatus === "available" ? "text-green-600" : "text-muted-foreground"}`}
+              >
+                {t(`usernameStatus.${usernameStatus}`)}
+              </p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="account-name">{t("name")}</Label>

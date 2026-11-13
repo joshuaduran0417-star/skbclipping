@@ -40,18 +40,19 @@ def list_provider_status(config: Optional[Config] = None) -> List[Dict[str, Any]
         provider = get_provider(name, runtime_config)
         enabled = name in runtime_config.social_publishing_providers
         configured = enabled and provider.is_configured
-        statuses.append(
-            {
-                "provider": name,
-                "display_name": provider.display_name,
-                "configured": configured,
-                "supported_privacy_levels": list(provider.supported_privacy_levels),
-                "default_privacy_level": provider.default_privacy_level,
-                "setup_hint": (
-                    f"{provider.display_name} publishing is disabled on this server."
-                    if not enabled
-                    else None if configured else PROVIDER_SETUP_HINTS[name]
-                ),
-            }
-        )
+        status = {
+            "provider": name,
+            "display_name": provider.display_name,
+            "configured": configured,
+            "supported_privacy_levels": list(provider.supported_privacy_levels),
+            "default_privacy_level": provider.default_privacy_level,
+            "setup_hint": (
+                f"{provider.display_name} publishing is disabled on this server."
+                if not enabled
+                else None if configured else PROVIDER_SETUP_HINTS[name]
+            ),
+        }
+        if name == "tiktok":
+            status["app_audited"] = runtime_config.tiktok_app_audited
+        statuses.append(status)
     return statuses

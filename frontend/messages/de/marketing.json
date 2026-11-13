@@ -244,7 +244,10 @@
     "play": "Rundgang abspielen",
     "pause": "Rundgang pausieren",
     "channel": "Dein Kanal",
-    "caption": "Beständigkeit schlägt alles andere. Jeden Montag zu veröffentlichen hat die Hörerzahl dieses Podcasts verzehnfacht.",
+    "creatorSourceTitle": "So funktioniert SKUBI CLIPPING",
+    "creatorClipOneHook": "Ein besonderer Moment, bereit zum Teilen",
+    "creatorClipTwoHook": "In Sekunden einen weiteren Clip erstellen",
+    "caption": "SKUBI CLIPPING findet Schlüsselmomente und erstellt kurze Clips zum Teilen.",
     "hashtags": "podcast, creator, wachstum",
     "progress": {
       "downloading": "Video wird heruntergeladen…",

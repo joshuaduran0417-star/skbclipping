@@ -16,8 +16,7 @@
     "users": "Nutzer insgesamt",
     "admins": "Admins",
     "tasks": "Aufgaben insgesamt",
-    "completed": "Abgeschlossene Aufgaben",
-    "processing": "Gerade in Bearbeitung"
+    "completed": "Abgeschlossene Aufgaben"
   },
   "columns": {
     "creator": "Creator",
@@ -59,30 +58,52 @@
   "processing": {
     "title": "Aufgaben in Bearbeitung",
     "description": "Live-Warteschlange aller Nutzer.",
-    "empty": "Gerade werden keine Aufgaben bearbeitet."
+    "empty": "Gerade werden keine Aufgaben bearbeitet.",
+    "cancel": "Generierung abbrechen",
+    "cancelling": "Wird abgebrochen...",
+    "cancelled": "Abgebrochen",
+    "confirmCancel": "Diese Generierung abbrechen? Die Verarbeitung für den Nutzer wird beendet.",
+    "cancelFailed": "Generierung konnte nicht abgebrochen werden",
+    "noLongerActive": "Diese Generierung ist nicht mehr aktiv."
   },
   "users": {
     "title": "Nutzer",
-    "description": "Neueste Nutzer. Suche nach E-Mail oder Name, um jeden zu finden. Admin-Zugriff und beibehaltenes 1080p umschalten und Aufgaben ansehen.",
+    "description": "Neueste Nutzer. Suche nach E-Mail oder Name. Verwalte Admin-Zugriff, Tarifzuweisungen, beibehaltenes 1080p und Aufgaben.",
     "adminBadge": "Admin",
     "joined": "{email} · beigetreten am {date}",
+    "activeTime": "Aktive Sitzung: {duration}",
+    "offline": "Offline",
+    "minutesUsed": "Diesen Monat {minutes} Videomin. genutzt",
+    "taskCount": "{count} Aufgaben",
     "viewTasks": "Aufgaben von {email} ansehen",
     "updateFailed": "Nutzer konnte nicht aktualisiert werden",
     "removeAdmin": "Admin entfernen",
     "makeAdmin": "Zum Admin machen",
-    "descriptionSearch": "Nutzer passend zu „{query}“. Admin-Zugriff und beibehaltenes 1080p umschalten und Aufgaben ansehen.",
+    "descriptionSearch": "Nutzer passend zu „{query}“. Verwalte Admin-Zugriff, Tarifzuweisungen, beibehaltenes 1080p und Aufgaben.",
     "searchPlaceholder": "Nutzer suchen",
     "searchLabel": "Nutzer nach E-Mail oder Name suchen",
     "clearSearch": "Zurücksetzen",
     "legacyBadge": "1080p beibehalten",
     "keepHd": "1080p beibehalten",
     "removeHd": "1080p entfernen",
-    "hdUpdateFailed": "1080p konnte nicht aktualisiert werden"
+    "hdUpdateFailed": "1080p konnte nicht aktualisiert werden",
+    "selectPlan": "Tarif auswählen",
+    "planInterval": "Tarifdauer",
+    "freePlan": "Kostenlos",
+    "proPlan": "Pro",
+    "creatorPlan": "Creator",
+    "monthly": "Monatlich",
+    "yearly": "Jährlich",
+    "saveChanges": "Änderungen speichern",
+    "planUpdateFailed": "Tarif konnte nicht aktualisiert werden",
+    "externalSubscriptionActive": "Ein aktives Stripe- oder App-Store-Abo muss über den jeweiligen Anbieter verwaltet werden.",
+    "planExpires": "Admin-Tarif bis {date}"
   },
   "explorer": {
     "title": "Aufgaben-Explorer",
     "viewing": "{name} ({email}) wird angezeigt",
     "description": "Sieh dir die Generierungen eines bestimmten Nutzers an.",
+    "viewLibrary": "Gesamte Bibliothek öffnen",
     "clear": "Filter löschen",
     "selectUser": "Wähle die Aufgabenanzahl eines Nutzers, um die Aufgaben zu sehen.",
     "empty": "Für diesen Nutzer wurden keine Aufgaben gefunden."

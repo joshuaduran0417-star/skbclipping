@@ -16,3 +16,10 @@ it("keeps product-update opt-outs reachable in landing-only mode", () => {
   const blocked = middleware(new NextRequest("https://app.example.com/dashboard"));
   expect(blocked.status).toBe(307);
 });
+
+it("forwards the pathname to the maintenance gate", () => {
+  vi.stubEnv("MAINTENANCE_MODE", "true");
+  const response = middleware(new NextRequest("https://app.example.com/library"));
+  expect(response.headers.get("x-middleware-override-headers")).toContain("x-pathname");
+  expect(response.headers.get("x-middleware-request-x-pathname")).toBe("/library");
+});

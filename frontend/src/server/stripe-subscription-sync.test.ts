@@ -4,6 +4,7 @@ import {
   noteUpgradePaymentFailed,
   restorePastDueEntitlement,
   syncSubscriptionUpdate,
+  upsertSubscriptionState,
 } from "./stripe-subscription-sync";
 import { getPrismaClient } from "@/server/prisma";
 import { getServerStripeClient } from "@/server/stripe";
@@ -42,6 +43,32 @@ describe("getPaidSubscriptionPlan", () => {
       expect(getPaidSubscriptionPlan(subscription(status))).toBeNull();
     },
   );
+});
+
+describe("administrator-managed plans", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    process.env.STRIPE_PRO_PRICE_ID = "price_pro";
+    vi.mocked(getPrismaClient).mockReturnValue({
+      user: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
+    } as never);
+  });
+
+  it("excludes administrator-managed users from Stripe subscription writes", async () => {
+    await upsertSubscriptionState(subscription("active"));
+
+    expect(getPrismaClient().user.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          stripe_customer_id: "cus_123",
+          OR: [
+            { subscription_provider: { not: "admin" } },
+            { subscription_provider: null },
+          ],
+        },
+      }),
+    );
+  });
 });
 
 describe("restorePastDueEntitlement", () => {

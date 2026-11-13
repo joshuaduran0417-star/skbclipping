@@ -7,6 +7,18 @@
     "intro": "Verwalte deine persönlichen Angaben und deine Anmeldung bei SKUBI CLIPPING.",
     "profile": "Profil",
     "profileDescription": "Dein Name und Foto werden in deinem Konto angezeigt.",
+    "username": "Benutzername",
+    "usernameHint": "Wähle einen eindeutigen Namen mit 3–30 Kleinbuchstaben, Zahlen oder Unterstrichen. Melde dich mit @Benutzername oder E-Mail an.",
+    "usernameInvalid": "Verwende 3–30 Kleinbuchstaben, Zahlen oder Unterstriche.",
+    "usernameTaken": "Dieser Benutzername ist bereits vergeben.",
+    "usernameCheckFailed": "Die Verfügbarkeit konnte nicht geprüft werden. Versuche es erneut.",
+    "usernameStatus": {
+      "checking": "Verfügbarkeit wird geprüft…",
+      "available": "Dieser Benutzername ist verfügbar.",
+      "taken": "Dieser Benutzername ist bereits vergeben.",
+      "invalid": "Verwende 3–30 Kleinbuchstaben, Zahlen oder Unterstriche.",
+      "error": "Die Verfügbarkeit konnte nicht geprüft werden. Versuche es erneut."
+    },
     "name": "Anzeigename",
     "image": "Profilfoto (URL)",
     "imageInvalid": "Verwende einen sicheren Bildlink, der mit https:// beginnt.",
@@ -63,6 +75,12 @@
     "emails": "E-Mails bei Abschluss",
     "emailsHint": "Du bekommst eine E-Mail, sobald eine Generierung fertig ist."
   },
+  "usage": {
+    "title": "Verbrauchte Videominuten",
+    "description": "Dein Videoverarbeitungsverbrauch in diesem Monat.",
+    "minutesConsumed": "Diesen Monat {used} Videominuten verbraucht",
+    "selfHostNote": "Im selbst gehosteten Modus gibt es kein Tariflimit; diese Anzeige dient nur der Übersicht."
+  },
   "plan": {
     "title": "Plan & Abrechnung",
     "paidDescription": "Verwalte dein Abo und deine Rechnungen.",
@@ -76,6 +94,8 @@
     "usedPeriod": "{count} von {limit} Videos in diesem Zeitraum verbraucht",
     "appStore": "Über den App Store verwaltet",
     "affiliate": "Kostenlos über das Creator-Programm",
+    "adminManaged": "Von einem Admin zugewiesen. Wende dich an den Admin, um den Tarif zu ändern oder zu verlängern.",
+    "adminExpired": "Dein vom Admin zugewiesener Tarif ist abgelaufen. Wende dich zur Verlängerung an den Admin.",
     "manage": "Abrechnung verwalten",
     "loading": "Wird geladen...",
     "openingCheckout": "Checkout wird geöffnet…",
@@ -88,8 +108,8 @@
     "usageMinutesOf": "{used} / {limit} Min.",
     "usageMinutes": "{used} Min. diesen Monat",
     "minutesThisMonth": "{used} Minuten Video diesen Monat geschnitten",
-    "leftRefresh": "Noch {left} Video · erneuert sich am {date}",
-    "leftPeriod": "Noch {left} Video diesen Monat",
+    "leftRefresh": "{left} Video verfügbar · erneuert sich am {date}",
+    "leftPeriod": "{left} Video diesen Monat verfügbar",
     "clipsResolution": "Clips in {resolution}",
     "clipsResolutionLegacy": "Clips in {resolution}, aus deinem ursprünglichen Pro-Plan beibehalten, solange du abonniert bleibst",
     "billedYearly": "jährliche Abrechnung",

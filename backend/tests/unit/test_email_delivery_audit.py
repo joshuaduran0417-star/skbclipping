@@ -11,7 +11,7 @@ from src.services.email_service import EmailContent, SesEmailService
 def sender(monkeypatch):
     service = SesEmailService(SimpleNamespace(
         aws_region="us-east-1", aws_access_key_id="test", aws_secret_access_key="test",
-        ses_from_email="SKUBI CLIPPING <support@example.com>",
+        ses_from_email="SupoClip <support@example.com>",
     ))
     service._send = MagicMock(return_value={"MessageId": "ses-message-1"})
     db = MagicMock()
@@ -34,6 +34,7 @@ async def test_ses_id_persisted_with_recipient_without_body_or_tokens(sender):
     assert record.subject == content.subject
     assert "secret-token" not in repr(vars(record))
     db.commit.assert_awaited_once()
+    assert service.from_email == "SKBClipping <support@example.com>"
 
 
 async def test_audit_failure_logs_mapping_without_retry_or_secret(sender, caplog):
@@ -61,7 +62,7 @@ def test_ses_uses_per_message_reply_address_only_when_provided(monkeypatch):
     monkeypatch.setattr(email_service.boto3, "client", lambda *args, **kwargs: client)
     service = SesEmailService(SimpleNamespace(
         aws_region="us-east-1", aws_access_key_id="test", aws_secret_access_key="test",
-        ses_from_email="SKUBI CLIPPING <noreply@example.com>",
+        ses_from_email="SupoClip <noreply@example.com>",
     ))
 
     service._send("user@example.com", EmailContent(

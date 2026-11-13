@@ -130,6 +130,24 @@ describe("/api/billing/checkout", () => {
     expect(getStripeClient).not.toHaveBeenCalled();
   });
 
+  it("does not start Stripe checkout for an administrator-managed plan", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      stripe_customer_id: "cus_123",
+      subscription_provider: "admin",
+      subscription_status: "active",
+    } as never);
+
+    const response = await POST(
+      new Request("http://localhost/api/billing/checkout", {
+        method: "POST",
+        body: JSON.stringify({ plan: "pro" }),
+      }),
+    );
+
+    expect(response.status).toBe(409);
+    expect(getStripeClient).not.toHaveBeenCalled();
+  });
+
   it("reports a missing annual price instead of charging monthly", async () => {
     delete process.env.STRIPE_SCALE_ANNUAL_PRICE_ID;
     vi.mocked(getStripeClient).mockReturnValue({ checkout: { sessions: { create: vi.fn() } } } as never);

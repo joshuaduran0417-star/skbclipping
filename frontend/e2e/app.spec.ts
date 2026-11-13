@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 const seed = JSON.parse(
   fs.readFileSync(path.join(process.cwd(), "e2e", ".seed.json"), "utf8"),
@@ -64,11 +64,12 @@ test("social publishing explains missing configuration without breaking task pag
 
   await page.goto("/settings/social");
   await expect(page.getByRole("heading", { name: "Social accounts", exact: true })).toBeVisible();
-  await expect(page.getByText("Coming Soon", { exact: true })).toHaveCount(3);
+  await expect(page.getByText("Setup needed", { exact: true })).toHaveCount(3);
   await expect(page.getByRole("link", { name: "Connect", exact: true })).toHaveCount(0);
-  const details = page.getByRole("button", { name: "YouTube Shorts information", exact: true });
-  await details.hover();
-  await expect(page.getByRole("tooltip")).toContainText("We are in the process of verifying SKUBI CLIPPING with this platform.");
+  const tiktokDetails = page.getByRole("button", { name: "TikTok information", exact: true });
+  await tiktokDetails.hover();
+  await expect(page.getByRole("tooltip")).toContainText("Set TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET");
+  await expect(page.getByRole("tooltip")).toContainText("Public TikTok posting requires TikTok's Content Posting API approval.");
   await expect(page.getByText("No accounts connected yet.", { exact: true })).toBeVisible();
   await expect(page.getByText("Failed to load social accounts")).toHaveCount(0);
   await page.screenshot({ path: "test-results/social-accounts-unconfigured.png", fullPage: true });

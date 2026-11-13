@@ -142,12 +142,18 @@ COPY --from=builder --chown=nextjs:nodejs /app/src/generated/prisma ./src/genera
 COPY --from=builder /app/prisma ./prisma
 
 # The production Compose service bind-mounts /app/src for local-development
-# compatibility. Keep the native Prisma engine outside that mount and point
-# Prisma at the immutable copy so authentication cannot lose database access.
-COPY --from=builder --chown=nextjs:nodejs \
-    /app/src/generated/prisma/libquery_engine-debian-openssl-3.0.x.so.node \
-    /app/prisma-engine/libquery_engine-debian-openssl-3.0.x.so.node
-ENV PRISMA_QUERY_ENGINE_LIBRARY=/app/prisma-engine/libquery_engine-debian-openssl-3.0.x.so.node
+# compatibility. Keep the platform-compatible Prisma engine outside that
+# mount so authentication retains database access.
+ARG TARGETARCH
+RUN case "$TARGETARCH" in \
+      arm64) engine="libquery_engine-linux-arm64-openssl-3.0.x.so.node" ;; \
+      amd64) engine="libquery_engine-debian-openssl-3.0.x.so.node" ;; \
+      *) echo "Unsupported Prisma query engine architecture: $TARGETARCH" >&2; exit 1 ;; \
+    esac \
+    && mkdir -p /app/prisma-engine \
+    && cp "/app/src/generated/prisma/$engine" /app/prisma-engine/libquery_engine.so.node \
+    && chown nextjs:nodejs /app/prisma-engine/libquery_engine.so.node
+ENV PRISMA_QUERY_ENGINE_LIBRARY=/app/prisma-engine/libquery_engine.so.node
 
 # Raises Node's 300-second limit for receiving a request, which cut off slow
 # streamed uploads to /api/upload with a 408 (see the file).

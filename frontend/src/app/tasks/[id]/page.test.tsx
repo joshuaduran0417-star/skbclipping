@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "task-1" }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock("@/lib/auth-client", () => ({
@@ -120,6 +121,37 @@ afterEach(() => {
 });
 
 describe("task page workflows", () => {
+  it("explains when a generation is unavailable and links back to the library", async () => {
+    serve(task(), []);
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if (String(input).includes("/api/tasks/workflows")) {
+        return Response.json({ enabled: true, workflows: [] });
+      }
+      return Response.json({ detail: "Not authorized for this task" }, { status: 403 });
+    });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    renderPage();
+
+    expect(await screen.findByText("You don't have access to this generation. Open one from your library instead.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Library" })).toHaveAttribute("href", "/library");
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it("shows the saved failure reason instead of a generic processing error", async () => {
+    serve(task({
+      status: "error",
+      progress_message: "The source video could not be read. Retry generation to try again.",
+    }), []);
+    renderPage();
+
+    expect(await screen.findByText(
+      "The source video could not be read. Retry generation to try again.",
+    )).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry generation" })).toBeInTheDocument();
+  });
+
   it("shows a series as numbered parts without sorting or a top pick", async () => {
     const parts = [3, 1, 2].map((n) => clip(n, {
       workflow_role: "part",

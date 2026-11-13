@@ -17,9 +17,10 @@ async def test_refunded_error_job_cannot_start_without_explicit_resume(
     from src.config import Config
 
     task_id, _, original = await make_task(db_session, tmp_path, status="error")
-    await create_user(db_session, user_id="user-1", plan="pro", subscription_status="active")
+    user = await create_user(db_session, plan="pro", subscription_status="active")
     await db_session.execute(
-        text("UPDATE tasks SET user_id='user-1' WHERE id=:id"), {"id": task_id}
+        text("UPDATE tasks SET user_id=:user_id WHERE id=:id"),
+        {"user_id": user["id"], "id": task_id},
     )
     await db_session.execute(
         text("DELETE FROM generated_clips WHERE task_id=:id"), {"id": task_id}
@@ -27,7 +28,7 @@ async def test_refunded_error_job_cannot_start_without_explicit_resume(
     await db_session.commit()
     config = Config()
     config.monetization_enabled = True
-    assert (await BillingService(db_session, config).get_usage_summary("user-1"))["usage_count"] == 0
+    assert (await BillingService(db_session, config).get_usage_summary(user["id"]))["usage_count"] == 0
     service, _, _ = setup_worker(db_session, tmp_path, original)
     result = await service.process_task(task_id, "upload://source.mp4", "video_url")
     assert result["skipped"] is True

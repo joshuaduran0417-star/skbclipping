@@ -9,6 +9,8 @@ CREATE TABLE users (
     id VARCHAR(36) PRIMARY KEY DEFAULT uuid_generate_v4()::text,
     name VARCHAR(255) NOT NULL,
     email VARCHAR(255) UNIQUE NOT NULL,
+    username VARCHAR(30) UNIQUE,
+    "displayUsername" VARCHAR(30),
     "emailVerified" BOOLEAN NOT NULL DEFAULT false,
     image VARCHAR(500),
     "createdAt" TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
@@ -134,11 +136,14 @@ CREATE TABLE IF NOT EXISTS live_stream_sessions (
     source_url TEXT NOT NULL,
     source_type VARCHAR(20) NOT NULL CHECK (source_type IN ('youtube', 'twitch', 'kick')),
     source_title VARCHAR(200),
+    source_video_id VARCHAR(11),
     status VARCHAR(20) NOT NULL DEFAULT 'queued'
         CHECK (status IN ('queued', 'recording', 'stopping', 'completed', 'error', 'cancelled')),
     interval_seconds INTEGER NOT NULL CHECK (interval_seconds BETWEEN 60 AND 1800),
     clips_per_interval INTEGER NOT NULL CHECK (clips_per_interval BETWEEN 1 AND 5),
     clip_length VARCHAR(20) NOT NULL DEFAULT 'auto',
+    output_format VARCHAR(20) NOT NULL DEFAULT 'vertical'
+        CHECK (output_format IN ('vertical', 'vertical_fit', 'vertical_pan', 'vertical_split', 'original')),
     stop_requested BOOLEAN NOT NULL DEFAULT false,
     captured_seconds INTEGER NOT NULL DEFAULT 0 CHECK (captured_seconds >= 0),
     error_message TEXT,
@@ -192,6 +197,15 @@ CREATE TABLE session (
     "userAgent" TEXT,
     "userId" VARCHAR(36) NOT NULL REFERENCES users(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS user_presence (
+    session_id VARCHAR(36) PRIMARY KEY REFERENCES session(id) ON DELETE CASCADE,
+    user_id VARCHAR(36) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    active_since TIMESTAMP WITH TIME ZONE NOT NULL,
+    last_seen_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_user_presence_user ON user_presence (user_id);
+CREATE INDEX IF NOT EXISTS ix_user_presence_last_seen ON user_presence (last_seen_at);
 
 CREATE TABLE account (
     id VARCHAR(36) PRIMARY KEY,

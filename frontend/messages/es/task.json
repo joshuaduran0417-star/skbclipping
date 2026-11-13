@@ -4,6 +4,7 @@
     "load": "No se pudo cargar la tarea",
     "fetchTask": "No se pudo obtener la tarea: {status}",
     "fetchClips": "No se pudieron obtener los clips: {status}",
+    "accessDenied": "No tienes acceso a esta generación. Abre una desde tu biblioteca.",
     "updateTitle": "No se pudo actualizar el título",
     "deleteTask": "No se pudo eliminar la tarea",
     "deleteClip": "No se pudo eliminar el clip",
@@ -122,8 +123,9 @@
   "steps": {
     "fetching": "Obteniendo video",
     "transcribing": "Transcribiendo",
-    "finding": "Buscando momentos",
-    "rendering": "Renderizando clips"
+    "finding": "Buscando momentos con IA",
+    "cutting": "Cortando clips",
+    "uploading": "Subiendo clips a la biblioteca"
   },
   "eta": {
     "queued": "Esperando a un worker",
@@ -178,19 +180,19 @@
   "stepsByWorkflow": {
     "series": {
       "finding": "Trazando la historia",
-      "rendering": "Cortando las partes"
+      "cutting": "Cortando las partes"
     },
     "topic": {
       "finding": "Buscando momentos sobre tu tema",
-      "rendering": "Renderizando clips"
+      "cutting": "Cortando clips"
     },
     "recap": {
       "finding": "Eligiendo los puntos clave",
-      "rendering": "Editando tu resumen"
+      "cutting": "Editando tu resumen"
     },
     "trailer": {
       "finding": "Escribiendo el tráiler",
-      "rendering": "Editando tu tráiler"
+      "cutting": "Editando tu tráiler"
     }
   },
   "workflowNotes": {

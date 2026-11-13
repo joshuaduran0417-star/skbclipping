@@ -7,6 +7,7 @@ from typing import List
 from typing import Optional
 from pathlib import Path
 from typing import Tuple
+import numpy as np
 from ..clip_cleanup import clip_cleanup_enabled
 from ..clip_source_map import normalize_source_ranges
 import re
@@ -36,6 +37,7 @@ from .ffmpeg import (
     select_audio_stream_index,
 )
 from .gap_activity import active_gap_ranges
+from .visual_suitability import STATIC_SAMPLE_FPS, sample_grey_frames
 from .transcription import (
     _join_transcript_tokens,
     load_cached_transcript_data,
@@ -797,7 +799,45 @@ def detect_audio_peak_times(video_path: Path, max_peaks: int = 8) -> List[float]
     return sorted(peaks)
 
 
-def build_clip_signal_summary(video_path: Path, transcript: str) -> str:
+def detect_visual_activity_peak_times(
+    video_path: Path, video_end: float, max_peaks: int = 8
+) -> List[float]:
+    """Find separated moments with the most visual change in low-resolution samples."""
+    if video_end <= 0 or max_peaks <= 0:
+        return []
+    try:
+        frames = sample_grey_frames(video_path, 0.0, video_end)
+    except Exception as exc:
+        logger.warning("Visual activity scan failed for %s: %s", video_path, exc)
+        return []
+    if len(frames) < 2:
+        return []
+
+    changes = np.abs(np.diff(np.asarray(frames, dtype=np.int16), axis=0)).mean(axis=(1, 2))
+    ranked_times = sorted(
+        (
+            ((index + 1) / STATIC_SAMPLE_FPS, float(change))
+            for index, change in enumerate(changes)
+            if change >= 5.0
+        ),
+        key=lambda item: item[1],
+        reverse=True,
+    )
+    peaks: List[float] = []
+    for timestamp, _ in ranked_times:
+        if all(abs(timestamp - existing) >= 4.0 for existing in peaks):
+            peaks.append(timestamp)
+        if len(peaks) >= max_peaks:
+            break
+    return sorted(peaks)
+
+
+def build_clip_signal_summary(
+    video_path: Path,
+    transcript: str,
+    audio_peaks: Optional[List[float]] = None,
+    visual_peaks: Optional[List[float]] = None,
+) -> str:
     """Build deterministic clipping hints for the LLM ranking step."""
     transcript_lines = parse_transcript_lines(transcript)
     if not transcript_lines:
@@ -810,7 +850,12 @@ def build_clip_signal_summary(video_path: Path, transcript: str) -> str:
         re.IGNORECASE,
     )
     candidates: List[Tuple[float, Dict[str, Any], str]] = []
-    audio_peaks = detect_audio_peak_times(video_path)
+    if audio_peaks is None:
+        audio_peaks = detect_audio_peak_times(video_path)
+    if visual_peaks is None:
+        visual_peaks = detect_visual_activity_peak_times(
+            video_path, max(line["end"] for line in transcript_lines)
+        )
 
     for idx, line in enumerate(transcript_lines):
         text = line["text"]
@@ -848,6 +893,9 @@ def build_clip_signal_summary(video_path: Path, transcript: str) -> str:
         if any(line["start"] <= peak <= line["end"] for peak in audio_peaks):
             score += 1.25
             reasons.append("audio energy peak")
+        if any(line["start"] <= peak <= line["end"] for peak in visual_peaks):
+            score += 1.25
+            reasons.append("visual activity peak")
 
         if score > 0:
             candidates.append((score, line, ", ".join(reasons)))

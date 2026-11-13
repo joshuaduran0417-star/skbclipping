@@ -375,6 +375,7 @@ function drawHookTitle(
   if (time < start || time >= end) return;
   const style = doc.captions;
   const { lines, px, top, x: centreX } = hookTitleLayout(doc, width, height);
+  const hookStyle = doc.hookStyle;
   const hasOutline = !!look.strokeColor && look.strokeWidth > 0,
     // Mirrors build_hook_title_ass: an opaque box only without an outline.
     boxed = !hasOutline && !!look.backgroundColor,
@@ -396,38 +397,79 @@ function drawHookTitle(
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
   const space = ctx.measureText(" ").width;
+  let wordIndex = 0;
   lines.forEach((line, index) => {
     const y = (index - (lines.length - 1) / 2) * lineHeight,
       words = line.split(" "),
       total =
         words.reduce((sum, w) => sum + ctx.measureText(w).width, 0) +
         space * (words.length - 1);
-    if (boxed) {
+    if (boxed || hookStyle?.look === "boxed") {
+      ctx.save();
       ctx.fillStyle = look.outlineColor;
-      ctx.fillRect(
-        -total / 2 - outline,
-        y - lineHeight / 2 - outline / 2,
-        total + outline * 2,
-        lineHeight + outline,
-      );
+      if (hookStyle?.look === "boxed") {
+        ctx.fillStyle = "#000000B3";
+        ctx.strokeStyle = hookStyle.highlightColor;
+        ctx.lineWidth = Math.max(2, px / 28);
+        ctx.beginPath();
+        ctx.roundRect(
+          -total / 2 - outline,
+          y - lineHeight / 2 - outline / 2,
+          total + outline * 2,
+          lineHeight + outline,
+          Math.max(4, px / 8),
+        );
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.fillRect(
+          -total / 2 - outline,
+          y - lineHeight / 2 - outline / 2,
+          total + outline * 2,
+          lineHeight + outline,
+        );
+      }
+      ctx.restore();
     }
     let x = -total / 2;
     for (const word of words) {
-      if (!boxed) {
+      const selected = hookStyle?.highlightedWord === wordIndex;
+      const selectedPill = selected && hookStyle?.look === "highlight";
+      if (selectedPill) {
+        ctx.save();
+        ctx.fillStyle = "#000000D9";
+        ctx.beginPath();
+        ctx.roundRect(
+          x - Math.max(3, px / 14),
+          y - px * 0.48,
+          ctx.measureText(word).width + Math.max(6, px / 7),
+          px * 0.96,
+          Math.max(3, px / 10),
+        );
+        ctx.fill();
+        ctx.restore();
+      }
+      if (!boxed && hookStyle?.look !== "boxed") {
         ctx.save();
         if (shadow) {
           ctx.shadowColor = look.backColor;
           ctx.shadowOffsetX = ctx.shadowOffsetY = shadow;
         }
-        ctx.strokeStyle = look.outlineColor;
+        ctx.strokeStyle = hookStyle?.look === "outlined" ? hookStyle.highlightColor : look.outlineColor;
         ctx.lineWidth = outline * 2;
         ctx.strokeText(word, x, y);
         ctx.restore();
       }
-      // Numbers take the accent; the export also accents power words.
-      ctx.fillStyle = /\d/.test(word) ? look.emphasisColor : style.color;
+      ctx.fillStyle = selected && hookStyle
+        ? hookStyle.highlightColor
+        : hookStyle
+          ? hookStyle.textColor
+          : /\d/.test(word)
+            ? look.emphasisColor
+            : style.color;
       ctx.fillText(word, x, y);
       x += ctx.measureText(word).width + space;
+      wordIndex += 1;
     }
   });
   ctx.restore();

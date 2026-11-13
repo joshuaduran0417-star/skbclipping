@@ -244,7 +244,10 @@
     "play": "Reproduzir demonstração",
     "pause": "Pausar demonstração",
     "channel": "Seu canal",
-    "caption": "Constância venceu todo o resto. Publicar toda segunda-feira multiplicou por 10 os ouvintes deste podcast.",
+    "creatorSourceTitle": "Como funciona o SKUBI CLIPPING",
+    "creatorClipOneHook": "Um momento marcante, pronto para compartilhar",
+    "creatorClipTwoHook": "Crie outro destaque em segundos",
+    "caption": "O SKUBI CLIPPING encontra momentos importantes e prepara clipes curtos para compartilhar.",
     "hashtags": "podcast, criadores, crescimento",
     "progress": {
       "downloading": "Baixando o vídeo…",

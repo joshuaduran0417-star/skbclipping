@@ -134,6 +134,42 @@ def test_describe_labels_a_call_stack(monkeypatch, tmp_path):
     assert "overlay=0:1120" in described["video_filter"]
 
 
+def test_portrait_source_tracks_vertical_face_movement(monkeypatch, tmp_path):
+    from src.media.reframing import describe_vertical_layout
+
+    samples = [
+        (index / 3, [(250.0, y, 100.0, 120.0)])
+        for index, y in enumerate((80, 180, 320, 520, 760, 1040, 1350))
+    ]
+    monkeypatch.setattr("src.media.reframing.ffprobe_duration", lambda _path: 2.0)
+    monkeypatch.setattr(
+        "src.media.reframing.analyze_vertical_clip",
+        lambda *_args, **_kwargs: ([], [], samples, []),
+    )
+
+    described = describe_vertical_layout(tmp_path / "portrait.mp4", 600, 1920)
+
+    assert described["kind"] == "crop"
+    assert described["mode"] == "vf"
+    assert "crop=600:1066:x=0:y='" in described["video_filter"]
+    assert "if(lt" in described["video_filter"]
+
+
+def test_portrait_source_without_faces_uses_center_crop(monkeypatch, tmp_path):
+    from src.media.reframing import describe_vertical_layout
+
+    monkeypatch.setattr("src.media.reframing.ffprobe_duration", lambda _path: 2.0)
+    monkeypatch.setattr(
+        "src.media.reframing.analyze_vertical_clip",
+        lambda *_args, **_kwargs: ([], [], [(0.0, []), (0.33, [])], []),
+    )
+
+    described = describe_vertical_layout(tmp_path / "portrait.mp4", 600, 1920)
+
+    assert described["kind"] == "crop"
+    assert "crop=600:1066:x=0:y=426" in described["video_filter"]
+
+
 def test_describe_labels_a_reaction_stack(monkeypatch, tmp_path):
     from src.media import reaction_layout
     from src.media.reframing import describe_vertical_layout

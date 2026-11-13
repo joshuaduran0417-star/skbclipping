@@ -5,8 +5,12 @@ import { useCallback, useEffect, useState } from "react";
 export interface BillingSummary {
   monetization_enabled: boolean;
   plan: string;
+  profile_plan?: string;
+  profile_subscription_status?: string | null;
+  profile_subscription_provider?: string | null;
   subscription_status: string;
   subscription_provider?: string | null;
+  subscription_expires_at?: string | null;
   cancel_at?: string | null;
   period_end?: string | null;
   usage_count: number;
@@ -33,13 +37,28 @@ export interface BillingSummary {
 
 // One in-flight request shared by the shell and the page it wraps.
 let pending: Promise<BillingSummary | null> | null = null;
+export const BILLING_SUMMARY_CHANGED_EVENT = "billing-summary:changed";
 
 function loadBillingSummary() {
-  pending ??= fetch("/api/tasks/billing-summary", { cache: "no-store" })
-    .then((response) => (response.ok ? (response.json() as Promise<BillingSummary>) : null))
-    .catch(() => null)
-    .finally(() => { setTimeout(() => { pending = null; }, 5_000); });
+  if (!pending) {
+    const request = fetch("/api/tasks/billing-summary", { cache: "no-store" })
+      .then((response) => (response.ok ? (response.json() as Promise<BillingSummary>) : null))
+      .catch(() => null);
+    pending = request;
+    void request.then(() => {
+      setTimeout(() => {
+        if (pending === request) pending = null;
+      }, 5_000);
+    });
+  }
   return pending;
+}
+
+export function notifyBillingSummaryChanged() {
+  pending = null;
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(BILLING_SUMMARY_CHANGED_EVENT));
+  }
 }
 
 export function useBillingSummary(enabled: boolean) {
@@ -47,8 +66,15 @@ export function useBillingSummary(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
-    void loadBillingSummary().then((data) => { if (!cancelled) setSummary(data); });
-    return () => { cancelled = true; };
+    const load = () => {
+      void loadBillingSummary().then((data) => { if (!cancelled) setSummary(data); });
+    };
+    load();
+    window.addEventListener(BILLING_SUMMARY_CHANGED_EVENT, load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(BILLING_SUMMARY_CHANGED_EVENT, load);
+    };
   }, [enabled]);
   const update = useCallback((patch: Partial<BillingSummary>) => {
     setSummary((current) => (current ? { ...current, ...patch } : current));

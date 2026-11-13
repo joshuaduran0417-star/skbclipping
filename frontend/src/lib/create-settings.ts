@@ -5,11 +5,14 @@ export const OUTPUT_FORMATS = ["vertical", "vertical_fit", "vertical_pan", "vert
 export type OutputFormat = (typeof OUTPUT_FORMATS)[number];
 export const LENGTH_WORKFLOWS = ["series", "recap", "trailer"] as const;
 export type LengthWorkflow = (typeof LENGTH_WORKFLOWS)[number];
+export const HOOK_TITLE_STYLES = ["clean", "highlight", "boxed", "outlined"] as const;
+export type HookTitleStyle = (typeof HOOK_TITLE_STYLES)[number];
 
 /** What the create screen remembers between videos. Anything about one video (topic, instructions, part count) stays out. */
 export type CreateSettings = {
   workflow?: Workflow;
   captionTemplate?: string;
+  hookStyle?: HookTitleStyle;
   addSubtitles?: boolean;
   outputFormat?: OutputFormat;
   includeBroll?: boolean;
@@ -34,6 +37,7 @@ export function parseCreateSettings(value: unknown): CreateSettings {
   const parsed: CreateSettings = {};
   if (isWorkflow(value.workflow)) parsed.workflow = value.workflow;
   if (typeof value.captionTemplate === "string" && value.captionTemplate && value.captionTemplate.length <= 64) parsed.captionTemplate = value.captionTemplate;
+  if (HOOK_TITLE_STYLES.includes(value.hookStyle as HookTitleStyle)) parsed.hookStyle = value.hookStyle as HookTitleStyle;
   if (typeof value.addSubtitles === "boolean") parsed.addSubtitles = value.addSubtitles;
   if (OUTPUT_FORMATS.includes(value.outputFormat as OutputFormat)) parsed.outputFormat = value.outputFormat as OutputFormat;
   if (typeof value.includeBroll === "boolean") parsed.includeBroll = value.includeBroll;

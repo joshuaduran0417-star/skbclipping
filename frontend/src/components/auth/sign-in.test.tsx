@@ -15,6 +15,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("../../lib/auth-client", () => ({
   signIn: {
     email: vi.fn(),
+    username: vi.fn(),
   },
 }));
 
@@ -31,7 +32,7 @@ describe("SignIn", () => {
 
     render(<SignIn />);
 
-    await user.type(screen.getByPlaceholderText("Email"), "user@example.com");
+    await user.type(screen.getByPlaceholderText("Email or @username"), "user@example.com");
     await user.type(screen.getByPlaceholderText("Password"), "Password123!");
     await user.click(screen.getByRole("button", { name: "Sign In" }));
 
@@ -44,10 +45,27 @@ describe("SignIn", () => {
 
     render(<SignIn />);
 
-    await user.type(screen.getByPlaceholderText("Email"), "user@example.com");
+    await user.type(screen.getByPlaceholderText("Email or @username"), "user@example.com");
     await user.type(screen.getByPlaceholderText("Password"), "Password123!");
     await user.click(screen.getByRole("button", { name: "Sign In" }));
 
     expect(await screen.findByText("Signed in successfully!")).toBeInTheDocument();
+  });
+
+  it("signs in with a normalized @username", async () => {
+    vi.mocked(signIn.username).mockResolvedValue({ error: null } as never);
+    const user = userEvent.setup();
+
+    render(<SignIn />);
+
+    await user.type(screen.getByPlaceholderText("Email or @username"), "@My_Handle");
+    await user.type(screen.getByPlaceholderText("Password"), "Password123!");
+    await user.click(screen.getByRole("button", { name: "Sign In" }));
+
+    expect(signIn.username).toHaveBeenCalledWith({
+      username: "my_handle",
+      password: "Password123!",
+    });
+    expect(signIn.email).not.toHaveBeenCalled();
   });
 });

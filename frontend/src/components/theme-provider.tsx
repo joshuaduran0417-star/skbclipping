@@ -2,7 +2,7 @@
 
 import { ThemeProvider as NextThemesProvider } from "next-themes";
 
-/** The dark violet theme is the site default; the saved theme follows across routes. */
+/** The dark cinematic theme is the site default; the saved theme follows across routes. */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   return (
     <NextThemesProvider

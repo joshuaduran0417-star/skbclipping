@@ -95,6 +95,7 @@ export function getUpgradeState(billing: UpgradeBilling | null | undefined) {
   const nextPlan = needsPayment ? null : getNextBillingPlan(isPaid ? billing.plan : "free");
   // App Store subscriptions can only change plans inside the iOS app.
   const managedByAppStore = isPaid && billing.subscription_provider === "apple";
+  const managedByAdmin = billing.subscription_provider === "admin";
   // Allowances are minutes of source video per month.
   const limit = billing.minute_limit ?? null;
   const remaining = billing.remaining_minutes ?? null;
@@ -104,8 +105,9 @@ export function getUpgradeState(billing: UpgradeBilling | null | undefined) {
 
   return {
     isPaid,
-    nextPlan: managedByAppStore ? null : nextPlan,
+    nextPlan: managedByAppStore || managedByAdmin ? null : nextPlan,
     managedByAppStore,
+    managedByAdmin,
     atLimit,
     nearLimit,
     remaining,

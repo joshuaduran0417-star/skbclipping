@@ -21,6 +21,8 @@
   "card": {
     "queued": "In der Warteschlange",
     "finding": "Die besten Momente werden gesucht…",
+    "progress": "{progress}%",
+    "progressLabel": "Generierungsfortschritt: {progress}%",
     "needsAttention": "Braucht Aufmerksamkeit",
     "youtube": "YouTube",
     "upload": "Upload",
@@ -41,11 +43,18 @@
     }
   },
   "title": "Bibliothek",
+  "adminView": {
+    "title": "Bibliothek von {name}",
+    "notice": "Schreibgeschützte Admin-Ansicht der Bibliothek von {name} ({email}).",
+    "back": "Zurück zum Nutzer im Adminbereich",
+    "denied": "Nur Administratoren können die Bibliothek anderer Nutzer ansehen."
+  },
   "summary": "{count, plural, one {# Generierung} other {# Generierungen}} · zum Vorschauen darüberfahren, zum Verwalten auswählen",
   "searchPlaceholder": "Nach Titel suchen",
   "searchLabel": "Generierungen suchen",
   "new": "Neu",
   "filterLabel": "Generierungen filtern",
+  "deleteFailed": "Fehlgeschlagene löschen",
   "filters": {
     "all": "Alle",
     "ready": "Fertig",

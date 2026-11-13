@@ -214,7 +214,10 @@ _WHISPER_TRANSCRIPTION_LOCK = threading.Lock()
 
 
 def transcribe_with_whisper(
-    video_path: Path, model_name: str = "base", language: Optional[str] = None
+    video_path: Path,
+    model_name: str = "base",
+    language: Optional[str] = None,
+    beam_size: int = 5,
 ) -> Dict[str, Any]:
     """Transcribe video using local Whisper with word-level timestamps.
 
@@ -234,7 +237,7 @@ def transcribe_with_whisper(
             str(audio_path),
             word_timestamps=True,
             language=whisper_language,
-            **({"beam_size": 5} if _FASTER_WHISPER_AVAILABLE else {}),
+            **({"beam_size": beam_size} if _FASTER_WHISPER_AVAILABLE else {}),
         )
         if not _FASTER_WHISPER_AVAILABLE:
             return result
@@ -382,6 +385,7 @@ def get_video_transcript(
     video_path: Path,
     speech_model: str = "universal",
     source_url: Optional[str] = None,
+    whisper_beam_size: int = 5,
 ) -> str:
     """Get a video transcript using the configured provider.
 
@@ -394,7 +398,9 @@ def get_video_transcript(
     provider = runtime_config.transcription_provider
 
     if provider == "whisper":
-        return _get_transcript_with_whisper(video_path, runtime_config)
+        return _get_transcript_with_whisper(
+            video_path, runtime_config, beam_size=whisper_beam_size
+        )
     if provider == "youtube_captions":
         if not source_url:
             raise ValueError(
@@ -476,12 +482,17 @@ def _get_transcript_with_assemblyai(
         client.http_client.close()
 
 
-def _get_transcript_with_whisper(video_path: Path, runtime_config) -> str:
+def _get_transcript_with_whisper(
+    video_path: Path, runtime_config, beam_size: int = 5
+) -> str:
     """Get transcript using local Whisper with word-level timestamps."""
     model_name = runtime_config.whisper_model
     logger.info("Starting Whisper transcription with model: %s", model_name)
     whisper_result = transcribe_with_whisper(
-        video_path, model_name, runtime_config.transcription_language or None
+        video_path,
+        model_name,
+        runtime_config.transcription_language or None,
+        beam_size=beam_size,
     )
 
     formatted_lines = format_transcript_for_analysis(whisper_result)

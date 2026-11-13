@@ -4,6 +4,7 @@
     "load": "Aufgabe konnte nicht geladen werden",
     "fetchTask": "Aufgabe konnte nicht geladen werden: {status}",
     "fetchClips": "Clips konnten nicht geladen werden: {status}",
+    "accessDenied": "Du hast keinen Zugriff auf diese Generierung. Öffne stattdessen eine aus deiner Bibliothek.",
     "updateTitle": "Titel konnte nicht aktualisiert werden",
     "deleteTask": "Aufgabe konnte nicht gelöscht werden",
     "deleteClip": "Clip konnte nicht gelöscht werden",
@@ -123,7 +124,8 @@
     "fetching": "Video wird geholt",
     "transcribing": "Wird transkribiert",
     "finding": "Momente werden gesucht",
-    "rendering": "Clips werden gerendert"
+    "cutting": "Clips werden geschnitten",
+    "uploading": "Clips werden in deiner Mediathek gespeichert"
   },
   "eta": {
     "queued": "Wartet auf einen freien Worker",
@@ -178,19 +180,19 @@
   "stepsByWorkflow": {
     "series": {
       "finding": "Geschichte wird erfasst",
-      "rendering": "Teile werden geschnitten"
+      "cutting": "Teile werden geschnitten"
     },
     "topic": {
       "finding": "Momente zu deinem Thema werden gesucht",
-      "rendering": "Clips werden gerendert"
+      "cutting": "Clips werden geschnitten"
     },
     "recap": {
       "finding": "Hauptpunkte werden ausgewählt",
-      "rendering": "Zusammenfassung wird geschnitten"
+      "cutting": "Zusammenfassung wird geschnitten"
     },
     "trailer": {
       "finding": "Trailer wird geschrieben",
-      "rendering": "Trailer wird geschnitten"
+      "cutting": "Trailer wird geschnitten"
     }
   },
   "workflowNotes": {

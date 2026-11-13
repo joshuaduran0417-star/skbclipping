@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import type { ManagedAnnouncement } from "../src/lib/announcements";
 
 const creatorAnnouncement: ManagedAnnouncement = {

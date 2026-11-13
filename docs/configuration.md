@@ -63,15 +63,19 @@ In most cases, edit `.env` and then rebuild or restart the stack.
 | `GOOGLE_API_KEY` | If using Google | Required for `google-gla:*` models |
 | `ANTHROPIC_API_KEY` | If using Anthropic | Required for `anthropic:*` models |
 | `OPENROUTER_API_KEY` | If using OpenRouter | Required for `openrouter:*` models (see [OpenRouter analysis](openrouter-analysis.md)) |
+| `AI_ANALYSIS_FALLBACK_LLM` | Optional | Backup model for transient transcript-analysis failures; defaults to `openrouter:anthropic/claude-sonnet-5.5` when Gemini and an OpenRouter key are configured |
 | `OLLAMA_BASE_URL` | If using Ollama remotely | Base URL for Ollama-compatible endpoints |
 | `OLLAMA_API_KEY` | Optional | Used for hosted Ollama providers such as Ollama Cloud |
 
 The backend can infer a default LLM from whichever API key is present, but setting `LLM` explicitly is safer and easier to debug.
+The analysis fallback applies to transient provider outages in Create/Live transcript analysis and long-video reranking only; authentication or model-configuration errors are reported rather than retried through another provider. It does not change the editor's `AI_EDIT_MODEL`.
 
 ## Core Application Settings
 
 | Variable | Default | Purpose |
 |---|---|---|
+| `FRONTEND_BUILD_TARGET` | `runner` | Use the optimized Next.js production image; set `development` for the hot-reload container |
+| `NODE_ENV` | `production` | Run the frontend with production behavior; use `development` with the development image |
 | `FRONTEND_PORT` | `3001` (legacy fallback); `.env.example` sets `3107` | Docker host port; the container always listens on `3107`. Preserve the existing port in production |
 | `NEXT_PUBLIC_APP_URL` | `http://localhost:3107` | Browser-facing app URL; use the public HTTPS URL behind a reverse proxy |
 | `BETTER_AUTH_URL` | `http://localhost:3107` | Browser-facing auth URL; use the public HTTPS URL behind a reverse proxy |
@@ -137,6 +141,7 @@ These settings affect clip generation speed, throughput, and defaults.
 | `ASSEMBLY_AI_REQUEST_TIMEOUT_SECONDS` | `60` | Per-request upload/submit timeout (5–300). Transient upload failures retry up to 3 times; the paid submission is attempted once |
 | `WHISPER_MODEL_SIZE` | `medium` in `.env.example` | Whisper model size when Whisper is used locally |
 | `WHISPER_MODEL` | `base` | Local transcription model. The Whisper provider uses faster-whisper with CPU int8 to keep word timestamps while reducing transcription time; its first use downloads the matching model weights |
+| Local Whisper beam size | `1` / `3` / `5` in fast / balanced / quality mode | Fast mode uses a smaller decode beam to reduce CPU transcription time while keeping word-level timestamps; larger beams favor transcription quality |
 | `QUEUED_TASK_TIMEOUT_SECONDS` | `180` | Marks stale queued tasks as failed instead of leaving them stuck forever |
 | `MAX_VIDEO_DURATION` | `5400` | Maximum accepted upload length and baseline YouTube length in seconds. Set to `0` to disable the duration cap |
 | `MAX_VIDEO_UPLOAD_BYTES` | `4000000000` | Maximum uploaded file size, in bytes (4 GB). Checked in the browser before the upload starts, and again by the API and presigned upload session so it cannot be bypassed. Set `NEXT_PUBLIC_MAX_VIDEO_UPLOAD_BYTES` to the same value so the pre-upload check matches before the billing summary loads. Sources above 1080p or 60 fps are scaled down to that ceiling before transcription and rendering; plans with a lower output resolution still receive that lower resolution |

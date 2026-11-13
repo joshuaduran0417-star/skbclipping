@@ -8,7 +8,20 @@
     "agents": "Agentes e API",
     "settings": "Configurações",
     "admin": "Administração",
+    "adminShort": "Admin",
     "newGeneration": "Nova geração"
+  },
+  "liveLaunch": {
+    "badge": "NOVO · LIVE STUDIO",
+    "title": "A gravação de Lives chegou",
+    "description": "Grave transmissões públicas do YouTube, Twitch ou Kick em intervalos e deixe a IA encontrar os melhores momentos enquanto a transmissão ainda está ao vivo. Você também pode escolher os estilos de legenda e gancho.",
+    "features": {
+      "intervals": "Gravação por intervalos",
+      "highlights": "Destaques escolhidos por IA",
+      "styles": "Estilos de clipes personalizados"
+    },
+    "go": "Ir para Live",
+    "dismiss": "Agora não"
   },
   "search": {
     "generations": "Buscar gerações",
@@ -35,12 +48,15 @@
     "left": "{count} restantes neste período",
     "videosThisPeriod": "vídeos neste período",
     "minutesOf": "{used} / {limit} min",
-    "minutes": "{used} min",
-    "minutesLeft": "restam {count} min este mês",
-    "minutesThisMonth": "minutos de vídeo este mês"
+    "minutes": "{used} min usados",
+    "minutesLeft": "{count} min disponíveis este mês",
+    "minutesThisMonth": "minutos de vídeo usados neste mês",
+    "mobileAccessible": "{used} minutos de vídeo usados neste mês",
+    "adminExpired": "O plano de admin expirou"
   },
   "user": {
     "creator": "Criador",
+    "activePlan": "Plano ativo: {name}",
     "accountProfile": "Conta e perfil",
     "signOut": "Sair",
     "signingOut": "Saindo…",

@@ -395,6 +395,22 @@ export default function SettingsPage() {
           </div>
         </Section>
 
+        {billingSummary && !billingSummary.monetization_enabled && (
+          <Section
+            id="plan"
+            icon={<CreditCard className="size-4" />}
+            title={t("usage.title")}
+            description={t("usage.description")}
+          >
+            <div className="rounded-xl bg-muted/50 p-4">
+              <p className="text-xl font-semibold tabular-nums">
+                {t("usage.minutesConsumed", { used: usageMinutes })}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">{t("usage.selfHostNote")}</p>
+            </div>
+          </Section>
+        )}
+
         {billingSummary?.monetization_enabled && (
           <Section id="plan" icon={<CreditCard className="size-4" />} title={t("plan.title")} description={paymentNeedsUpdate || isPaidBillingPlan(billingSummary.plan) ? t("plan.paidDescription") : t("plan.freeDescription")}>
             <div className="space-y-4">
@@ -412,7 +428,9 @@ export default function SettingsPage() {
                   <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-background"><div className="h-full rounded-full bg-brand" style={{ width: `${usagePct}%` }} /></div>
                 )}
                 <p className="mt-2 text-xs text-muted-foreground">
-                  {paymentNeedsUpdate && !upgradeState?.isPaid
+                  {billingSummary.subscription_status === "expired" && billingSummary.subscription_provider === "admin"
+                    ? t("plan.adminExpired")
+                    : paymentNeedsUpdate && !upgradeState?.isPaid
                     ? t("paymentFailed.paused")
                     : !upgradeState?.isPaid
                     ? t("plan.noneYet")
@@ -446,7 +464,11 @@ export default function SettingsPage() {
               {paymentNeedsUpdate && <PaymentFailedBanner />}
 
               {isPaidBillingPlan(billingSummary.plan) ? (
-                billingSummary.subscription_provider === "apple" ? (
+                billingSummary.subscription_provider === "admin" ? (
+                  <p className="rounded-lg border px-3 py-2 text-sm text-muted-foreground">
+                    {t("plan.adminManaged")}
+                  </p>
+                ) : billingSummary.subscription_provider === "apple" ? (
                   <p className="rounded-lg border px-3 py-2 text-sm text-muted-foreground">{t("plan.appStore")}</p>
                 ) : (
                   <div className="space-y-3">

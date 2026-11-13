@@ -142,7 +142,12 @@ export async function upsertSubscriptionState(
   const providerFilter =
     options?.restrictToStripeProvider || !writingPaidGrant
       ? { OR: [{ subscription_provider: "stripe" }, { subscription_provider: null }] }
-      : {};
+      : {
+          OR: [
+            { subscription_provider: { not: "admin" } },
+            { subscription_provider: null },
+          ],
+        };
 
   await prisma.user.updateMany({
     where: {

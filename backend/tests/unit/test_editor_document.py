@@ -208,6 +208,56 @@ def test_export_keeps_the_hook_title_even_without_captions(tmp_path):
     assert events[0].startswith("Dialogue: 1,0:00:00.12,0:00:01.75,")
 
 
+def test_export_applies_custom_hook_title_colors_and_selected_word(tmp_path):
+    path = tmp_path / "captions.ass"
+    write_ass(
+        path,
+        document(
+            hookTitle="Amazing story today",
+            hookStyle={
+                "look": "boxed",
+                "textColor": "#FFFFFF",
+                "highlightColor": "#00FF66",
+                "highlightedWord": 1,
+            },
+        ),
+        1080,
+        1920,
+    )
+    text = path.read_text()
+    style = next(line for line in text.splitlines() if line.startswith("Style: Hook,"))
+    [event] = [line for line in text.splitlines() if line.startswith("Dialogue: 1,")]
+
+    assert style.split(",")[15] == "3"
+    assert "{\\c&H0066FF00&}story" in event
+    assert "{\\c&H00FFFFFF&}Amazing" in event
+    assert "{\\c&H00FFFFFF&}today" in event
+    assert "story" in event and "Amazing" in event and "today" in event
+
+
+def test_highlight_hook_style_adds_a_contrast_outline_to_the_selected_word(tmp_path):
+    path = tmp_path / "captions.ass"
+    write_ass(
+        path,
+        document(
+            hookTitle="Amazing story today",
+            hookStyle={
+                "look": "highlight",
+                "textColor": "#FFFFFF",
+                "highlightColor": "#00FF66",
+                "highlightedWord": 1,
+            },
+        ),
+        1080,
+        1920,
+    )
+    [event] = [
+        line for line in path.read_text().splitlines() if line.startswith("Dialogue: 1,")
+    ]
+
+    assert "{\\c&H0066FF00&\\3c&H00000000&\\bord" in event
+
+
 def test_export_follows_editor_highlights_position_and_wrapping(tmp_path):
     words = [
         {"id": "a", "start": 0.0, "end": 0.4, "text": "you", "highlight": False},

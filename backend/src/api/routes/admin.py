@@ -17,6 +17,7 @@ from ...runtime_settings import (
     get_runtime_setting_rows,
     load_runtime_settings_cache,
 )
+from ...services.task_service import TaskService
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -124,6 +125,29 @@ async def admin_health(
 ):
     await require_admin_user(request, db, get_config())
     return {"status": "ok"}
+
+
+@router.get("/users/{target_user_id}/library")
+async def get_user_library(
+    target_user_id: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    await require_admin_user(request, db, get_config())
+    result = await db.execute(
+        text("SELECT id, email, name FROM users WHERE id = :user_id"),
+        {"user_id": target_user_id},
+    )
+    user = result.mappings().first()
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    tasks = await TaskService(db).get_user_tasks(target_user_id, limit=None)
+    return {
+        "user": dict(user),
+        "tasks": tasks,
+        "total": len(tasks),
+    }
 
 
 @router.get("/runtime-settings")

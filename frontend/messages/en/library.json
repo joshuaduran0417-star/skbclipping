@@ -21,6 +21,8 @@
   "card": {
     "queued": "Queued",
     "finding": "Finding the best moments…",
+    "progress": "{progress}%",
+    "progressLabel": "Generation progress: {progress}%",
     "needsAttention": "Needs attention",
     "youtube": "YouTube",
     "upload": "Upload",
@@ -41,11 +43,18 @@
     }
   },
   "title": "Library",
+  "adminView": {
+    "title": "{name}'s library",
+    "notice": "Read-only admin view of {name}'s library ({email}).",
+    "back": "Back to user in Admin",
+    "denied": "Only administrators can view another user's library."
+  },
   "summary": "{count, plural, one {# generation} other {# generations}} · hover to preview, select to batch-manage",
   "searchPlaceholder": "Search by title",
   "searchLabel": "Search generations",
   "new": "New",
   "filterLabel": "Filter generations",
+  "deleteFailed": "Delete failed",
   "filters": {
     "all": "All",
     "ready": "Ready",

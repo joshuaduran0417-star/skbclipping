@@ -3,7 +3,7 @@ AI-related functions for transcript analysis with enhanced precision and viralit
 """
 
 from pathlib import Path
-from typing import List, Dict, Any, Optional, Literal
+from typing import List, Dict, Any, Optional, Literal, Callable
 import asyncio
 import logging
 import math
@@ -36,7 +36,7 @@ IDEAL_CLIP_MAX_SECONDS = 50
 MIN_ACCEPTED_CLIP_SECONDS = 15
 MAX_ACCEPTED_CLIP_SECONDS = 60
 TRANSCRIPT_ANALYSIS_CACHE_VERSION = "windowed-rerank-v6"
-TRANSCRIPT_ANALYSIS_MAX_ATTEMPTS = 3
+TRANSCRIPT_ANALYSIS_MAX_ATTEMPTS = 5
 TRANSCRIPT_ANALYSIS_TIMEOUT_SECONDS = 600
 # Long transcripts are analysed in overlapping windows so every part of the
 # source gets the model's full attention; candidates are then reranked together.
@@ -558,6 +558,36 @@ def _build_transcript_model(
             api_key=runtime_config.ollama_api_key,
         ),
     )
+
+
+def _fallback_agent_factory(
+    runtime_config: Config,
+    primary_model_name: str | None,
+    output_type: type[BaseModel],
+    system_prompt: str,
+) -> Callable[[], Agent] | None:
+    fallback_model_name = getattr(runtime_config, "ai_analysis_fallback_llm", None)
+    if not primary_model_name or not fallback_model_name or fallback_model_name == primary_model_name:
+        return None
+
+    def build_fallback_agent() -> Agent:
+        config_error = _get_missing_llm_key_error(fallback_model_name, runtime_config)
+        if config_error:
+            logger.error("Configured AI analysis fallback is invalid: %s", config_error)
+            raise RuntimeError(config_error)
+        apply_settings_to_process_env(runtime_config.as_runtime_settings())
+        return Agent(
+            model=_build_transcript_model(runtime_config, fallback_model_name),
+            output_type=(
+                NativeOutput(output_type, strict=True)
+                if _uses_native_output(fallback_model_name)
+                else output_type
+            ),
+            system_prompt=system_prompt,
+            output_retries=2,
+        )
+
+    return build_fallback_agent
 
 
 def get_transcript_agent(clip_length: str = "auto") -> Agent[None, TranscriptAnalysis]:
@@ -1130,20 +1160,26 @@ async def _run_transcript_analysis(
     agent: Agent,
     prompt: str,
     timeout_seconds: Optional[float] = None,
+    fallback_agent_factory: Callable[[], Agent] | None = None,
 ) -> Any:
-    """Retry temporary failures on the configured model within one overall budget.
+    """Retry transient errors, then optionally fail over within one overall budget.
 
     Agent output retries handle schema repair, not HTTP failures. Retrying only
-    the model step preserves completed downloads and transcription. SDK retries
+    the model step preserves completed downloads and transcription. A configured
+    fallback is used only after transient primary-model failures. SDK retries
     also count against the wall-clock budget, and cancellation passes through.
     """
     if timeout_seconds is None:
         timeout_seconds = TRANSCRIPT_ANALYSIS_TIMEOUT_SECONDS
     try:
         async with asyncio.timeout(timeout_seconds):
-            for attempt in range(1, TRANSCRIPT_ANALYSIS_MAX_ATTEMPTS + 1):
+            active_agent = agent
+            using_fallback = False
+            attempt = 0
+            while True:
+                attempt += 1
                 try:
-                    result = await agent.run(prompt)
+                    result = await active_agent.run(prompt)
                     if hasattr(result, "response"):
                         logger.info("AI analysis completed using model %s", result.response.model_name)
                     return result
@@ -1152,11 +1188,30 @@ async def _run_transcript_analysis(
                         raise
                     if attempt == TRANSCRIPT_ANALYSIS_MAX_ATTEMPTS:
                         logger.error(
-                            "AI analysis unavailable after %s attempts (%s, HTTP status %s)",
+                            "AI analysis %s model unavailable after %s attempts (%s, HTTP status %s)",
+                            "fallback" if using_fallback else "primary",
                             attempt,
                             type(error).__name__,
                             getattr(error, "status_code", None),
                         )
+                        if not using_fallback and fallback_agent_factory:
+                            try:
+                                active_agent = fallback_agent_factory()
+                            except Exception as fallback_error:
+                                logger.error(
+                                    "Configured AI analysis fallback could not start (%s)",
+                                    type(fallback_error).__name__,
+                                )
+                                raise RuntimeError(
+                                    "The AI analysis service and its configured backup are unavailable."
+                                ) from None
+                            logger.warning(
+                                "Primary AI model unavailable after %s attempts; switching to configured fallback",
+                                attempt,
+                            )
+                            using_fallback = True
+                            attempt = 0
+                            continue
                         raise RuntimeError(
                             "The AI analysis service is temporarily unavailable after "
                             "several attempts. Please try again shortly."
@@ -1409,6 +1464,10 @@ async def rerank_candidates(
     if len(candidates) < 2:
         return candidates
     try:
+        runtime_config = get_config()
+        primary_model_name = getattr(runtime_config, "rerank_llm", None) or getattr(
+            runtime_config, "llm", None
+        )
         agent = get_rerank_agent()
         result = await _run_transcript_analysis(
             agent,
@@ -1416,6 +1475,12 @@ async def rerank_candidates(
                 candidates, performance_context, **({"instructions": instructions} if instructions else {})
             ),
             timeout_seconds=RERANK_TIMEOUT_SECONDS,
+            fallback_agent_factory=_fallback_agent_factory(
+                runtime_config,
+                primary_model_name,
+                CandidateRanking,
+                candidate_rerank_system_prompt,
+            ),
         )
         reranked = apply_candidate_ranking(candidates, result.output)
     except Exception as error:
@@ -1436,6 +1501,7 @@ async def _analyze_transcript_windows(
     clip_length: str = "auto",
     *,
     instructions: Optional[str] = None,
+    fallback_agent_factory: Callable[[], Agent] | None = None,
 ) -> List[TranscriptAnalysis]:
     """Analyse windows with bounded concurrency, tolerating some failures.
 
@@ -1455,7 +1521,9 @@ async def _analyze_transcript_windows(
                 clip_length=clip_length,
                 **({"instructions": instructions} if instructions else {}),
             )
-            result = await _run_transcript_analysis(agent, prompt)
+            result = await _run_transcript_analysis(
+                agent, prompt, fallback_agent_factory=fallback_agent_factory
+            )
             return result.output
 
     tasks = [asyncio.create_task(run_window(window)) for window in windows]
@@ -1688,7 +1756,14 @@ async def get_most_relevant_parts_by_transcript(
     )
 
     try:
+        runtime_config = get_config()
         agent = get_transcript_agent(clip_length)
+        fallback_agent_factory = _fallback_agent_factory(
+            runtime_config,
+            getattr(runtime_config, "llm", None),
+            TranscriptAnalysis,
+            build_transcript_system_prompt(clip_length),
+        )
         transcript_lines = _parse_transcript_lines(transcript)
         transcript_spans = _parse_transcript_spans(transcript)
         windows = split_transcript_into_windows(transcript)
@@ -1702,13 +1777,20 @@ async def get_most_relevant_parts_by_transcript(
                     performance_context=performance_context,
                     clip_length=clip_length,
                     **steering,
-                )
+                ),
+                fallback_agent_factory=fallback_agent_factory,
             )
             analyses = [result.output]
         else:
             logger.info("Analysing transcript in %d overlapping windows", len(windows))
             analyses = await _analyze_transcript_windows(
-                agent, windows, clip_signals, performance_context, clip_length, **steering
+                agent,
+                windows,
+                clip_signals,
+                performance_context,
+                clip_length,
+                fallback_agent_factory=fallback_agent_factory,
+                **steering,
             )
 
         candidates: List[TranscriptSegment] = []

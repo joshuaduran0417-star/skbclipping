@@ -698,7 +698,11 @@ async def test_scheduling_follows_the_plan_but_publishing_now_does_not(service, 
 
 
 @pytest.mark.asyncio
-async def test_create_post_schedules_future_posts_without_enqueueing(service):
+async def test_create_post_schedules_future_posts_without_enqueueing(service, monkeypatch):
+    async def summary(_self, _user_id):
+        return {"can_schedule_posts": True}
+
+    monkeypatch.setattr(social_module.BillingService, "get_usage_summary", summary)
     account = await _connect(service)
     when = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()
     post = await service.create_post(

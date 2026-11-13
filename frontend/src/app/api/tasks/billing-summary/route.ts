@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { auth } from "@/lib/auth";
 import { buildBackendAuthHeaders } from "@/lib/backend-auth";
+import { getPrismaClient } from "@/server/prisma";
 import { backendTraceHeaders } from "@/server/backend-api";
 import { restorePastDueEntitlement } from "@/server/stripe-subscription-sync";
 
@@ -36,8 +37,38 @@ export async function GET() {
     }
   }
 
+  let responseBody = responseText;
+  if (upstream.ok) {
+    try {
+      const summary = JSON.parse(responseText) as { plan?: string };
+      if (summary.plan === "self_host") {
+        const user = await getPrismaClient().user.findUnique({
+          where: { id: session.user.id },
+          select: {
+            plan: true,
+            subscription_provider: true,
+            subscription_status: true,
+            billing_period_end: true,
+          },
+        });
+        if (user?.subscription_provider === "admin") {
+          const expired = !user.billing_period_end || user.billing_period_end <= new Date();
+          responseBody = JSON.stringify({
+            ...summary,
+            profile_plan: user.plan,
+            profile_subscription_provider: "admin",
+            profile_subscription_status: expired ? "expired" : user.subscription_status,
+          });
+        }
+      }
+    } catch (error) {
+      console.error("Failed to load the profile plan for the billing summary", error);
+      return NextResponse.json({ error: "Could not load billing summary" }, { status: 500 });
+    }
+  }
+
   const traceId = upstream.headers.get("x-trace-id");
-  return new NextResponse(responseText, {
+  return new NextResponse(responseBody, {
     status: upstream.status,
     headers: {
       "Content-Type": upstream.headers.get("content-type") || "application/json",

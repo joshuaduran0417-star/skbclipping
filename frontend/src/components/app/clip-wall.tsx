@@ -315,17 +315,27 @@ const STEPS = [
   { id: "fetching", until: 20, hue: 245 },
   { id: "transcribing", until: 45, hue: 305 },
   { id: "finding", until: 65, hue: 80 },
-  { id: "rendering", until: 100, hue: 25 },
+  { id: "cutting", until: 96, hue: 25 },
+  { id: "uploading", until: 100, hue: 145 },
 ] as const;
+
+const STEP_FALLBACK_LABELS = {
+  fetching: "Fetching video",
+  transcribing: "Transcribing",
+  finding: "Finding moments with AI",
+  cutting: "Cutting clips",
+  uploading: "Saving clips to your library",
+} as const;
 
 function activeStep(status: string, progress: number, message: string) {
   if (status === "queued") return -1;
   if (isDownloadRecovery(message)) return 0;
   const text = message.toLowerCase();
+  if (/^(saving|storing|uploading) clips?\b/.test(text)) return 4;
   // Workflow planning ("Mapping the story...", "Finding where '<topic>' comes up..."), checked
   // first: the quoted topic is the user's own words and may say anything.
   if (/^(reading|mapping|planning|picking|choosing|writing|checking|finding where)\b/.test(text)) return 2;
-  if (/render|creating (clip|part|recap|trailer)|clip \d|saving/.test(text)) return 3;
+  if (/render|creating (clip|part|recap|trailer)|clip \d|cutting/.test(text)) return 3;
   if (/analy|moment|segment|ai /.test(text)) return 2;
   if (/transcri/.test(text)) return 1;
   if (/download|fetch|preparing/.test(text)) return 0;
@@ -374,12 +384,13 @@ export function ProcessingPanel({ status, progress, message, startedAt, elapsedS
   const ticking = useElapsed(elapsedSeconds === undefined ? startedAt : undefined);
   const elapsed = elapsedSeconds ?? ticking;
   const recovery = status === "processing" && isDownloadRecovery(message);
-  const step = activeStep(status, progress, message);
+  const safeProgress = Number.isFinite(progress) ? Math.min(100, Math.max(0, Math.round(progress))) : 0;
+  const step = activeStep(status, safeProgress, message);
   const clip = clipProgress === undefined ? clipProgressFromMessage(message) : clipProgress;
-  const remaining = progress > 0 ? (elapsed * (100 - progress)) / progress : Infinity;
+  const remaining = safeProgress > 0 ? (elapsed * (100 - safeProgress)) / safeProgress : Infinity;
   const eta = recovery ? t("recovery.heading")
     : status === "queued" ? t("eta.queued")
-    : progress < 10 || elapsed < 5 ? t("eta.estimating")
+    : safeProgress < 10 || elapsed < 5 ? t("eta.estimating")
       : remaining < 50 ? t("eta.underMinute")
         : t("eta.minutes", { count: Math.round(remaining / 60) });
   return (
@@ -398,10 +409,25 @@ export function ProcessingPanel({ status, progress, message, startedAt, elapsedS
           <p>{t(`recovery.messages.${delayMessage}`)}</p>
         </div>
       )}
-      <div className="mt-4 h-2 rounded-full bg-stone-200/60 dark:bg-stone-800/60" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-label={t("percentComplete", { progress })}>
-        <div className="metal-flow h-full rounded-full transition-[width] duration-700 ease-out" style={{ width: `${Math.max(progress, 1)}%` }} />
+      <div
+        className="relative mt-4 h-7 overflow-hidden rounded-full bg-stone-200/80 dark:bg-stone-800/80"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={safeProgress}
+        aria-label={t("percentComplete", { progress: safeProgress })}
+      >
+        <div className="metal-flow absolute inset-y-0 left-0 rounded-full transition-[width] duration-700 ease-out" style={{ width: `${safeProgress}%` }} />
+        <div aria-hidden className="absolute inset-0 flex items-center justify-between gap-2 px-2.5">
+          <span className="min-w-0 truncate rounded bg-black/35 px-2 py-0.5 text-[11px] font-medium text-white">
+            {step < 0 ? t("eta.queued") : stepLabel(t, workflow, STEPS[step].id)}
+          </span>
+          <span className="shrink-0 rounded bg-black/45 px-2 py-0.5 text-xs font-semibold tabular-nums text-white">
+            {safeProgress}%
+          </span>
+        </div>
       </div>
-      <ol className="mt-2.5 grid text-xs" style={{ gridTemplateColumns: STEPS.map((s, i) => `${s.until - (i ? STEPS[i - 1].until : 0)}fr`).join(" ") }}>
+      <ol className="mt-2.5 grid grid-cols-5 text-xs">
         {STEPS.map((s, i) => (
           <li key={s.id} className={cn("flex items-center gap-1 truncate pr-2", i < step ? "text-foreground/60" : i === step ? "font-medium text-foreground" : "text-foreground/35")}>
             {i < step && <Check className="size-3 shrink-0" />}
@@ -416,7 +442,10 @@ export function ProcessingPanel({ status, progress, message, startedAt, elapsedS
 
 function stepLabel(t: TaskT, workflow: Workflow, step: (typeof STEPS)[number]["id"]) {
   const key = `stepsByWorkflow.${workflow}.${step}`;
-  return t.has(key) ? t(key) : t(`steps.${step}`);
+  const defaultKey = `steps.${step}`;
+  if (t.has(key)) return t(key);
+  // An older cached catalog must not crash the generation screen.
+  return t.has(defaultKey) ? t(defaultKey) : STEP_FALLBACK_LABELS[step];
 }
 
 /** The clip grid while processing: finished clips, then 9:16 placeholders for the rest. */

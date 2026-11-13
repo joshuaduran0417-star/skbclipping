@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -27,7 +27,10 @@ def _billing_row(
     provider: str | None = None,
     cancel_at: datetime | None = None,
     legacy_hd: bool = False,
+    period_start: datetime | None = None,
+    period_end: datetime | None = None,
 ):
+    now = datetime.now(timezone.utc)
     return type(
         "BillingRow",
         (),
@@ -35,8 +38,8 @@ def _billing_row(
             "plan": plan,
             "subscription_status": status,
             "subscription_provider": provider,
-            "billing_period_start": datetime.now(timezone.utc),
-            "billing_period_end": datetime.now(timezone.utc),
+            "billing_period_start": period_start or now,
+            "billing_period_end": period_end or now,
             "trial_ends_at": None,
             "subscription_cancel_at": cancel_at,
             "legacy_hd": legacy_hd,
@@ -98,6 +101,81 @@ async def test_paid_plans_meter_source_minutes(plan, limit):
     assert summary["minute_limit"] == limit
     assert summary["remaining_minutes"] == 1
     assert summary["can_create_task"] is True
+
+
+@pytest.mark.asyncio
+async def test_admin_assigned_plan_expires_and_stops_access():
+    now = datetime.now(timezone.utc)
+    service = BillingService(
+        _FakeSession([
+            _billing_row(
+                "scale",
+                provider="admin",
+                period_start=now - timedelta(days=30),
+                period_end=now - timedelta(days=1),
+            ),
+            _usage_row(1, 12),
+        ])
+    )
+    service.config.self_host = False
+    service.config.monetization_enabled = False
+
+    summary = await service.get_usage_summary("user-1")
+
+    assert summary["plan"] == "scale"
+    assert summary["subscription_provider"] == "admin"
+    assert summary["subscription_status"] == "expired"
+    assert summary["subscription_expires_at"] < now
+    assert summary["remaining_minutes"] == 0
+    assert summary["can_create_task"] is False
+
+
+@pytest.mark.asyncio
+async def test_active_admin_assigned_plan_uses_the_plan_minute_allowance():
+    now = datetime.now(timezone.utc)
+    expires_at = now + timedelta(days=30)
+    service = BillingService(
+        _FakeSession([
+            _billing_row(
+                "pro",
+                provider="admin",
+                period_start=now,
+                period_end=expires_at,
+            ),
+            _usage_row(2, 45),
+        ])
+    )
+    service.config.self_host = False
+    service.config.monetization_enabled = False
+    service.config.pro_plan_minute_limit = 600
+
+    summary = await service.get_usage_summary("user-1")
+
+    assert summary["monetization_enabled"] is True
+    assert summary["subscription_provider"] == "admin"
+    assert summary["subscription_status"] == "active"
+    assert summary["subscription_expires_at"] == expires_at
+    assert summary["minute_limit"] == 600
+    assert summary["remaining_minutes"] == 555
+    assert summary["can_create_task"] is True
+
+
+@pytest.mark.asyncio
+async def test_self_hosted_summary_reports_tracked_usage_without_plan_limits():
+    service = BillingService(  # type: ignore[arg-type]
+        _FakeSession([_billing_row("free", "inactive"), _usage_row(3, 42)])
+    )
+    service.config.self_host = True
+    service.config.monetization_enabled = False
+
+    summary = await service.get_usage_summary("user-1")
+
+    assert summary["monetization_enabled"] is False
+    assert summary["plan"] == "self_host"
+    assert summary["usage_count"] == 3
+    assert summary["usage_minutes"] == 42
+    assert summary["minute_limit"] is None
+    assert summary["remaining_minutes"] is None
 
 
 @pytest.mark.asyncio

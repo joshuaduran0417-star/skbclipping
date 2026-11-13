@@ -70,6 +70,7 @@ import redis.asyncio as redis
 from ...clip_editor import export_with_preset, EXPORT_PRESETS
 
 logger = logging.getLogger(__name__)
+HOOK_TITLE_STYLES = {"clean", "highlight", "boxed", "outlined"}
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
 
@@ -324,6 +325,7 @@ def _merge_task_source_metadata(
     source_type: Any = None,
     output_format: Any = None,
     add_subtitles: Any = None,
+    hook_style: Any = None,
     cleanup_settings: Dict[str, Any] | None = None,
 ) -> Dict[str, Any]:
     merged = dict(existing or {})
@@ -336,15 +338,12 @@ def _merge_task_source_metadata(
         merged["output_format"] = output_format
     if isinstance(add_subtitles, bool):
         merged["add_subtitles"] = add_subtitles
+    if isinstance(hook_style, str) and hook_style in HOOK_TITLE_STYLES:
+        merged["hook_style"] = hook_style
     if cleanup_settings:
         merged.update(cleanup_settings)
 
     return merged
-
-
-# Matches the admin dashboard's live queue: queued, processing, and the
-# pre-queue pending default. Finished tasks stay visible only to their owner.
-ADMIN_READABLE_TASK_STATUSES = {"queued", "processing", "pending"}
 
 
 async def _load_task_for_user(
@@ -372,14 +371,12 @@ async def _require_task_owner(
 async def _authorize_task_reader(
     request: Request, task_service: TaskService, db: AsyncSession, task_id: str
 ):
-    """Owner, or an admin reading a task that is still active. Returns (user_id, task)."""
+    """Owner or admin may read a task; writes remain owner-only."""
     user_id, task = await _load_task_for_user(request, task_service, db, task_id)
 
     if task.get("user_id") == user_id:
         return user_id, task
-    if task.get("status") in ADMIN_READABLE_TASK_STATUSES and await user_is_admin(
-        db, user_id
-    ):
+    if await user_is_admin(db, user_id):
         return user_id, task
 
     raise HTTPException(status_code=403, detail="Not authorized for this task")
@@ -572,6 +569,9 @@ async def _create_task(request: Request, db: AsyncSession, attempt: SourceAttemp
     font_size = _normalize_font_size(font_options.get("font_size"))
     font_color = _normalize_font_color(font_options.get("font_color"))
     caption_template = data.get("caption_template", "default")
+    hook_style = data.get("hook_style", "clean")
+    if not isinstance(hook_style, str) or hook_style not in HOOK_TITLE_STYLES:
+        raise HTTPException(status_code=422, detail="Unsupported hook title style.")
     include_broll = data.get("include_broll") is True
     runtime_config = get_config()
     processing_mode = data.get(
@@ -609,6 +609,7 @@ async def _create_task(request: Request, db: AsyncSession, attempt: SourceAttemp
         "font_size": font_size,
         "font_color": font_color,
         "caption_template": caption_template,
+        "hook_style": hook_style,
         "include_broll": include_broll,
         "processing_mode": processing_mode,
         "output_format": output_format,
@@ -670,7 +671,7 @@ async def _create_task(request: Request, db: AsyncSession, attempt: SourceAttemp
             raise HTTPException(status_code=exc.status, detail=exc.to_detail()) from None
 
         async with generation_allowance_guard(
-            db, user_id, enabled=runtime_config.monetization_enabled
+            db, user_id, enabled=billing.get("monetization_enabled", False)
         ):
             await billing_service.assert_can_create_task(user_id, duration_seconds)
             # Create task
@@ -709,6 +710,7 @@ async def _create_task(request: Request, db: AsyncSession, attempt: SourceAttemp
                         source_type=source_type,
                         output_format=output_format,
                         add_subtitles=add_subtitles,
+                        hook_style=hook_style,
                         cleanup_settings=cleanup_settings,
                     ),
                     db=db,
@@ -732,6 +734,7 @@ async def _create_task(request: Request, db: AsyncSession, attempt: SourceAttemp
                     add_subtitles,
                     cleanup_settings,
                     clip_length,
+                    hook_style=hook_style,
                     _job_id=processing_job_id,
                 )
 
@@ -1502,13 +1505,20 @@ async def export_clip(
 async def cancel_task(
     task_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
-    """Cancel an active queued or processing task."""
+    """Cancel an active task owned by the caller or any task for an admin."""
     try:
         task_service = TaskService(db)
-        task = await _require_task_owner(request, task_service, db, task_id)
+        user_id, task = await _authorize_task_reader(
+            request, task_service, db, task_id
+        )
+        is_admin_cancelling = task.get("user_id") != user_id
 
-        if task.get("status") in ["completed", "error", "cancelled"]:
-            return {"message": f"Task already in terminal state: {task.get('status')}"}
+        if task.get("status") not in {"queued", "processing", "pending"}:
+            return {
+                "message": f"Task is no longer active: {task.get('status')}",
+                "status": task.get("status"),
+                "cancelled": False,
+            }
 
         runtime_config = get_config()
         redis_client = redis.Redis(
@@ -1522,16 +1532,32 @@ async def cancel_task(
         finally:
             await redis_client.aclose()
 
-        await task_service.task_repo.update_task_status(
+        cancelled = await task_service.task_repo.update_task_status(
             db,
             task_id,
             "cancelled",
             progress=0,
-            progress_message="Cancelled by user",
-            expected_statuses=["queued", "processing"],
+            progress_message=(
+                "Cancelled by administrator" if is_admin_cancelling else "Cancelled by user"
+            ),
+            expected_statuses=["queued", "processing", "pending"],
         )
 
-        return {"message": "Task cancellation requested"}
+        if not cancelled:
+            latest_task = await task_service.task_repo.get_task_by_id(db, task_id)
+            if latest_task is None:
+                raise HTTPException(status_code=404, detail="Task not found")
+            return {
+                "message": f"Task is no longer active: {latest_task.get('status')}",
+                "status": latest_task.get("status"),
+                "cancelled": False,
+            }
+
+        return {
+            "message": "Task cancellation requested",
+            "status": "cancelled",
+            "cancelled": True,
+        }
     except HTTPException:
         raise
     except Exception as e:
@@ -1598,6 +1624,9 @@ async def resume_task(
             asub = metadata.get("add_subtitles", add_subtitles)
             if isinstance(asub, bool):
                 add_subtitles = asub
+            hook_style = metadata.get("hook_style", "clean")
+            if not isinstance(hook_style, str) or hook_style not in HOOK_TITLE_STYLES:
+                hook_style = "clean"
             cleanup_settings = normalize_clip_cleanup_settings(
                 metadata.get("cut_long_pauses"),
                 metadata.get("pause_threshold_ms"),
@@ -1608,10 +1637,12 @@ async def resume_task(
             if not source_url or not source_type:
                 raise HTTPException(status_code=400, detail="Task source URL is missing")
 
+            billing_service = BillingService(db)
+            billing = await billing_service.get_usage_summary(task["user_id"])
             async with generation_allowance_guard(
-                db, task["user_id"], enabled=get_config().monetization_enabled
+                db, task["user_id"], enabled=billing.get("monetization_enabled", False)
             ):
-                await BillingService(db).assert_can_resume_task(task["user_id"], task_id)
+                await billing_service.assert_can_resume_task(task["user_id"], task_id)
 
                 try:
                     runtime_config = get_config()
@@ -1657,6 +1688,7 @@ async def resume_task(
                         add_subtitles,
                         cleanup_settings,
                         normalize_clip_length(metadata.get("clip_length")),
+                        hook_style=hook_style,
                         _job_id=processing_job_id,
                     )
                 except Exception:

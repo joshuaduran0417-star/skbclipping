@@ -16,8 +16,7 @@
     "users": "Total de usuários",
     "admins": "Admins",
     "tasks": "Total de tarefas",
-    "completed": "Tarefas concluídas",
-    "processing": "Em processamento agora"
+    "completed": "Tarefas concluídas"
   },
   "columns": {
     "creator": "Criador",
@@ -59,30 +58,52 @@
   "processing": {
     "title": "Tarefas em processamento",
     "description": "Fila ao vivo de todos os usuários.",
-    "empty": "Nenhuma tarefa está em processamento."
+    "empty": "Nenhuma tarefa está em processamento.",
+    "cancel": "Cancelar geração",
+    "cancelling": "Cancelando...",
+    "cancelled": "Cancelada",
+    "confirmCancel": "Cancelar esta geração? O processamento será interrompido para a pessoa responsável.",
+    "cancelFailed": "Não foi possível cancelar a geração",
+    "noLongerActive": "Esta geração não está mais ativa."
   },
   "users": {
     "title": "Usuários",
-    "description": "Usuários mais recentes. Pesquise por e-mail ou nome para encontrar qualquer pessoa. Alterne o acesso de administrador, o 1080p mantido e veja as tarefas.",
+    "description": "Usuários mais recentes. Pesquise por e-mail ou nome. Gerencie acesso de administrador, planos, 1080p mantido e tarefas.",
     "adminBadge": "Admin",
     "joined": "{email} · entrou em {date}",
+    "activeTime": "Sessão ativa: {duration}",
+    "offline": "Offline",
+    "minutesUsed": "{minutes} min de vídeo usados neste mês",
+    "taskCount": "{count} tarefas",
     "viewTasks": "Ver tarefas de {email}",
     "updateFailed": "Não foi possível atualizar o usuário",
     "removeAdmin": "Remover admin",
     "makeAdmin": "Tornar admin",
-    "descriptionSearch": "Usuários correspondentes a “{query}”. Alterne o acesso de administrador, o 1080p mantido e veja as tarefas.",
+    "descriptionSearch": "Usuários correspondentes a “{query}”. Gerencie acesso de administrador, planos, 1080p mantido e tarefas.",
     "searchPlaceholder": "Pesquisar usuários",
     "searchLabel": "Pesquisar usuários por e-mail ou nome",
     "clearSearch": "Limpar",
     "legacyBadge": "1080p mantido",
     "keepHd": "Manter 1080p",
     "removeHd": "Remover 1080p",
-    "hdUpdateFailed": "Não foi possível atualizar o 1080p"
+    "hdUpdateFailed": "Não foi possível atualizar o 1080p",
+    "selectPlan": "Selecionar plano",
+    "planInterval": "Duração do plano",
+    "freePlan": "Grátis",
+    "proPlan": "Pro",
+    "creatorPlan": "Creator",
+    "monthly": "Mensal",
+    "yearly": "Anual",
+    "saveChanges": "Salvar alterações",
+    "planUpdateFailed": "Não foi possível atualizar o plano",
+    "externalSubscriptionActive": "Uma assinatura ativa da Stripe ou da App Store deve ser gerenciada pelo respectivo provedor.",
+    "planExpires": "Plano de admin até {date}"
   },
   "explorer": {
     "title": "Explorador de tarefas",
     "viewing": "Vendo {name} ({email})",
     "description": "Veja as gerações de um usuário específico.",
+    "viewLibrary": "Abrir biblioteca completa",
     "clear": "Limpar filtro",
     "selectUser": "Selecione a contagem de tarefas de um usuário para vê-las.",
     "empty": "Nenhuma tarefa encontrada para este usuário."

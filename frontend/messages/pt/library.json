@@ -21,6 +21,8 @@
   "card": {
     "queued": "Na fila",
     "finding": "Encontrando os melhores momentos…",
+    "progress": "{progress}%",
+    "progressLabel": "Progresso da geração: {progress}%",
     "needsAttention": "Precisa de atenção",
     "youtube": "YouTube",
     "upload": "Envio",
@@ -41,11 +43,18 @@
     }
   },
   "title": "Biblioteca",
+  "adminView": {
+    "title": "Biblioteca de {name}",
+    "notice": "Visualização administrativa somente leitura da biblioteca de {name} ({email}).",
+    "back": "Voltar ao usuário no Admin",
+    "denied": "Somente administradores podem ver a biblioteca de outro usuário."
+  },
   "summary": "{count, plural, one {# geração} other {# gerações}} · passe o cursor para pré-visualizar, selecione para gerenciar em lote",
   "searchPlaceholder": "Buscar por título",
   "searchLabel": "Buscar gerações",
   "new": "Nova",
   "filterLabel": "Filtrar gerações",
+  "deleteFailed": "Excluir com falha",
   "filters": {
     "all": "Todas",
     "ready": "Prontas",

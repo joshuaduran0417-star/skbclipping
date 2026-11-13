@@ -8,7 +8,20 @@
     "agents": "智能体与 API",
     "settings": "设置",
     "admin": "管理",
+    "adminShort": "管理",
     "newGeneration": "新建生成"
+  },
+  "liveLaunch": {
+    "badge": "全新 · 直播工作室",
+    "title": "直播录制功能现已上线",
+    "description": "按时间间隔录制公开的 YouTube、Twitch 或 Kick 直播，并让 AI 在直播进行时寻找精彩片段。还可以选择字幕和吸睛标题样式。",
+    "features": {
+      "intervals": "按时间间隔录制",
+      "highlights": "AI 精选精彩片段",
+      "styles": "自定义短片样式"
+    },
+    "go": "前往 Live",
+    "dismiss": "暂不"
   },
   "search": {
     "generations": "搜索生成记录",
@@ -35,12 +48,15 @@
     "left": "本周期剩余 {count} 个",
     "videosThisPeriod": "本周期的视频",
     "minutesOf": "{used} / {limit} 分钟",
-    "minutes": "{used} 分钟",
-    "minutesLeft": "本月剩余 {count} 分钟",
-    "minutesThisMonth": "本月视频分钟数"
+    "minutes": "已用 {used} 分钟",
+    "minutesLeft": "本月可用 {count} 分钟",
+    "minutesThisMonth": "本月已使用的视频分钟数",
+    "mobileAccessible": "本月已使用 {used} 分钟视频",
+    "adminExpired": "管理员分配的方案已过期"
   },
   "user": {
     "creator": "创作者",
+    "activePlan": "当前方案：{name}",
     "accountProfile": "账户与个人资料",
     "signOut": "退出登录",
     "signingOut": "正在退出…",

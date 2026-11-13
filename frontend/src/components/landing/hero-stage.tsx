@@ -155,15 +155,10 @@ export function HeroStage() {
 
         {/* 1 · The long video */}
         <div className="w-full max-w-[320px] shrink-0">
-          <a
-            href={DEMO_SOURCE.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="block rounded-2xl border bg-background p-2.5 shadow-[0_20px_50px_-30px_rgb(28_25_23/0.35)] transition-colors hover:border-foreground/20"
-          >
+          <div className="rounded-2xl border bg-background p-2.5 shadow-[0_20px_50px_-30px_rgb(28_25_23/0.35)]">
             <div className="relative aspect-video overflow-hidden rounded-xl bg-black">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/clips/source.jpg" alt="" className="size-full object-cover" />
+              <img src="/clips/creator-source.jpg" alt="" className="size-full object-cover" />
               <span className="absolute bottom-2 left-2 flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur">
                 <SocialProviderIcon provider="youtube" className="size-3" />
                 {t("longForm")}
@@ -191,7 +186,7 @@ export function HeroStage() {
                 {clip.range.split(" ")[0]}
               </span>
             </div>
-          </a>
+          </div>
           <StepLabel n={1}>{t("steps.source")}</StepLabel>
         </div>
 

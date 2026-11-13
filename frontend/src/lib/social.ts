@@ -16,9 +16,56 @@ export interface SocialProviderStatus {
   configured: boolean;
   /** Turned off for now by the `tiktok_publishing` feature flag; reported as unconfigured too. */
   paused?: boolean;
+  app_audited?: boolean;
   supported_privacy_levels: SocialPrivacyLevel[];
   default_privacy_level?: SocialPrivacyLevel;
   setup_hint: string | null;
+}
+
+export type SocialProviderStatusKey = "paused" | "setupNeeded" | "comingSoon";
+
+export function socialProviderStatusKey(
+  provider: SocialProviderStatus,
+  publishingEnabled: boolean,
+): SocialProviderStatusKey | null {
+  if (provider.configured) return null;
+  if (provider.paused) return "paused";
+  return publishingEnabled ? "setupNeeded" : "comingSoon";
+}
+
+export type TikTokViewTrend = {
+  status: "insufficient" | "falling" | "rising" | "steady";
+  changePercent: number | null;
+};
+
+export function getTikTokViewTrend(
+  days: { by_provider: Partial<Record<SocialProviderId, number>> }[],
+): TikTokViewTrend {
+  const recentTwoWeeks = days.slice(-14);
+  if (recentTwoWeeks.length < 14) return { status: "insufficient", changePercent: null };
+
+  const previousWeek = recentTwoWeeks.slice(0, 7);
+  const currentWeek = recentTwoWeeks.slice(7);
+  const previousMeasured = previousWeek.filter((day) => day.by_provider.tiktok !== undefined);
+  const currentMeasured = currentWeek.filter((day) => day.by_provider.tiktok !== undefined);
+  if (previousMeasured.length < 3 || currentMeasured.length < 3) {
+    return { status: "insufficient", changePercent: null };
+  }
+
+  const previousViews = previousMeasured.reduce((total, day) => total + (day.by_provider.tiktok ?? 0), 0)
+    / previousMeasured.length;
+  const currentViews = currentMeasured.reduce((total, day) => total + (day.by_provider.tiktok ?? 0), 0)
+    / currentMeasured.length;
+  if (previousViews === 0) {
+    return currentViews > 0
+      ? { status: "rising", changePercent: null }
+      : { status: "steady", changePercent: 0 };
+  }
+
+  const changePercent = ((currentViews - previousViews) / previousViews) * 100;
+  if (changePercent <= -20) return { status: "falling", changePercent };
+  if (changePercent >= 20) return { status: "rising", changePercent };
+  return { status: "steady", changePercent };
 }
 
 export interface SocialConnection {

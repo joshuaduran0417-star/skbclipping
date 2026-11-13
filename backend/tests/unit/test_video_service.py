@@ -1,10 +1,13 @@
+import asyncio
 import json
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
 from src.services import video_service as video_service_module
 from src.services.video_service import VideoService, resolve_upload_for_edit
+from src.media.transcription import get_video_transcript
 
 
 @pytest.fixture(autouse=True)
@@ -18,6 +21,60 @@ class _EmptyAnalysis:
     summary = "No strong standalone segment found"
     key_topics = []
     most_relevant_segments = []
+
+
+@pytest.mark.asyncio
+async def test_clip_activity_peaks_run_audio_and_visual_scans_concurrently(
+    monkeypatch, tmp_path
+):
+    source = tmp_path / "source.mp4"
+    started = set()
+    both_started = asyncio.Event()
+
+    async def fake_run_in_thread(func, *_args, **_kwargs):
+        started.add(func)
+        if len(started) == 2:
+            both_started.set()
+        await asyncio.wait_for(both_started.wait(), timeout=1)
+        if func is video_service_module.detect_audio_peak_times:
+            return [3.0]
+        if func is video_service_module.detect_visual_activity_peak_times:
+            return [8.0]
+        raise AssertionError(f"Unexpected activity scanner: {func}")
+
+    monkeypatch.setattr(video_service_module, "run_in_thread", fake_run_in_thread)
+
+    peaks = await VideoService.extract_clip_activity_peaks(source, 30)
+
+    assert peaks == ([3.0], [8.0])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("processing_mode", "expected_beam_size"),
+    [("fast", 1), ("balanced", 3), ("quality", 5)],
+)
+async def test_whisper_beam_size_tracks_processing_mode(
+    monkeypatch, tmp_path, processing_mode, expected_beam_size
+):
+    config = SimpleNamespace(transcription_provider="whisper")
+    run_in_thread = AsyncMock(return_value="transcript")
+    monkeypatch.setattr(video_service_module, "get_config", lambda: config)
+    monkeypatch.setattr(video_service_module, "run_in_thread", run_in_thread)
+    video_path = tmp_path / "source.mp4"
+
+    transcript = await VideoService.generate_transcript(
+        video_path, processing_mode=processing_mode
+    )
+
+    assert transcript == "transcript"
+    run_in_thread.assert_awaited_once_with(
+        get_video_transcript,
+        video_path,
+        "best",
+        None,
+        whisper_beam_size=expected_beam_size,
+    )
 
 
 @pytest.mark.asyncio
@@ -44,11 +101,18 @@ async def test_process_video_complete_uses_fallback_when_ai_selects_no_segments(
         "_get_file_duration",
         staticmethod(lambda _path: 42.0),
     )
+    activity_scan_started = asyncio.Event()
 
     async def fake_generate_transcript(
         _video_path, processing_mode="balanced", source_url=None
     ):
+        await asyncio.sleep(0)
+        assert activity_scan_started.is_set()
         return "[00:00 - 00:01] hello"
+
+    async def fake_extract_activity_peaks(_video_path, _video_end):
+        activity_scan_started.set()
+        return [0.5], [0.5]
 
     async def fake_analyze_transcript(_transcript, clip_signals=None, performance_context=None, clip_length="auto"):
         return _EmptyAnalysis()
@@ -62,6 +126,11 @@ async def test_process_video_complete_uses_fallback_when_ai_selects_no_segments(
         VideoService,
         "generate_transcript",
         staticmethod(fake_generate_transcript),
+    )
+    monkeypatch.setattr(
+        VideoService,
+        "extract_clip_activity_peaks",
+        staticmethod(fake_extract_activity_peaks),
     )
     monkeypatch.setattr(
         VideoService,

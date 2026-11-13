@@ -67,6 +67,8 @@ RECAP_PLAN = {"version": "wf-v1", "workflow": "recap", "title": "Recap", "points
 def _workflow_service(workflow, segments, plan, options=None, events=None):
     """build_task_service with a workflow task row and a planned pipeline result."""
     service = build_task_service()
+    service.db.info = {}
+    service.db.execute = AsyncMock(return_value=SimpleNamespace(fetchone=lambda: None))
     events = events if events is not None else []
     service.task_repo.get_task_by_id = AsyncMock(return_value={
         "status": "queued", "workflow": workflow, "workflow_options": options or {}, "include_broll": False,

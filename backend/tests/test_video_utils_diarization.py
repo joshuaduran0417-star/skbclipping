@@ -82,6 +82,29 @@ class VideoUtilsDiarizationTests(unittest.TestCase):
         self.assertEqual(result["segments"][0]["words"][0]["end"], 0.5)
         self.assertEqual(model.kwargs["beam_size"], 5)
 
+    def test_faster_whisper_uses_requested_beam_size(self):
+        class FakeFasterWhisperModel:
+            def transcribe(self, *_args, **kwargs):
+                self.kwargs = kwargs
+                return iter([]), SimpleNamespace(language="en")
+
+        model = FakeFasterWhisperModel()
+        with patch(
+            "src.media.transcription._prepare_audio_for_transcription",
+            return_value=Path("sample.mp3"),
+        ), patch(
+            "src.media.transcription._get_whisper_model",
+            return_value=model,
+        ), patch(
+            "src.media.transcription._FASTER_WHISPER_AVAILABLE",
+            True,
+        ):
+            transcription.transcribe_with_whisper(
+                Path("sample.mp4"), beam_size=1
+            )
+
+        self.assertEqual(model.kwargs["beam_size"], 1)
+
     def test_format_transcript_for_analysis_uses_diarized_utterances(self):
         transcript = SimpleNamespace(
             utterances=[
@@ -203,6 +226,16 @@ class VideoUtilsDiarizationTests(unittest.TestCase):
         with patch(
             "src.media.transcription._submit_and_wait_for_assemblyai_transcript",
             return_value=transcript,
+        ), patch(
+            "src.media.transcription.get_config",
+            return_value=SimpleNamespace(
+                transcription_provider="assemblyai",
+                assembly_ai_api_key="test",
+                assembly_ai_http_timeout_seconds=60,
+                assembly_ai_request_timeout_seconds=60,
+                assembly_ai_speech_model="",
+                transcription_language="",
+            ),
         ):
             with tempfile.TemporaryDirectory() as temp_dir:
                 video_path = Path(temp_dir) / "sample.mp4"

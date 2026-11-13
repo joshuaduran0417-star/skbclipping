@@ -4,6 +4,7 @@
     "load": "Falha ao carregar a tarefa",
     "fetchTask": "Falha ao buscar a tarefa: {status}",
     "fetchClips": "Falha ao buscar os clipes: {status}",
+    "accessDenied": "Você não tem acesso a esta geração. Abra uma geração pela sua biblioteca.",
     "updateTitle": "Falha ao atualizar o título",
     "deleteTask": "Falha ao excluir a tarefa",
     "deleteClip": "Falha ao excluir o clipe",
@@ -122,8 +123,9 @@
   "steps": {
     "fetching": "Buscando vídeo",
     "transcribing": "Transcrevendo",
-    "finding": "Encontrando momentos",
-    "rendering": "Renderizando clipes"
+    "finding": "Encontrando momentos com IA",
+    "cutting": "Cortando clipes",
+    "uploading": "Salvando clipes na biblioteca"
   },
   "eta": {
     "queued": "Aguardando um worker",
@@ -178,19 +180,19 @@
   "stepsByWorkflow": {
     "series": {
       "finding": "Mapeando a história",
-      "rendering": "Cortando as partes"
+      "cutting": "Cortando as partes"
     },
     "topic": {
       "finding": "Encontrando momentos sobre o seu tema",
-      "rendering": "Renderizando clipes"
+      "cutting": "Cortando clipes"
     },
     "recap": {
       "finding": "Escolhendo os pontos principais",
-      "rendering": "Editando o seu resumo"
+      "cutting": "Editando o seu resumo"
     },
     "trailer": {
       "finding": "Escrevendo o trailer",
-      "rendering": "Editando o seu trailer"
+      "cutting": "Editando o seu trailer"
     }
   },
   "workflowNotes": {

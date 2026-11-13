@@ -32,6 +32,26 @@ def test_short_chinese_title_stays_on_one_line():
     _, events = build_hook_title_ass(CHINESE[:6], {}, 1080, 1920, 6, "Arial", 62)
     assert "\\N" not in events[0]
 
+def test_hook_title_looks_are_applied_to_the_burned_title():
+    clean_style, clean_events = build_hook_title_ass(
+        "Amazing 2026 moment", {}, 1080, 1920, 6, "Arial", 62, hook_look="clean"
+    )
+    highlight_style, highlight_events = build_hook_title_ass(
+        "Amazing 2026 moment", {}, 1080, 1920, 6, "Arial", 62, hook_look="highlight"
+    )
+    boxed_style, _ = build_hook_title_ass(
+        "Amazing 2026 moment", {}, 1080, 1920, 6, "Arial", 62, hook_look="boxed"
+    )
+    outlined_style, _ = build_hook_title_ass(
+        "Amazing 2026 moment", {}, 1080, 1920, 6, "Arial", 62, hook_look="outlined"
+    )
+
+    assert "\\3c" in highlight_events[0]
+    assert boxed_style.split(",")[15] == "3"
+    assert outlined_style != clean_style
+    assert highlight_style == clean_style
+    assert clean_events != highlight_events
+
 
 def test_chinese_point_label_wraps():
     _, events = build_point_label_ass(

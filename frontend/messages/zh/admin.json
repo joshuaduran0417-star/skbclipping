@@ -16,8 +16,7 @@
     "users": "用户总数",
     "admins": "管理员",
     "tasks": "任务总数",
-    "completed": "已完成任务",
-    "processing": "正在处理"
+    "completed": "已完成任务"
   },
   "columns": {
     "creator": "创作者",
@@ -59,30 +58,52 @@
   "processing": {
     "title": "正在处理的任务",
     "description": "所有用户的实时队列。",
-    "empty": "当前没有正在处理的任务。"
+    "empty": "当前没有正在处理的任务。",
+    "cancel": "取消生成",
+    "cancelling": "正在取消...",
+    "cancelled": "已取消",
+    "confirmCancel": "要取消此生成吗？这会停止为该用户进行的处理。",
+    "cancelFailed": "无法取消生成",
+    "noLongerActive": "此生成已不再运行。"
   },
   "users": {
     "title": "用户",
-    "description": "最近的用户。按邮箱或姓名搜索任意用户。切换管理员权限和保留的 1080p，并查看任务。",
+    "description": "最近的用户。按邮箱或姓名搜索。管理管理员权限、方案分配、保留的 1080p 和任务。",
     "adminBadge": "管理员",
     "joined": "{email} · 加入于 {date}",
+    "activeTime": "活跃会话：{duration}",
+    "offline": "离线",
+    "minutesUsed": "本月已使用 {minutes} 分钟视频",
+    "taskCount": "{count} 个任务",
     "viewTasks": "查看 {email} 的任务",
     "updateFailed": "无法更新用户",
     "removeAdmin": "取消管理员",
     "makeAdmin": "设为管理员",
-    "descriptionSearch": "匹配“{query}”的用户。切换管理员权限和保留的 1080p，并查看任务。",
+    "descriptionSearch": "匹配“{query}”的用户。管理管理员权限、方案分配、保留的 1080p 和任务。",
     "searchPlaceholder": "搜索用户",
     "searchLabel": "按邮箱或姓名搜索用户",
     "clearSearch": "清除",
     "legacyBadge": "保留 1080p",
     "keepHd": "保留 1080p",
     "removeHd": "移除 1080p",
-    "hdUpdateFailed": "无法更新 1080p"
+    "hdUpdateFailed": "无法更新 1080p",
+    "selectPlan": "选择方案",
+    "planInterval": "方案期限",
+    "freePlan": "免费",
+    "proPlan": "Pro",
+    "creatorPlan": "Creator",
+    "monthly": "按月",
+    "yearly": "按年",
+    "saveChanges": "保存更改",
+    "planUpdateFailed": "无法更新方案",
+    "externalSubscriptionActive": "有效的 Stripe 或 App Store 订阅必须由对应服务管理。",
+    "planExpires": "管理员方案有效至 {date}"
   },
   "explorer": {
     "title": "用户任务",
     "viewing": "正在查看 {name}（{email}）",
     "description": "查看某个用户的生成记录。",
+    "viewLibrary": "查看完整资料库",
     "clear": "清除筛选",
     "selectUser": "选择某个用户的任务数量以查看其任务。",
     "empty": "没有找到此用户的任务。"
