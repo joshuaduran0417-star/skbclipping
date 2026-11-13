@@ -16,8 +16,7 @@
     "users": "Total pengguna",
     "admins": "Admin",
     "tasks": "Total tugas",
-    "completed": "Tugas selesai",
-    "processing": "Sedang diproses"
+    "completed": "Tugas selesai"
   },
   "columns": {
     "creator": "Kreator",
@@ -72,7 +71,10 @@
     "description": "Pengguna terbaru. Cari lewat email atau nama. Kelola akses admin, penetapan paket, 1080p yang dipertahankan, dan tugas.",
     "adminBadge": "Admin",
     "joined": "{email} · bergabung {date}",
+    "activeTime": "Sesi aktif: {duration}",
+    "offline": "Luring",
     "minutesUsed": "{minutes} mnt video digunakan bulan ini",
+    "taskCount": "{count} tugas",
     "viewTasks": "Lihat tugas pengguna untuk {email}",
     "updateFailed": "Gagal memperbarui pengguna",
     "removeAdmin": "Cabut admin",
@@ -92,7 +94,7 @@
     "creatorPlan": "Creator",
     "monthly": "Bulanan",
     "yearly": "Tahunan",
-    "savePlan": "Simpan paket",
+    "saveChanges": "Simpan perubahan",
     "planUpdateFailed": "Gagal memperbarui paket",
     "externalSubscriptionActive": "Langganan Stripe atau App Store yang aktif harus dikelola melalui penyedianya.",
     "planExpires": "Paket admin berlaku sampai {date}"

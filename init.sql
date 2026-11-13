@@ -198,6 +198,15 @@ CREATE TABLE session (
     "userId" VARCHAR(36) NOT NULL REFERENCES users(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS user_presence (
+    session_id VARCHAR(36) PRIMARY KEY REFERENCES session(id) ON DELETE CASCADE,
+    user_id VARCHAR(36) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    active_since TIMESTAMP WITH TIME ZONE NOT NULL,
+    last_seen_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_user_presence_user ON user_presence (user_id);
+CREATE INDEX IF NOT EXISTS ix_user_presence_last_seen ON user_presence (last_seen_at);
+
 CREATE TABLE account (
     id VARCHAR(36) PRIMARY KEY,
     "accountId" VARCHAR(255) NOT NULL,

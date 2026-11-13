@@ -16,8 +16,7 @@
     "users": "Total de usuários",
     "admins": "Admins",
     "tasks": "Total de tarefas",
-    "completed": "Tarefas concluídas",
-    "processing": "Em processamento agora"
+    "completed": "Tarefas concluídas"
   },
   "columns": {
     "creator": "Criador",
@@ -72,7 +71,10 @@
     "description": "Usuários mais recentes. Pesquise por e-mail ou nome. Gerencie acesso de administrador, planos, 1080p mantido e tarefas.",
     "adminBadge": "Admin",
     "joined": "{email} · entrou em {date}",
+    "activeTime": "Sessão ativa: {duration}",
+    "offline": "Offline",
     "minutesUsed": "{minutes} min de vídeo usados neste mês",
+    "taskCount": "{count} tarefas",
     "viewTasks": "Ver tarefas de {email}",
     "updateFailed": "Não foi possível atualizar o usuário",
     "removeAdmin": "Remover admin",
@@ -92,7 +94,7 @@
     "creatorPlan": "Creator",
     "monthly": "Mensal",
     "yearly": "Anual",
-    "savePlan": "Salvar plano",
+    "saveChanges": "Salvar alterações",
     "planUpdateFailed": "Não foi possível atualizar o plano",
     "externalSubscriptionActive": "Uma assinatura ativa da Stripe ou da App Store deve ser gerenciada pelo respectivo provedor.",
     "planExpires": "Plano de admin até {date}"

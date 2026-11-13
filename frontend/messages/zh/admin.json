@@ -16,8 +16,7 @@
     "users": "用户总数",
     "admins": "管理员",
     "tasks": "任务总数",
-    "completed": "已完成任务",
-    "processing": "正在处理"
+    "completed": "已完成任务"
   },
   "columns": {
     "creator": "创作者",
@@ -72,7 +71,10 @@
     "description": "最近的用户。按邮箱或姓名搜索。管理管理员权限、方案分配、保留的 1080p 和任务。",
     "adminBadge": "管理员",
     "joined": "{email} · 加入于 {date}",
+    "activeTime": "活跃会话：{duration}",
+    "offline": "离线",
     "minutesUsed": "本月已使用 {minutes} 分钟视频",
+    "taskCount": "{count} 个任务",
     "viewTasks": "查看 {email} 的任务",
     "updateFailed": "无法更新用户",
     "removeAdmin": "取消管理员",
@@ -92,7 +94,7 @@
     "creatorPlan": "Creator",
     "monthly": "按月",
     "yearly": "按年",
-    "savePlan": "保存方案",
+    "saveChanges": "保存更改",
     "planUpdateFailed": "无法更新方案",
     "externalSubscriptionActive": "有效的 Stripe 或 App Store 订阅必须由对应服务管理。",
     "planExpires": "管理员方案有效至 {date}"

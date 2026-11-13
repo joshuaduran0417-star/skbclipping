@@ -87,6 +87,7 @@ def test_registry_reports_configuration_state():
     assert statuses["youtube"]["configured"] is True
     assert statuses["tiktok"]["configured"] is False
     assert statuses["tiktok"]["setup_hint"]
+    assert statuses["tiktok"]["app_audited"] is False
     assert statuses["instagram"]["supported_privacy_levels"] == ["public"]
 
     with pytest.raises(ValueError):

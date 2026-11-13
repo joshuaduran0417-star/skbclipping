@@ -7,7 +7,7 @@ from .runtime_settings import get_cached_setting, setting_prefers_admin
 load_dotenv()
 
 _config_override = None
-LOCAL_OLLAMA_BASE_URL = "http://localhost:11434/v1"
+LOCAL_OLLAMA_BASE_URL = "http://host.docker.internal:11434/v1"
 DOCKER_OLLAMA_BASE_URL = "http://host.docker.internal:11434/v1"
 
 

@@ -1,6 +1,7 @@
 from unittest.mock import patch
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from src import video_utils
@@ -288,9 +289,28 @@ def test_build_clip_signal_summary_surfaces_hook_and_audio_peak(monkeypatch, tmp
         ]
     )
     monkeypatch.setattr(timeline, "detect_audio_peak_times", lambda _path: [6.0])
+    monkeypatch.setattr(timeline, "detect_visual_activity_peak_times", lambda *_args: [6.0])
 
     summary = video_utils.build_clip_signal_summary(tmp_path / "source.mp4", transcript)
 
     assert "Wait what happened?" in summary
     assert "audio energy peak" in summary
+    assert "visual activity peak" in summary
     assert "question/hook" in summary
+
+
+def test_detect_visual_activity_peak_times_returns_separated_motion_peaks(monkeypatch, tmp_path):
+    values = [0, 20, 20, 100, *([100] * 9), 160]
+    frames = [np.full((18, 32), value, dtype=np.uint8) for value in values]
+    monkeypatch.setattr(timeline, "sample_grey_frames", lambda *_args: frames)
+
+    peaks = timeline.detect_visual_activity_peak_times(tmp_path / "source.mp4", 10)
+
+    assert peaks == [1.5, 6.5]
+
+
+def test_detect_visual_activity_peak_times_ignores_static_frames(monkeypatch, tmp_path):
+    frames = [np.zeros((18, 32), dtype=np.uint8) for _ in range(10)]
+    monkeypatch.setattr(timeline, "sample_grey_frames", lambda *_args: frames)
+
+    assert timeline.detect_visual_activity_peak_times(tmp_path / "source.mp4", 10) == []

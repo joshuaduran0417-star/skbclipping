@@ -18,6 +18,7 @@ import {
   formatDateTime,
   formatMetric,
   formatPercent,
+  getTikTokViewTrend,
   type PerformanceSummary,
 } from "@/lib/social";
 
@@ -53,7 +54,7 @@ function ViewsSection() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/social/performance/timeseries?days=${range}`, { cache: "no-store" })
+    fetch(`/api/social/performance/timeseries?days=${Math.max(range, 30)}`, { cache: "no-store" })
       .then(async (response) => (response.ok ? ((await response.json()) as ViewsTimeseries) : null))
       .then((data) => {
         if (!cancelled && data) setSeries(data);
@@ -63,6 +64,9 @@ function ViewsSection() {
       cancelled = true;
     };
   }, [range]);
+
+  const tiktokTrend = series ? getTikTokViewTrend(series.days) : null;
+  const visibleDays = series?.days.slice(-range);
 
   return (
     <section>
@@ -91,9 +95,26 @@ function ViewsSection() {
             {t("chartWaiting", { min: series.min_days, measured: series.measured_days })}
           </p>
         ) : (
-          <ViewsChart days={series.days} />
+          <ViewsChart days={visibleDays ?? []} />
         )}
       </div>
+      {tiktokTrend && (
+        <div className="mt-3 rounded-xl border bg-muted/40 p-4">
+          <h3 className="text-sm font-semibold">{t("tiktokTrendTitle")}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {tiktokTrend.status === "insufficient"
+              ? t("tiktokTrendInsufficient")
+              : tiktokTrend.status === "falling"
+                ? t("tiktokTrendFalling", { change: Math.round(Math.abs(tiktokTrend.changePercent ?? 0)) })
+                : tiktokTrend.status === "rising" && tiktokTrend.changePercent === null
+                  ? t("tiktokTrendRisingFromZero")
+                  : tiktokTrend.status === "rising"
+                    ? t("tiktokTrendRising", { change: Math.round(tiktokTrend.changePercent ?? 0) })
+                    : t("tiktokTrendSteady")}
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground">{t("tiktokTrendAdvice")}</p>
+        </div>
+      )}
     </section>
   );
 }

@@ -5,7 +5,7 @@ Video service - handles video processing business logic.
 import asyncio
 import copy
 from pathlib import Path
-from typing import List, Dict, Any, Optional, Callable, Awaitable
+from typing import List, Dict, Any, Optional, Callable, Awaitable, Tuple
 import logging
 import json
 import subprocess
@@ -84,6 +84,7 @@ from ..media.ffmpeg import (
     rendered_clip_duration,
     rendered_ranges_duration,
 )
+from ..media.timeline import detect_audio_peak_times, detect_visual_activity_peak_times
 from ..media.render_ranges import (
     burned_hook_title,
     point_labels_for,
@@ -811,6 +812,33 @@ class VideoService:
         return transcript
 
     @staticmethod
+    async def extract_clip_activity_peaks(
+        video_path: Path, video_end: float
+    ) -> Tuple[List[float], List[float]]:
+        """Extract audio and visual peaks concurrently while transcription runs."""
+        results = await asyncio.gather(
+            run_in_thread(detect_audio_peak_times, video_path),
+            run_in_thread(detect_visual_activity_peak_times, video_path, video_end),
+            return_exceptions=True,
+        )
+        peaks: List[List[float]] = []
+        for label, result in zip(("audio", "visual"), results):
+            if isinstance(result, asyncio.CancelledError):
+                raise result
+            if isinstance(result, Exception):
+                logger.warning(
+                    "%s activity extraction failed; continuing without those peaks: %s",
+                    label.capitalize(),
+                    type(result).__name__,
+                )
+                peaks.append([])
+            elif isinstance(result, list):
+                peaks.append(result)
+            else:
+                peaks.append([])
+        return peaks[0], peaks[1]
+
+    @staticmethod
     async def analyze_transcript(
         transcript: str,
         clip_signals: Optional[str] = None,
@@ -998,6 +1026,7 @@ class VideoService:
         ``include_broll`` adds stock cutaways; ``broll_session`` keeps one
         task's clips from reusing the same footage.
         """
+        clip_path: Optional[Path] = None
         try:
             start_seconds, end_seconds = segment_bounds(segment)
             duration = end_seconds - start_seconds
@@ -1058,6 +1087,7 @@ class VideoService:
 
             if not success:
                 logger.error(f"Failed to create clip {clip_index + 1}")
+                clip_path.unlink(missing_ok=True)
                 return None
             if not render_report.get("broll_applied"):
                 broll_placements = []
@@ -1108,6 +1138,14 @@ class VideoService:
             }
         except Exception as e:
             logger.error(f"Error creating clip {clip_index + 1}: {e}")
+            if clip_path is not None:
+                try:
+                    clip_path.unlink(missing_ok=True)
+                    clip_path.with_suffix(".source_map.json").unlink(missing_ok=True)
+                except OSError:
+                    logger.exception(
+                        "Could not remove incomplete clip render %s", clip_path
+                    )
             return None
 
     @staticmethod
@@ -1155,6 +1193,7 @@ class VideoService:
         runtime_config: Any,
         checkpoint: Dict[str, Any],
         save_checkpoint: Callable[[Dict[str, Any]], Awaitable[None]],
+        clip_activity_peaks: Optional[Tuple[List[float], List[float]]] = None,
         instructions: Optional[str] = None,
         max_clips: Optional[int] = None,
     ) -> tuple[Any, List[Dict[str, Any]], int, bool]:
@@ -1205,10 +1244,14 @@ class VideoService:
 
         if relevant_parts is None:
             try:
+                signal_args = (
+                    (video_path, transcript, *clip_activity_peaks)
+                    if clip_activity_peaks is not None
+                    else (video_path, transcript)
+                )
                 clip_signals = await run_in_thread(
                     build_clip_signal_summary,
-                    video_path,
-                    transcript,
+                    *signal_args,
                 )
             except Exception as exc:
                 logger.warning("Clip signal extraction failed: %s", exc)
@@ -1366,6 +1409,9 @@ class VideoService:
         """
         video_path: Optional[Path] = None
         audio_first = False
+        activity_peaks_task: Optional[
+            asyncio.Task[Tuple[List[float], List[float]]]
+        ] = None
         checkpoint = dict(checkpoint or {})
 
         async def save_checkpoint(patch: Dict[str, Any]) -> None:
@@ -1538,6 +1584,19 @@ class VideoService:
                 and getattr(runtime_config, "transcription_provider", "assemblyai") != "youtube_captions"
                 and not (load_cached_transcript_data(video_path) or {}).get("words")
             )
+            workflow = workflow_spec.workflow if workflow_spec is not None else "highlights"
+            is_highlights = workflow == "highlights"
+            has_cached_analysis = bool(checkpoint.get("analysis") or cached_analysis_json)
+            if (
+                is_highlights
+                and not has_cached_analysis
+                and (not transcript or needs_word_timings)
+            ):
+                activity_peaks_task = asyncio.create_task(
+                    VideoService.extract_clip_activity_peaks(
+                        video_path, float(file_duration or 0.0)
+                    )
+                )
             if not transcript or needs_word_timings:
                 transcript = await VideoService.generate_transcript(
                     video_path,
@@ -1565,7 +1624,15 @@ class VideoService:
                 logger.warning("Source word timings retained locally for upload retry")
             await run_in_thread(persist_cache_sidecar, video_path)
 
-            workflow = workflow_spec.workflow if workflow_spec is not None else "highlights"
+            clip_activity_peaks = None
+            if activity_peaks_task is not None:
+                try:
+                    clip_activity_peaks = await activity_peaks_task
+                except Exception as exc:
+                    logger.warning(
+                        "Clip activity extraction failed; continuing with transcript analysis: %s",
+                        type(exc).__name__,
+                    )
             workflow_result: Optional[WorkflowResult] = None
             workflow_final = checkpoint.get("workflow_final") if workflow != "highlights" else None
             final_plan = False
@@ -1590,6 +1657,7 @@ class VideoService:
                     save_checkpoint=save_checkpoint,
                     **({"instructions": instructions} if instructions else {}),
                     **({"max_clips": requested_max_clips} if requested_max_clips is not None else {}),
+                    **({"clip_activity_peaks": clip_activity_peaks} if clip_activity_peaks is not None else {}),
                 )
             else:
                 if should_cancel and await should_cancel():
@@ -1781,6 +1849,9 @@ class VideoService:
             }
 
         except (Exception, asyncio.CancelledError) as e:
+            if activity_peaks_task is not None and not activity_peaks_task.done():
+                activity_peaks_task.cancel()
+                await asyncio.gather(activity_peaks_task, return_exceptions=True)
             if source_type == "youtube" and video_path is not None:
                 video_id = get_youtube_video_id(url)
                 if video_id:

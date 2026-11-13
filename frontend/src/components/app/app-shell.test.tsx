@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
+import * as billingSummaryHook from "@/hooks/use-billing-summary";
 import { AppShell } from "./app-shell";
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
@@ -37,6 +38,7 @@ let workflowsEnabled: boolean;
 
 beforeEach(() => {
   workflowsEnabled = true;
+  mockBillingSummary.plan = "self_host";
   mockBillingSummary.usage_minutes = 13;
   mockNavigation.pathname = "/library";
   mockUser.is_admin = false;
@@ -63,6 +65,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -104,6 +107,79 @@ it("shows monthly video usage in the sidebar for self-hosted accounts", async ()
   const sidebar = screen.getByRole("complementary");
   expect(within(sidebar).getByText("13 min used")).toBeInTheDocument();
   expect(within(sidebar).getByText("video minutes used this month")).toBeInTheDocument();
+});
+
+it("sends a presence heartbeat while a signed-in user is using the app", async () => {
+  await renderShellWithoutLiveNotice();
+
+  await waitFor(() => {
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/presence",
+      expect.objectContaining({ method: "POST", cache: "no-store" }),
+    );
+  });
+});
+
+it("keeps the active presence session when the app page reloads", async () => {
+  await renderShellWithoutLiveNotice();
+
+  window.dispatchEvent(new Event("pagehide"));
+
+  expect(fetch).not.toHaveBeenCalledWith(
+    "/api/presence",
+    expect.objectContaining({ method: "DELETE" }),
+  );
+});
+
+it.each([
+  ["self_host", "Free", "bg-red-500/10", "text-red-700"],
+  ["free", "Free", "bg-red-500/10", "text-red-700"],
+  ["pro", "Pro", "bg-emerald-500/10", "text-emerald-700"],
+  ["scale", "Creator", "bg-blue-500/10", "text-blue-700"],
+])("shows the %s plan in the profile menu with its plan color", async (plan, label, background, foreground) => {
+  vi.spyOn(billingSummaryHook, "useBillingSummary").mockReturnValue([
+    {
+      ...mockBillingSummary,
+      plan,
+      subscription_status: "inactive",
+      usage_count: 0,
+      usage_limit: null,
+      remaining: null,
+      can_create_task: true,
+      upgrade_required: false,
+      reason: null,
+    },
+    vi.fn(),
+  ]);
+  await renderShellWithoutLiveNotice();
+  fireEvent.keyDown((await screen.findAllByTestId("profile-menu-trigger"))[0], { key: "Enter" });
+
+  const badge = await screen.findByLabelText(`Active plan: ${label}`);
+  expect(badge).toHaveClass(background, foreground);
+});
+
+it("shows an admin-assigned plan badge on self-hosted installs", async () => {
+  vi.spyOn(billingSummaryHook, "useBillingSummary").mockReturnValue([
+    {
+      ...mockBillingSummary,
+      plan: "self_host",
+      profile_plan: "scale",
+      profile_subscription_provider: "admin",
+      profile_subscription_status: "active",
+      subscription_status: "inactive",
+      usage_count: 0,
+      usage_limit: null,
+      remaining: null,
+      can_create_task: true,
+      upgrade_required: false,
+      reason: null,
+    },
+    vi.fn(),
+  ]);
+  await renderShellWithoutLiveNotice();
+  fireEvent.keyDown((await screen.findAllByTestId("profile-menu-trigger"))[0], { key: "Enter" });
+
+  expect(await screen.findByLabelText("Active plan: Creator")).toHaveClass("bg-blue-500/10", "text-blue-700");
 });
 
 it("announces Live to signed-in users with a link and a dismiss option", async () => {

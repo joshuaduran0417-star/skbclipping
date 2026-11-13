@@ -27,6 +27,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { PRESENCE_HEARTBEAT_MS } from "@/lib/user-presence";
 
 // `mobile: false` keeps an item out of the bottom mobile tab bar.
 // `social: true` items only show when social publishing is enabled for the user.
@@ -83,6 +84,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const user = session?.user;
   const userId = user?.id;
   const admin = Boolean((user as { is_admin?: boolean } | undefined)?.is_admin);
+  useEffect(() => {
+    if (!userId) return;
+    const heartbeat = async () => {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const response = await fetch("/api/presence", { method: "POST", cache: "no-store" });
+        if (!response.ok && response.status !== 401) {
+          console.error("User presence heartbeat failed", response.status);
+        }
+      } catch (error) {
+        console.error("User presence heartbeat failed", error);
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void heartbeat();
+    };
+    void heartbeat();
+    const timer = window.setInterval(() => void heartbeat(), PRESENCE_HEARTBEAT_MS);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [userId]);
   const socialAccess = useSocialAccess(Boolean(user));
   const [liveNoticeState, setLiveNoticeState] = useState<{ userId: string; visible: boolean } | null>(null);
   const previousLiveNoticeUserId = useRef<string | null>(null);
@@ -390,12 +415,22 @@ function ProfileMenu({ user, placement = "header", billing }: {
   const tCommon = useTranslations("common");
   const { handleSignOut, signingOut } = useSignOutAction(user.id);
   const sidebar = placement === "sidebar";
-  const activePlan = billing?.subscription_provider === "admin" && billing.subscription_status === "expired"
+  const profilePlan = billing?.profile_plan ?? billing?.plan;
+  const profileProvider = billing?.profile_subscription_provider ?? billing?.subscription_provider;
+  const profileStatus = billing?.profile_subscription_status ?? billing?.subscription_status;
+  const activePlan = profileProvider === "admin" && profileStatus === "expired"
     ? "free"
-    : billing?.plan;
+    : profilePlan === "self_host"
+      ? "free"
+      : profilePlan;
   const activePlanName = activePlan
     ? tCommon(`plans.${billingPlanMessageKey(activePlan)}`)
     : null;
+  const activePlanColor = activePlan === "pro"
+    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+    : activePlan === "scale"
+      ? "bg-blue-500/10 text-blue-700 dark:text-blue-400"
+      : "bg-red-500/10 text-red-700 dark:text-red-400";
 
   return (
     <DropdownMenu>
@@ -423,7 +458,7 @@ function ProfileMenu({ user, placement = "header", billing }: {
               <span
                 aria-label={t("user.activePlan", { name: activePlanName })}
                 title={t("user.activePlan", { name: activePlanName })}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-brand"
+                className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold", activePlanColor)}
               >
                 <BadgeCheck className="size-3" aria-hidden />
                 {activePlanName}
@@ -455,6 +490,12 @@ function useSignOutAction(userId: string) {
   const handleSignOut = async () => {
     setSigningOut(true);
     try {
+      try {
+        const response = await fetch("/api/presence", { method: "DELETE", keepalive: true });
+        if (!response.ok) console.error("Could not stop user presence", response.status);
+      } catch (error) {
+        console.error("Could not stop user presence", error);
+      }
       await signOut();
       try {
         window.localStorage.removeItem(`supoclip:live-launch-shown:v1:${userId}`);

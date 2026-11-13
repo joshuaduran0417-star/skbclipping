@@ -16,8 +16,7 @@
     "users": "Total users",
     "admins": "Admins",
     "tasks": "Total tasks",
-    "completed": "Completed tasks",
-    "processing": "Currently processing"
+    "completed": "Completed tasks"
   },
   "columns": {
     "creator": "Creator",
@@ -72,7 +71,10 @@
     "description": "Most recent users. Search by email or name to find anyone. Manage admin access, plan assignments, grandfathered 1080p, and tasks.",
     "adminBadge": "Admin",
     "joined": "{email} · joined {date}",
+    "activeTime": "Active session: {duration}",
+    "offline": "Offline",
     "minutesUsed": "{minutes} video min used this month",
+    "taskCount": "{count} tasks",
     "viewTasks": "View user tasks for {email}",
     "updateFailed": "Failed to update user",
     "removeAdmin": "Remove Admin",
@@ -92,7 +94,7 @@
     "creatorPlan": "Creator",
     "monthly": "Monthly",
     "yearly": "Yearly",
-    "savePlan": "Save plan",
+    "saveChanges": "Save changes",
     "planUpdateFailed": "Failed to update plan",
     "externalSubscriptionActive": "An active Stripe or App Store subscription must be managed by its provider.",
     "planExpires": "Admin plan until {date}"

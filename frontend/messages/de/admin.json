@@ -16,8 +16,7 @@
     "users": "Nutzer insgesamt",
     "admins": "Admins",
     "tasks": "Aufgaben insgesamt",
-    "completed": "Abgeschlossene Aufgaben",
-    "processing": "Gerade in Bearbeitung"
+    "completed": "Abgeschlossene Aufgaben"
   },
   "columns": {
     "creator": "Creator",
@@ -72,7 +71,10 @@
     "description": "Neueste Nutzer. Suche nach E-Mail oder Name. Verwalte Admin-Zugriff, Tarifzuweisungen, beibehaltenes 1080p und Aufgaben.",
     "adminBadge": "Admin",
     "joined": "{email} · beigetreten am {date}",
+    "activeTime": "Aktive Sitzung: {duration}",
+    "offline": "Offline",
     "minutesUsed": "Diesen Monat {minutes} Videomin. genutzt",
+    "taskCount": "{count} Aufgaben",
     "viewTasks": "Aufgaben von {email} ansehen",
     "updateFailed": "Nutzer konnte nicht aktualisiert werden",
     "removeAdmin": "Admin entfernen",
@@ -92,7 +94,7 @@
     "creatorPlan": "Creator",
     "monthly": "Monatlich",
     "yearly": "Jährlich",
-    "savePlan": "Tarif speichern",
+    "saveChanges": "Änderungen speichern",
     "planUpdateFailed": "Tarif konnte nicht aktualisiert werden",
     "externalSubscriptionActive": "Ein aktives Stripe- oder App-Store-Abo muss über den jeweiligen Anbieter verwaltet werden.",
     "planExpires": "Admin-Tarif bis {date}"

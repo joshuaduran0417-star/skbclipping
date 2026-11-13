@@ -6,6 +6,13 @@ Add a line here when a pull request changes something a user can see. Use **New*
 
 ## 2026-11-12
 
+- **Improved:** Social Accounts now explains when a platform needs server setup instead of labeling it as coming soon, and TikTok shows its app-audit requirements. Analytics compares TikTok's measured daily views week over week and suggests practical experiments when views fall. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
+- **Improved:** The profile menu and admin user cards show each user's Free, Pro, or Creator plan in red, green, or blue, including admin-assigned plans on self-hosted installs. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
+- **Improved:** Admins can see live session time for signed-in users; inactive users stop counting. The user list uses a responsive card grid. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
+- **Fixed:** The admin's active-session timer now keeps its original start time across page refreshes and stops counting after the user's presence expires. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
+- **Improved:** The admin user list now has responsive User, Plan, Tasks, and Actions sections. Admin plan changes use one save button, and the duplicate processing count was removed from the dashboard summary. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
+- **Improved:** Clip selection now considers strong visual changes alongside transcript hooks and audio peaks. New jobs scan visual and audio signals alongside transcription and reuse the results during selection instead of waiting to scan afterward. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
+- **Fixed:** Failed clip renders now remove incomplete video files so retries do not leave partial clips behind. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
 - **New:** Users can choose a unique username, check availability, and sign in with email or @username; verification emails now use the SKBClipping name. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
 - **Improved:** Users can see their video minutes in Settings and the app sidebar, including monthly usage in self-hosted mode; administrators can assign monthly or yearly Pro and Creator access, review each user's monthly usage, and manage plans from mobile. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
 - **Improved:** Face-aware reframing now follows vertical movement in portrait source videos instead of keeping one static crop. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))

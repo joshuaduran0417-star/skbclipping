@@ -3,13 +3,11 @@ import { headers } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import { AdminUserToggle } from "@/components/admin/admin-user-toggle";
-import { LegacyHdToggle } from "@/components/admin/legacy-hd-toggle";
 import { FeatureFlagSwitch } from "@/components/admin/feature-flag-switch";
-import { formatBillingPlanName } from "@/lib/billing-plans";
 import { AffiliateReviewActions } from "@/components/admin/affiliate-review-actions";
 import { AdminTaskCancelButton } from "@/components/admin/admin-task-cancel-button";
-import { AdminUserPlanControl } from "@/components/admin/admin-user-plan-control";
+import { AdminUserCard } from "@/components/admin/admin-user-card";
+import { AdminPresenceProvider } from "@/components/admin/admin-presence-provider";
 import {
   RuntimeSettingsForm,
   type RuntimeSetting,
@@ -115,7 +113,6 @@ export default async function AdminPage({
     adminUsers,
     totalTasks,
     completedTasks,
-    activeTasks,
     recentUsers,
     processingNow,
     recentGenerations,
@@ -131,7 +128,6 @@ export default async function AdminPage({
     prisma.user.count({ where: { is_admin: true } }),
     prisma.task.count(),
     prisma.task.count({ where: { status: "completed" } }),
-    prisma.task.count({ where: { status: { in: ACTIVE_TASK_STATUSES } } }),
     prisma.user.findMany({
       where: userQuery
         ? {
@@ -152,6 +148,7 @@ export default async function AdminPage({
         plan: true,
         subscription_status: true,
         subscription_provider: true,
+        billing_period_start: true,
         billing_period_end: true,
         legacy_hd: true,
         createdAt: true,
@@ -290,7 +287,6 @@ export default async function AdminPage({
     { label: t("stats.admins"), value: adminUsers },
     { label: t("stats.tasks"), value: totalTasks },
     { label: t("stats.completed"), value: completedTasks },
-    { label: t("stats.processing"), value: activeTasks, live: activeTasks > 0 },
   ];
 
   return (
@@ -301,12 +297,10 @@ export default async function AdminPage({
         <Link href="/admin/announcements" className="mt-3 inline-block text-sm font-medium text-brand underline-offset-4 hover:underline">{t("manageAnnouncements")}</Link>
       </div>
 
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {stats.map((stat) => (
-          <div key={stat.label} className={cn("rounded-2xl border bg-background p-4", stat.live && "border-brand/40 bg-brand-soft")}>
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              {stat.live && <span className="size-1.5 rounded-full bg-brand motion-safe:animate-pulse" />}{stat.label}
-            </p>
+          <div key={stat.label} className="rounded-2xl border bg-background p-4">
+            <p className="text-xs text-muted-foreground">{stat.label}</p>
             <p className="mt-1 font-display text-3xl font-bold tabular-nums">{stat.value}</p>
           </div>
         ))}
@@ -404,125 +398,55 @@ export default async function AdminPage({
         </div>
       </Panel>
 
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Panel
-          title={t("users.title")}
-          description={userQuery ? t("users.descriptionSearch", { query: userQuery }) : t("users.description")}
-          action={
-            <form action="/admin" className="flex w-full items-center gap-2 sm:w-auto">
-              <input
-                type="search"
-                name="q"
-                defaultValue={userQuery}
-                placeholder={t("users.searchPlaceholder")}
-                aria-label={t("users.searchLabel")}
-                className="h-8 w-full rounded-md border bg-background px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-44"
-              />
-              {userQuery && <Link href="/admin" className="text-xs font-medium underline-offset-4 hover:underline">{t("users.clearSearch")}</Link>}
-            </form>
-          }
-        >
-          <div className="space-y-3 p-3 md:hidden">
+      <Panel
+        title={t("users.title")}
+        description={userQuery ? t("users.descriptionSearch", { query: userQuery }) : t("users.description")}
+        action={
+          <form action="/admin" className="flex w-full items-center gap-2 sm:w-auto">
+            <input
+              type="search"
+              name="q"
+              defaultValue={userQuery}
+              placeholder={t("users.searchPlaceholder")}
+              aria-label={t("users.searchLabel")}
+              className="h-9 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-56"
+            />
+            {userQuery && <Link href="/admin" className="text-xs font-medium underline-offset-4 hover:underline">{t("users.clearSearch")}</Link>}
+          </form>
+        }
+      >
+        <AdminPresenceProvider>
+          <div className="grid gap-3 p-3 sm:p-4 xl:grid-cols-2">
             {recentUsers.map((user) => (
-              <article
+              <AdminUserCard
                 key={user.id}
-                className={cn("rounded-xl border p-3", user.id === selectedUserId && "border-brand bg-brand-soft/60")}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                      <span className="truncate">{user.name || t("unnamedUser")}</span>
-                      {user.is_admin && <Badge className="bg-foreground text-background">{t("users.adminBadge")}</Badge>}
-                    </p>
-                    <p className="mt-1 break-all text-xs text-muted-foreground">{user.email}</p>
-                  </div>
-                  <Link
-                    href={`/admin?user=${user.id}`}
-                    className="shrink-0 rounded-md border px-2.5 py-1 text-xs tabular-nums hover:bg-muted"
-                    aria-label={t("users.viewTasks", { email: user.email })}
-                  >
-                    {generationCountByUser.get(user.id) || 0} {t("columns.tasks")}
-                  </Link>
-                </div>
-                <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  <Badge variant="outline">{formatBillingPlanName(user.plan)}</Badge>
-                  {user.legacy_hd && <Badge variant="outline">{t("users.legacyBadge")}</Badge>}
-                  {user.plan !== "free" && (
-                    <span className="text-xs text-muted-foreground">
-                      {user.subscription_status}{user.subscription_provider ? ` · ${user.subscription_provider}` : ""}
-                    </span>
-                  )}
-                </div>
-                {user.subscription_provider === "admin" && user.billing_period_end && (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {t("users.planExpires", { date: user.billing_period_end.toLocaleDateString(dateLocale) })}
-                  </p>
-                )}
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {t("users.minutesUsed", { minutes: usageMinutesByUser.get(user.id) || 0 })}
-                </p>
-                <div className="mt-3 flex flex-col gap-3 border-t pt-3">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <AdminUserToggle userId={user.id} isAdmin={user.is_admin} isCurrentUser={user.id === session.user.id} />
-                    {(user.plan === "pro" || user.legacy_hd) && <LegacyHdToggle userId={user.id} legacyHd={user.legacy_hd} />}
-                  </div>
-                  <AdminUserPlanControl userId={user.id} plan={user.plan} layout="mobile" />
-                </div>
-              </article>
+                user={{
+                  id: user.id,
+                  email: user.email,
+                  name: user.name,
+                  isAdmin: user.is_admin,
+                  plan: user.plan,
+                  subscriptionStatus: user.subscription_status,
+                  subscriptionProvider: user.subscription_provider,
+                  billingPeriodStart: user.billing_period_start,
+                  billingPeriodEnd: user.billing_period_end,
+                  legacyHd: user.legacy_hd,
+                }}
+                taskCount={generationCountByUser.get(user.id) || 0}
+                selected={user.id === selectedUserId}
+                isCurrentUser={user.id === session.user.id}
+                minutesUsed={usageMinutesByUser.get(user.id) || 0}
+                joinedLabel={t("users.joined", { email: user.email, date: user.createdAt.toLocaleDateString(dateLocale) })}
+                planExpiresLabel={user.subscription_provider === "admin" && user.billing_period_end
+                  ? t("users.planExpires", { date: user.billing_period_end.toLocaleDateString(dateLocale) })
+                  : undefined}
+              />
             ))}
           </div>
-          <div className="hidden overflow-x-auto md:block">
-            <table className="min-w-full divide-y">
-              <thead className="bg-muted/40"><tr><th className={th}>{t("columns.user")}</th><th className={th}>{t("columns.plan")}</th><th className={th}>{t("columns.tasks")}</th><th className={cn(th, "text-right")}>{t("columns.action")}</th></tr></thead>
-              <tbody className="divide-y">
-                {recentUsers.map((user) => (
-                  <tr key={user.id} className={cn("hover:bg-muted/30", user.id === selectedUserId && "bg-brand-soft/60")}>
-                    <td className={td}>
-                      <p className="flex items-center gap-2 font-medium">
-                        {user.name || t("unnamedUser")}
-                        {user.is_admin && <Badge className="bg-foreground text-background">{t("users.adminBadge")}</Badge>}
-                      </p>
-                      <p className="text-xs text-muted-foreground">{t("users.joined", { email: user.email, date: user.createdAt.toLocaleDateString(dateLocale) })}</p>
-                    </td>
-                    <td className={td}>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant="outline">{formatBillingPlanName(user.plan)}</Badge>
-                        {user.legacy_hd && <Badge variant="outline">{t("users.legacyBadge")}</Badge>}
-                      </div>
-                      {user.plan !== "free" && (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {user.subscription_status}{user.subscription_provider ? ` · ${user.subscription_provider}` : ""}
-                        </p>
-                      )}
-                      {user.subscription_provider === "admin" && user.billing_period_end && (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {t("users.planExpires", { date: user.billing_period_end.toLocaleDateString(dateLocale) })}
-                        </p>
-                      )}
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {t("users.minutesUsed", { minutes: usageMinutesByUser.get(user.id) || 0 })}
-                      </p>
-                    </td>
-                    <td className={td}>
-                      <Link href={`/admin?user=${user.id}`} className="tabular-nums underline-offset-4 hover:underline" aria-label={t("users.viewTasks", { email: user.email })}>
-                        {generationCountByUser.get(user.id) || 0}
-                      </Link>
-                    </td>
-                    <td className={cn(td, "text-right")}>
-                      <div className="flex flex-col items-end gap-2">
-                        <AdminUserToggle userId={user.id} isAdmin={user.is_admin} isCurrentUser={user.id === session.user.id} />
-                        {/* 1080p is only grandfathered on Pro; still allow removing a stale flag. */}
-                        {(user.plan === "pro" || user.legacy_hd) && <LegacyHdToggle userId={user.id} legacyHd={user.legacy_hd} />}
-                        <AdminUserPlanControl userId={user.id} plan={user.plan} layout="desktop" />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
+        </AdminPresenceProvider>
+      </Panel>
 
+      <div id="user-task-explorer" className="scroll-mt-6">
         <Panel
           title={t("explorer.title")}
           description={selectedUser ? t("explorer.viewing", { name: selectedUser.name || selectedUser.email, email: selectedUser.email }) : t("explorer.description")}
