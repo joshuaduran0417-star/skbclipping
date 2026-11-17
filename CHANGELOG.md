@@ -4,8 +4,16 @@ What changed in SKUBI CLIPPING for people using the product. Newest dates are fi
 
 Add a line here when a pull request changes something a user can see. Use **New**, **Improved**, **Fixed**, or **Under the hood**, describe the change in plain language, and link the pull request. Skip internal-only work, or fold it into one **Under the hood** line. Do not include customer names, email addresses, user IDs, or anything else private.
 
+## 2026-11-14
+
+- **Fixed:** Temporary failures in live-session tracking no longer trigger the Next.js error overlay; Admin shows a status and retries with increasing delays. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
+
 ## 2026-11-13
 
+- **Fixed:** Section maintenance now takes effect when users navigate within the app, not only after a full page reload. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
+- **Improved:** Maintenance notices now use the site's black-and-red style, section controls cover shared destinations, and Editor has a dedicated page for opening completed clips. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
+- **New:** Admins can put Create, Live, Library, Social, Analytics, Agents, API settings, Settings, Editor, or the whole website into maintenance while keeping admin access. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
+- **Fixed:** The admin dashboard stays available if maintenance settings cannot load and explains when their database migration is missing. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
 - **Fixed:** Local Ollama defaults to `localhost` outside Docker while Docker deployments use the host gateway. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
 
 ## 2026-11-12
