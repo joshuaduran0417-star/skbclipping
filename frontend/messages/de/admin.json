@@ -73,6 +73,7 @@
     "joined": "{email} · beigetreten am {date}",
     "activeTime": "Aktive Sitzung: {duration}",
     "offline": "Offline",
+    "presenceUnavailable": "Sitzungszeiten sind vorübergehend nicht verfügbar. Sie werden automatisch erneut geladen.",
     "minutesUsed": "Diesen Monat {minutes} Videomin. genutzt",
     "taskCount": "{count} Aufgaben",
     "viewTasks": "Aufgaben von {email} ansehen",

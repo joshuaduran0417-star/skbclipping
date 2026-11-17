@@ -73,6 +73,7 @@
     "joined": "{email} · 加入于 {date}",
     "activeTime": "活跃会话：{duration}",
     "offline": "离线",
+    "presenceUnavailable": "会话时长暂时不可用，系统将在后台自动重试。",
     "minutesUsed": "本月已使用 {minutes} 分钟视频",
     "taskCount": "{count} 个任务",
     "viewTasks": "查看 {email} 的任务",

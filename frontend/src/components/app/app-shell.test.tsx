@@ -126,6 +126,31 @@ it("sends a presence heartbeat while a signed-in user is using the app", async (
   });
 });
 
+it("retries failed presence heartbeats without triggering the Next.js error overlay", async () => {
+  const fetchMock = vi.mocked(fetch);
+  fetchMock.mockImplementation(async (input: RequestInfo | URL) =>
+    String(input) === "/api/presence"
+      ? Response.json({ error: "Unavailable" }, { status: 502 })
+      : Response.json({}),
+  );
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+  await renderShellWithoutLiveNotice();
+
+  await waitFor(() => {
+    expect(consoleWarn).toHaveBeenCalledWith(
+      "User presence tracking is unavailable; retrying",
+      expect.any(Error),
+    );
+  });
+  expect(consoleError).not.toHaveBeenCalled();
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/presence",
+    expect.objectContaining({ method: "POST", cache: "no-store" }),
+  );
+});
+
 it("keeps the active presence session when the app page reloads", async () => {
   await renderShellWithoutLiveNotice();
 
@@ -323,4 +348,136 @@ it("leaves the shortcuts out when workflows are not enabled", async () => {
   await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input).includes("/api/tasks/workflows"))).toBe(true));
   await act(async () => {});
   expect(screen.queryByRole("option", { name: /New series/ })).not.toBeInTheDocument();
+});
+
+const presenceCalls = () =>
+  vi.mocked(fetch).mock.calls.filter(([url]) => String(url) === "/api/presence");
+
+function mockPresence(...statuses: Array<number | "reject">) {
+  let index = 0;
+  vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
+    if (String(input) !== "/api/presence") return Response.json({});
+    const status = statuses[Math.min(index, statuses.length - 1)];
+    index += 1;
+    if (status === "reject") throw new TypeError("network down");
+    return status === 200
+      ? Response.json({ active: true })
+      : Response.json({ error: status === 401 ? "Unauthorized" : "Unavailable" }, { status });
+  });
+}
+
+function setVisibility(value: "visible" | "hidden") {
+  Object.defineProperty(document, "visibilityState", { configurable: true, value });
+}
+
+async function renderWithFakeTimers() {
+  vi.useFakeTimers();
+  const view = render(<AppShell><p>Library</p></AppShell>, { wrapper: TooltipProvider });
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  return view;
+}
+
+const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+afterEach(() => {
+  vi.useRealTimers();
+  setVisibility("visible");
+});
+
+it("stops the presence heartbeat after a 401", async () => {
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  mockPresence(401);
+  await renderWithFakeTimers();
+  expect(presenceCalls()).toHaveLength(1);
+
+  await advance(120_000);
+
+  expect(presenceCalls()).toHaveLength(1);
+  expect(consoleWarn).not.toHaveBeenCalled();
+  expect(consoleError).not.toHaveBeenCalled();
+});
+
+it("does not resume the heartbeat on visibility after a 401", async () => {
+  mockPresence(401);
+  await renderWithFakeTimers();
+  expect(presenceCalls()).toHaveLength(1);
+
+  setVisibility("visible");
+  document.dispatchEvent(new Event("visibilitychange"));
+  await advance(0);
+
+  expect(presenceCalls()).toHaveLength(1);
+});
+
+it("backs off failed presence heartbeats up to 60 seconds", async () => {
+  const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  mockPresence(502);
+  await renderWithFakeTimers();
+  expect(presenceCalls()).toHaveLength(1);
+
+  for (const [delay, expected] of [[20_000, 2], [40_000, 3], [60_000, 4], [60_000, 5]] as const) {
+    await advance(delay - 1);
+    expect(presenceCalls()).toHaveLength(expected - 1);
+    await advance(1);
+    expect(presenceCalls()).toHaveLength(expected);
+  }
+  expect(consoleWarn).toHaveBeenCalledTimes(1);
+});
+
+it("resets the heartbeat delay after a success", async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  mockPresence(502, 502, 200);
+  await renderWithFakeTimers();
+  await advance(20_000);
+  await advance(40_000);
+  expect(presenceCalls()).toHaveLength(3);
+
+  await advance(9_999);
+  expect(presenceCalls()).toHaveLength(3);
+  await advance(1);
+  expect(presenceCalls()).toHaveLength(4);
+});
+
+it("stops after a 401 that follows failures", async () => {
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  mockPresence(502, 401);
+  await renderWithFakeTimers();
+  await advance(20_000);
+  expect(presenceCalls()).toHaveLength(2);
+
+  await advance(120_000);
+
+  expect(presenceCalls()).toHaveLength(2);
+  expect(consoleWarn).toHaveBeenCalledTimes(1);
+  expect(consoleError).not.toHaveBeenCalled();
+});
+
+it("backs off when the presence request rejects", async () => {
+  const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  mockPresence("reject");
+  await renderWithFakeTimers();
+  expect(presenceCalls()).toHaveLength(1);
+
+  await advance(19_999);
+  expect(presenceCalls()).toHaveLength(1);
+  await advance(1);
+  expect(presenceCalls()).toHaveLength(2);
+  await advance(39_999);
+  expect(presenceCalls()).toHaveLength(2);
+  await advance(1);
+  expect(presenceCalls()).toHaveLength(3);
+  expect(consoleWarn).toHaveBeenCalledTimes(1);
+});
+
+it("stops the heartbeat on unmount", async () => {
+  mockPresence(200);
+  const { unmount } = await renderWithFakeTimers();
+  expect(presenceCalls()).toHaveLength(1);
+
+  unmount();
+  await advance(120_000);
+
+  expect(presenceCalls()).toHaveLength(1);
 });

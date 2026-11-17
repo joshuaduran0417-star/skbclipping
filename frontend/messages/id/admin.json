@@ -73,6 +73,7 @@
     "joined": "{email} · bergabung {date}",
     "activeTime": "Sesi aktif: {duration}",
     "offline": "Luring",
+    "presenceUnavailable": "Waktu sesi sementara tidak tersedia. Sistem akan mencoba kembali secara otomatis.",
     "minutesUsed": "{minutes} mnt video digunakan bulan ini",
     "taskCount": "{count} tugas",
     "viewTasks": "Lihat tugas pengguna untuk {email}",

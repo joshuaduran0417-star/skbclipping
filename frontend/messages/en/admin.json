@@ -73,6 +73,7 @@
     "joined": "{email} · joined {date}",
     "activeTime": "Active session: {duration}",
     "offline": "Offline",
+    "presenceUnavailable": "Live session times are temporarily unavailable. Retrying in the background.",
     "minutesUsed": "{minutes} video min used this month",
     "taskCount": "{count} tasks",
     "viewTasks": "View user tasks for {email}",

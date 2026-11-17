@@ -73,6 +73,7 @@
     "joined": "{email} · se unió el {date}",
     "activeTime": "Sesión activa: {duration}",
     "offline": "Desconectado",
+    "presenceUnavailable": "Los tiempos de sesión están temporalmente no disponibles. Se volverán a cargar automáticamente.",
     "minutesUsed": "{minutes} min de vídeo usados este mes",
     "taskCount": "{count} tareas",
     "viewTasks": "Ver las tareas de {email}",

@@ -27,7 +27,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { PRESENCE_HEARTBEAT_MS } from "@/lib/user-presence";
+import { getPresenceRetryDelay, PRESENCE_HEARTBEAT_MS } from "@/lib/user-presence";
 
 // `mobile: false` keeps an item out of the bottom mobile tab bar.
 // `social: true` items only show when social publishing is enabled for the user.
@@ -87,25 +87,53 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const admin = Boolean((user as { is_admin?: boolean } | undefined)?.is_admin);
   useEffect(() => {
     if (!userId) return;
+    let disposed = false;
+    let stopped = false;
+    let pending = false;
+    let consecutiveFailures = 0;
+    let warned = false;
+    let timer: number | undefined;
+    const schedule = (delay: number) => {
+      if (!disposed && !stopped) timer = window.setTimeout(() => void heartbeat(), delay);
+    };
     const heartbeat = async () => {
+      if (disposed || stopped || pending) return;
       if (document.visibilityState === "hidden") return;
+      pending = true;
+      let nextDelay = PRESENCE_HEARTBEAT_MS;
       try {
         const response = await fetch("/api/presence", { method: "POST", cache: "no-store" });
-        if (!response.ok && response.status !== 401) {
-          console.error("User presence heartbeat failed", response.status);
+        if (response.status === 401) {
+          stopped = true;
+          return;
         }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        consecutiveFailures = 0;
+        warned = false;
       } catch (error) {
-        console.error("User presence heartbeat failed", error);
+        consecutiveFailures += 1;
+        nextDelay = getPresenceRetryDelay(PRESENCE_HEARTBEAT_MS, consecutiveFailures);
+        if (!warned) {
+          console.warn("User presence tracking is unavailable; retrying", error);
+          warned = true;
+        }
+      } finally {
+        pending = false;
+        schedule(nextDelay);
       }
     };
     const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") void heartbeat();
+      if (stopped) return;
+      if (document.visibilityState === "visible") {
+        if (timer !== undefined) window.clearTimeout(timer);
+        void heartbeat();
+      }
     };
     void heartbeat();
-    const timer = window.setInterval(() => void heartbeat(), PRESENCE_HEARTBEAT_MS);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
-      window.clearInterval(timer);
+      disposed = true;
+      if (timer !== undefined) window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [userId]);
