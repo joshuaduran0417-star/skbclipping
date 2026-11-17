@@ -177,5 +177,27 @@
     "empty": "No feature flags yet.",
     "toggle": "{flag} on {platform}",
     "updateFailed": "Failed to update the flag"
+  },
+  "maintenance": {
+    "title": "Maintenance",
+    "description": "Temporarily block individual areas or the entire website for non-admin users. Admins keep access.",
+    "global": "Entire website",
+    "globalDescription": "Block all website pages for non-admin users.",
+    "sectionDescription": "Put {section} into maintenance for non-admin users.",
+    "environmentOverride": "MAINTENANCE_MODE is enabled in the server environment and cannot be disabled here.",
+    "toggle": "Maintenance for {section}",
+    "updateFailed": "Could not update maintenance",
+    "loadFailed": "Maintenance controls could not be loaded. Apply the site_maintenance database migration, then reload this page.",
+    "sections": {
+      "create": "Create",
+      "live": "Live",
+      "library": "Library",
+      "social": "Social",
+      "analytics": "Analytics",
+      "agents": "Agents",
+      "api": "API settings",
+      "settings": "Settings",
+      "editor": "Editor"
+    }
   }
 }

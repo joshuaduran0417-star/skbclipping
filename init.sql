@@ -399,6 +399,26 @@ VALUES (
     false
 );
 
+-- Global and per-area web maintenance switches controlled from /admin.
+CREATE TABLE site_maintenance (
+    key VARCHAR(64) PRIMARY KEY,
+    enabled BOOLEAN NOT NULL DEFAULT false,
+    updated_by VARCHAR(36) REFERENCES users(id) ON DELETE SET NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_site_maintenance_updated_by ON site_maintenance (updated_by);
+INSERT INTO site_maintenance (key, enabled) VALUES
+    ('global', false),
+    ('create', false),
+    ('live', false),
+    ('library', false),
+    ('social', false),
+    ('analytics', false),
+    ('agents', false),
+    ('api', false),
+    ('settings', false),
+    ('editor', false);
+
 CREATE INDEX idx_api_keys_user_id ON api_keys(user_id);
 CREATE INDEX idx_api_keys_key_hash ON api_keys(key_hash);
 

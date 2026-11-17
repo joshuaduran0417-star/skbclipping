@@ -177,5 +177,27 @@
     "empty": "暂无功能开关。",
     "toggle": "{platform} 上的 {flag}",
     "updateFailed": "无法更新开关"
+  },
+  "maintenance": {
+    "title": "维护管理",
+    "description": "可暂时对普通用户关闭单个区域或整个网站。管理员仍可访问。",
+    "global": "整个网站",
+    "globalDescription": "对非管理员关闭所有网站页面。",
+    "sectionDescription": "对用户暂时关闭{section}。",
+    "environmentOverride": "服务器环境中的 MAINTENANCE_MODE 已启用，无法在此关闭。",
+    "toggle": "{section}维护开关",
+    "updateFailed": "无法更新维护设置",
+    "loadFailed": "无法加载维护控制项。请应用 site_maintenance 数据库迁移，然后重新加载此页面。",
+    "sections": {
+      "create": "创建",
+      "live": "直播",
+      "library": "媒体库",
+      "social": "社交媒体",
+      "analytics": "分析",
+      "agents": "智能体",
+      "api": "API 设置",
+      "settings": "设置",
+      "editor": "编辑器"
+    }
   }
 }

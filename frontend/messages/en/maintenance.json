@@ -2,5 +2,19 @@
   "status": "Maintenance in progress",
   "title": "We’ll be back soon",
   "description": "SKUBI CLIPPING is temporarily unavailable while we perform maintenance. Please check back soon.",
-  "adminSignIn": "Administrator sign in"
+  "adminSignIn": "Administrator sign in",
+  "moduleTitle": "{section} is under maintenance",
+  "moduleDescription": "An administrator is repairing {section}. Please check back in a few minutes. Your completed clips are safe in the Library.",
+  "whileUnderMaintenance": "Meanwhile, cut clips from a video",
+  "sections": {
+    "create": "Create",
+    "live": "Live",
+    "library": "Library",
+    "social": "Social",
+    "analytics": "Analytics",
+    "agents": "Agents",
+    "api": "API settings",
+    "settings": "Settings",
+    "editor": "Editor"
+  }
 }

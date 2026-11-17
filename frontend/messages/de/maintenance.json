@@ -2,5 +2,19 @@
   "status": "Wartungsarbeiten",
   "title": "Wir sind bald zurück",
   "description": "SKUBI CLIPPING ist während der Wartungsarbeiten vorübergehend nicht verfügbar. Bitte schau bald wieder vorbei.",
-  "adminSignIn": "Administrator-Anmeldung"
+  "adminSignIn": "Administrator-Anmeldung",
+  "moduleTitle": "Modul {section} wird gewartet",
+  "moduleDescription": "Ein Administrator wartet {section}. Bitte schau in ein paar Minuten wieder vorbei. Deine fertigen Clips bleiben sicher in der Mediathek.",
+  "whileUnderMaintenance": "Erstelle in der Zwischenzeit Clips aus einem Video",
+  "sections": {
+    "create": "Erstellen",
+    "live": "Live",
+    "library": "Mediathek",
+    "social": "Soziale Netzwerke",
+    "analytics": "Analysen",
+    "agents": "Agenten",
+    "api": "API-Einstellungen",
+    "settings": "Einstellungen",
+    "editor": "Editor"
+  }
 }

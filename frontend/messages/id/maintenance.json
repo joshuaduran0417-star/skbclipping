@@ -2,5 +2,19 @@
   "status": "Sedang dalam pemeliharaan",
   "title": "Kami akan segera kembali",
   "description": "SKUBI CLIPPING sementara tidak tersedia karena pemeliharaan. Silakan coba lagi nanti.",
-  "adminSignIn": "Masuk sebagai administrator"
+  "adminSignIn": "Masuk sebagai administrator",
+  "moduleTitle": "Modul {section} sedang dalam pemeliharaan",
+  "moduleDescription": "Administrator sedang memperbaiki {section}. Silakan kembali beberapa menit lagi. Klip yang sudah selesai tetap aman di Pustaka.",
+  "whileUnderMaintenance": "Sementara itu, potong klip dari video",
+  "sections": {
+    "create": "Buat",
+    "live": "Live",
+    "library": "Pustaka",
+    "social": "Media sosial",
+    "analytics": "Analitik",
+    "agents": "Agen",
+    "api": "Pengaturan API",
+    "settings": "Pengaturan",
+    "editor": "Editor"
+  }
 }

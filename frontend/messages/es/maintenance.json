@@ -2,5 +2,19 @@
   "status": "Mantenimiento en curso",
   "title": "Volveremos pronto",
   "description": "SKUBI CLIPPING no está disponible temporalmente mientras realizamos tareas de mantenimiento. Vuelve a intentarlo pronto.",
-  "adminSignIn": "Acceso de administrador"
+  "adminSignIn": "Acceso de administrador",
+  "moduleTitle": "Módulo {section} en mantenimiento",
+  "moduleDescription": "El administrador está reparando el módulo {section}. Vuelve en unos minutos. Tus clips ya hechos están seguros en la Biblioteca.",
+  "whileUnderMaintenance": "Mientras tanto, corta clips de un video",
+  "sections": {
+    "create": "Crear",
+    "live": "Live",
+    "library": "Biblioteca",
+    "social": "Redes",
+    "analytics": "Analíticas",
+    "agents": "Agentes",
+    "api": "Ajustes de API",
+    "settings": "Ajustes",
+    "editor": "Editor"
+  }
 }

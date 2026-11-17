@@ -177,5 +177,27 @@
     "empty": "Belum ada feature flag.",
     "toggle": "{flag} di {platform}",
     "updateFailed": "Gagal memperbarui flag"
+  },
+  "maintenance": {
+    "title": "Pemeliharaan",
+    "description": "Blokir sementara area tertentu atau seluruh situs untuk pengguna. Admin tetap memiliki akses.",
+    "global": "Seluruh situs",
+    "globalDescription": "Blokir semua halaman untuk pengguna non-admin.",
+    "sectionDescription": "Masukkan {section} ke mode pemeliharaan untuk pengguna.",
+    "environmentOverride": "MAINTENANCE_MODE aktif di lingkungan server dan tidak dapat dinonaktifkan di sini.",
+    "toggle": "Pemeliharaan {section}",
+    "updateFailed": "Gagal memperbarui pemeliharaan",
+    "loadFailed": "Kontrol pemeliharaan tidak dapat dimuat. Terapkan migrasi database site_maintenance, lalu muat ulang halaman ini.",
+    "sections": {
+      "create": "Buat",
+      "live": "Live",
+      "library": "Pustaka",
+      "social": "Media sosial",
+      "analytics": "Analitik",
+      "agents": "Agen",
+      "api": "Pengaturan API",
+      "settings": "Pengaturan",
+      "editor": "Editor"
+    }
   }
 }

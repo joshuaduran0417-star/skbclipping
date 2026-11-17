@@ -177,5 +177,27 @@
     "empty": "Aún no hay feature flags.",
     "toggle": "{flag} en {platform}",
     "updateFailed": "No se pudo actualizar el flag"
+  },
+  "maintenance": {
+    "title": "Mantenimientos",
+    "description": "Bloquea temporalmente secciones individuales o toda la web para los usuarios. Los administradores conservan el acceso.",
+    "global": "Toda la web",
+    "globalDescription": "Bloquea todas las páginas para usuarios que no sean administradores.",
+    "sectionDescription": "Pone la sección {section} en mantenimiento para los usuarios.",
+    "environmentOverride": "MAINTENANCE_MODE está activado en el entorno del servidor y no se puede desactivar aquí.",
+    "toggle": "Mantenimiento de {section}",
+    "updateFailed": "No se pudo actualizar el mantenimiento",
+    "loadFailed": "No se pudieron cargar los controles de mantenimiento. Aplica la migración de la base de datos site_maintenance y vuelve a cargar esta página.",
+    "sections": {
+      "create": "Crear",
+      "live": "Live",
+      "library": "Biblioteca",
+      "social": "Redes",
+      "analytics": "Analíticas",
+      "agents": "Agentes",
+      "api": "Ajustes de API",
+      "settings": "Ajustes",
+      "editor": "Editor"
+    }
   }
 }

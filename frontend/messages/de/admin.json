@@ -177,5 +177,27 @@
     "empty": "Noch keine Feature-Flags.",
     "toggle": "{flag} auf {platform}",
     "updateFailed": "Flag konnte nicht geändert werden"
+  },
+  "maintenance": {
+    "title": "Wartungsmodus",
+    "description": "Sperre einzelne Bereiche oder die gesamte Website vorübergehend für Nutzer. Admins behalten den Zugriff.",
+    "global": "Gesamte Website",
+    "globalDescription": "Sperrt alle Seiten für Nutzer ohne Adminrechte.",
+    "sectionDescription": "Versetzt {section} für Nutzer in den Wartungsmodus.",
+    "environmentOverride": "MAINTENANCE_MODE ist in der Serverumgebung aktiviert und kann hier nicht deaktiviert werden.",
+    "toggle": "Wartung für {section}",
+    "updateFailed": "Wartungsmodus konnte nicht geändert werden",
+    "loadFailed": "Wartungseinstellungen konnten nicht geladen werden. Wende die Datenbankmigration site_maintenance an und lade diese Seite neu.",
+    "sections": {
+      "create": "Erstellen",
+      "live": "Live",
+      "library": "Mediathek",
+      "social": "Soziale Netzwerke",
+      "analytics": "Analysen",
+      "agents": "Agenten",
+      "api": "API-Einstellungen",
+      "settings": "Einstellungen",
+      "editor": "Editor"
+    }
   }
 }
