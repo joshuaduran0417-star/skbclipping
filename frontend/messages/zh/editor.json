@@ -1,5 +1,17 @@
 {
   "clipLabel": "片段 {order}",
+  "hub": {
+    "title": "编辑器",
+    "description": "选择已完成的生成任务，编辑其中的任意片段。",
+    "signInDescription": "登录后即可在编辑器中打开你的片段。",
+    "signIn": "登录",
+    "readyTitle": "可编辑的生成任务",
+    "emptyTitle": "暂无可编辑片段",
+    "emptyDescription": "生成任务完成后，可在此选择并打开片段进行编辑。",
+    "library": "前往素材库",
+    "open": "打开编辑器",
+    "clipCount": "{count, plural, other {# 个片段}}"
+  },
   "editPage": {
     "processing": "你的片段还在处理中",
     "empty": "还没有可编辑的片段",

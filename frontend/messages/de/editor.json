@@ -1,5 +1,17 @@
 {
   "clipLabel": "Clip {order}",
+  "hub": {
+    "title": "Editor",
+    "description": "Wähle eine abgeschlossene Generierung, um ihre Clips zu bearbeiten.",
+    "signInDescription": "Melde dich an, um deine Clips im Editor zu öffnen.",
+    "signIn": "Anmelden",
+    "readyTitle": "Bearbeitungsbereite Generierungen",
+    "emptyTitle": "Noch keine Clips bereit",
+    "emptyDescription": "Sobald eine Generierung fertig ist, kannst du sie hier auswählen und ihre Clips im Editor öffnen.",
+    "library": "Mediathek öffnen",
+    "open": "Editor öffnen",
+    "clipCount": "{count, plural, one {# Clip} other {# Clips}}"
+  },
   "editPage": {
     "processing": "Deine Clips werden noch verarbeitet",
     "empty": "Noch keine Clips zum Bearbeiten",

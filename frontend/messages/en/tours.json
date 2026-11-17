@@ -58,5 +58,11 @@
       "body": "Paste a public YouTube Live, Twitch, or Kick link, then choose how often to analyze it and how many highlights to find. Each finished interval is processed with AI and clips appear here as they are ready."
     }
   },
+  "editor-hub": {
+    "choose": {
+      "title": "Edit your clips from here",
+      "body": "Choose a completed generation to open any of its clips in the editor and adjust cuts, captions, framing, and audio."
+    }
+  },
   "skip": "Skip"
 }

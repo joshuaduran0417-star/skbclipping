@@ -1,5 +1,17 @@
 {
   "clipLabel": "Clip {order}",
+  "hub": {
+    "title": "Editor",
+    "description": "Pilih generasi yang selesai untuk mengedit klipnya.",
+    "signInDescription": "Masuk untuk membuka klip di editor.",
+    "signIn": "Masuk",
+    "readyTitle": "Generasi siap diedit",
+    "emptyTitle": "Belum ada klip yang siap",
+    "emptyDescription": "Setelah generasi selesai, pilih di sini untuk membuka klipnya di editor.",
+    "library": "Buka pustaka",
+    "open": "Buka editor",
+    "clipCount": "{count, plural, one {# klip} other {# klip}}"
+  },
   "editPage": {
     "processing": "Clip-mu masih diproses",
     "empty": "Belum ada clip untuk diedit",

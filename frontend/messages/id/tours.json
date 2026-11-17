@@ -58,5 +58,11 @@
       "body": "Tempel tautan publik YouTube Live, Twitch, atau Kick, lalu pilih interval analisis dan jumlah sorotan. AI memproses setiap interval dan klip muncul di sini saat siap."
     }
   },
+  "editor-hub": {
+    "choose": {
+      "title": "Edit klipmu dari sini",
+      "body": "Pilih generasi yang selesai untuk membuka klip di editor dan menyesuaikan potongan, caption, framing, serta audio."
+    }
+  },
   "skip": "Lewati"
 }

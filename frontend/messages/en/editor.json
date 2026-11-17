@@ -1,5 +1,17 @@
 {
   "clipLabel": "Clip {order}",
+  "hub": {
+    "title": "Editor",
+    "description": "Choose a completed generation to edit any of its clips.",
+    "signInDescription": "Sign in to open your clips in the editor.",
+    "signIn": "Sign in",
+    "readyTitle": "Generations ready to edit",
+    "emptyTitle": "No clips are ready yet",
+    "emptyDescription": "When a generation finishes, choose it here to open its clips in the editor.",
+    "library": "Go to library",
+    "open": "Open editor",
+    "clipCount": "{count, plural, one {# clip} other {# clips}}"
+  },
   "editPage": {
     "processing": "Your clips are still processing",
     "empty": "No clips to edit yet",

@@ -3,6 +3,7 @@
     "create": "Erstellen",
     "live": "Live",
     "library": "Mediathek",
+    "editor": "Editor",
     "social": "Social",
     "analytics": "Analysen",
     "agents": "Agenten & API",
@@ -36,6 +37,7 @@
   "palette": {
     "newHint": "Link einfügen oder hochladen",
     "library": "Mediathek öffnen",
+    "editorHint": "Abgeschlossene Clips im Editor öffnen",
     "social": "Social-Konten",
     "socialHint": "YouTube, TikTok und Instagram verbinden",
     "analyticsHint": "So laufen deine veröffentlichten Clips",

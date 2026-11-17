@@ -3,6 +3,7 @@
     "create": "Buat",
     "live": "Live",
     "library": "Pustaka",
+    "editor": "Editor",
     "social": "Sosial",
     "analytics": "Analitik",
     "agents": "Agen & API",
@@ -36,6 +37,7 @@
   "palette": {
     "newHint": "Tempel tautan atau unggah",
     "library": "Buka pustaka",
+    "editorHint": "Buka editor untuk klip yang selesai",
     "social": "Akun sosial",
     "socialHint": "Hubungkan YouTube, TikTok & Instagram",
     "analyticsHint": "Performa clip yang sudah kamu publikasikan",

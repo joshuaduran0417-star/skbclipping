@@ -3,6 +3,7 @@
     "create": "Criar",
     "live": "Ao vivo",
     "library": "Biblioteca",
+    "editor": "Editor",
     "social": "Redes",
     "analytics": "Análises",
     "agents": "Agentes e API",
@@ -36,6 +37,7 @@
   "palette": {
     "newHint": "Cole um link ou envie um arquivo",
     "library": "Abrir biblioteca",
+    "editorHint": "Abrir o editor de clipes concluídos",
     "social": "Contas sociais",
     "socialHint": "Conecte YouTube, TikTok e Instagram",
     "analyticsHint": "Como os seus clipes publicados performam",

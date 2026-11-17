@@ -3,6 +3,7 @@
     "create": "创建",
     "live": "直播",
     "library": "素材库",
+    "editor": "编辑器",
     "social": "社交",
     "analytics": "数据分析",
     "agents": "智能体与 API",
@@ -36,6 +37,7 @@
   "palette": {
     "newHint": "粘贴链接或上传文件",
     "library": "打开素材库",
+    "editorHint": "打开已完成片段的编辑器",
     "social": "社交账号",
     "socialHint": "连接 YouTube、TikTok 和 Instagram",
     "analyticsHint": "已发布短片的表现",

@@ -58,5 +58,11 @@
       "body": "Cole um link público do YouTube Live, Twitch ou Kick e escolha o intervalo de análise e quantos destaques encontrar. A IA processa cada intervalo e os clipes aparecem aqui quando ficam prontos."
     }
   },
+  "editor-hub": {
+    "choose": {
+      "title": "Edite seus clipes por aqui",
+      "body": "Escolha uma geração concluída para abrir qualquer clipe no editor e ajustar cortes, legendas, enquadramento e áudio."
+    }
+  },
   "skip": "Pular"
 }

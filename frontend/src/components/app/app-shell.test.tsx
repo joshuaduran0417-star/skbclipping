@@ -109,6 +109,12 @@ it("shows monthly video usage in the sidebar for self-hosted accounts", async ()
   expect(within(sidebar).getByText("video minutes used this month")).toBeInTheDocument();
 });
 
+it("shows the Editor destination in the app navigation", async () => {
+  await renderShellWithoutLiveNotice();
+
+  expect(await screen.findByRole("link", { name: "Editor" })).toHaveAttribute("href", "/editor");
+});
+
 it("sends a presence heartbeat while a signed-in user is using the app", async () => {
   await renderShellWithoutLiveNotice();
 

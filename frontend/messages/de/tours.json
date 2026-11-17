@@ -58,5 +58,11 @@
       "body": "Füge einen öffentlichen YouTube-Live-, Twitch- oder Kick-Link ein und wähle Analyseintervall und Clipanzahl. Die KI verarbeitet jeden Abschnitt und fertige Clips erscheinen hier."
     }
   },
+  "editor-hub": {
+    "choose": {
+      "title": "Bearbeite deine Clips von hier aus",
+      "body": "Wähle eine abgeschlossene Generierung, öffne einen Clip im Editor und passe Schnitte, Untertitel, Bildausschnitt und Audio an."
+    }
+  },
   "skip": "Überspringen"
 }
