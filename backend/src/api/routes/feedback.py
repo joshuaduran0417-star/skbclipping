@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from ...auth_headers import get_authenticated_user_id
 from ...config import get_config
+from ...youtube_proxy import public_download_error
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +81,7 @@ async def submit_feedback(body: FeedbackRequest, request: Request):
             )
             resp.raise_for_status()
     except httpx.HTTPError as e:
-        logger.error("Discord webhook failed: %s", e)
+        logger.error("Discord webhook failed: %s", public_download_error(e))
         raise HTTPException(
             status_code=500, detail="Failed to submit feedback"
         ) from e
