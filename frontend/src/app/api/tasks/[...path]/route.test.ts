@@ -70,3 +70,35 @@ it("rejects a malformed storage redirect", async () => {
   vi.mocked(fetchBackend).mockResolvedValue(new Response(null, { status: 307, headers: { Location: "file:///private" } }));
   expect((await GET(new Request("https://app.example/"), context())).status).toBe(502);
 });
+
+it("rejects traversal segments without contacting the backend", async () => {
+  for (const value of [["..", "account", "affiliate-email"], ["..", ".."]]) {
+    const response = await GET(new Request("https://app.example/"), context(value));
+    expect(response.status).toBe(404);
+  }
+  expect(fetchBackend).not.toHaveBeenCalled();
+});
+
+it("rejects encoded slashes inside a segment", async () => {
+  for (const value of [["../account/affiliate-email"], ["a\\b"]]) {
+    const response = await GET(new Request("https://app.example/"), context(value));
+    expect(response.status).toBe(404);
+  }
+  expect(fetchBackend).not.toHaveBeenCalled();
+});
+
+it("rejects an empty path", async () => {
+  expect((await GET(new Request("https://app.example/"), context([]))).status).toBe(404);
+  expect(fetchBackend).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["forwards zip preflight", ["task-1", "clips", "zip", "preflight"], "/tasks/task-1/clips/zip/preflight"],
+  ["forwards editor thumbnails", ["task-1", "clips", "clip-1", "editor", "media", "thumbnails.jpg"], "/tasks/task-1/clips/clip-1/editor/media/thumbnails.jpg"],
+  ["forwards b-roll footage", ["task-1", "clips", "clip-1", "editor", "broll", "footage", "42", "1080x1920.mp4"], "/tasks/task-1/clips/clip-1/editor/broll/footage/42/1080x1920.mp4"],
+])("%s", async (_name, value, expected) => {
+  vi.mocked(fetchBackend).mockResolvedValue(new Response("ok", { status: 200 }));
+  const response = await GET(new Request("https://app.example/"), context(value));
+  expect(response.status).toBe(200);
+  expect(vi.mocked(fetchBackend).mock.calls[0][0]).toBe(expected);
+});

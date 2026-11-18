@@ -3,6 +3,9 @@ import { NextResponse } from "next/server";
 import { createProxyResponse, fetchBackend } from "@/server/backend-api";
 import { getServerSession } from "@/server/session";
 
+// Ids and fixed segments are URL-safe; the optional suffix covers clean.mp4, layout.mp4, thumbnails.jpg and {w}x{h}.mp4.
+const SAFE_PATH_SEGMENT = /^[A-Za-z0-9_-]+(\.[A-Za-z0-9]{1,8})?$/;
+
 async function proxyTaskRequest(
   request: Request,
   { params }: { params: Promise<{ path: string[] }> }
@@ -13,6 +16,9 @@ async function proxyTaskRequest(
   }
 
   const { path } = await params;
+  if (path.length === 0 || !path.every((segment) => SAFE_PATH_SEGMENT.test(segment))) {
+    return NextResponse.json({ detail: "Not found" }, { status: 404 });
+  }
   const incomingUrl = new URL(request.url);
   const targetPath = `/tasks/${path.join("/")}${incomingUrl.search}`;
   const body =

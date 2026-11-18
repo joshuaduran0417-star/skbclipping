@@ -24,8 +24,34 @@ export function getBackendApiBaseUrl() {
   return apiUrl.replace(/\/$/, "");
 }
 
+const CONTROL_CHARS = /[\u0000-\u001F\u007F]/;
+
 export function buildBackendUrl(path: string) {
-  return `${getBackendApiBaseUrl()}${path.startsWith("/") ? path : `/${path}`}`;
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  const queryStart = normalized.indexOf("?");
+  const pathname = queryStart === -1 ? normalized : normalized.slice(0, queryStart);
+  // fetch's URL parser strips tab/LF/CR, so ".\t." would become "..".
+  if (CONTROL_CHARS.test(pathname)) {
+    throw new Error("Unsafe backend path");
+  }
+  for (const segment of pathname.split("/")) {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(segment);
+    } catch {
+      throw new Error("Unsafe backend path");
+    }
+    if (
+      CONTROL_CHARS.test(decoded) ||
+      decoded === "." ||
+      decoded === ".." ||
+      decoded.includes("/") ||
+      decoded.includes("\\")
+    ) {
+      throw new Error("Unsafe backend path");
+    }
+  }
+  return `${getBackendApiBaseUrl()}${normalized}`;
 }
 
 const TRACE_ID_PATTERN = /^[A-Za-z0-9._-]{8,128}$/;
