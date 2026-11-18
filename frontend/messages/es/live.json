@@ -82,5 +82,7 @@
   "loadError": "No se pudieron cargar las sesiones de Live.",
   "startError": "No se pudo iniciar la captura.",
   "stopError": "No se pudo detener la captura.",
-  "stopping": "Deteniendo…"
+  "stopping": "Deteniendo…",
+  "stoppingHint": "Terminando el último intervalo. Puede tardar unos minutos; si el directo ya no está disponible, la captura se cerrará automáticamente.",
+  "sessionErrorTitle": "Por qué se detuvo esta captura"
 }

@@ -11,7 +11,7 @@ import { ComposerSettings } from "@/components/composer-settings";
 import { FramingGlyph, FramingPreview } from "@/components/framing-preview";
 import { OUTPUT_FORMATS, type HookTitleStyle, type OutputFormat } from "@/lib/create-settings";
 import { FeatureTourHost } from "@/components/feature-tour";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -237,12 +237,14 @@ export function LiveDashboard({ sessionId: sessionIdProp }: { sessionId?: string
   }
 
   const selectedIsActive = Boolean(selected && ACTIVE_STATES.has(selected.status));
+  const selectedIsRecording = selected?.status === "recording";
+  const selectedIsStopping = selected?.status === "stopping";
   useEffect(() => {
-    if (!selectedIsActive) return;
+    if (!selectedIsRecording) return;
     setClockNow(Date.now());
     const timer = window.setInterval(() => setClockNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [selectedIsActive]);
+  }, [selectedIsRecording]);
 
   const hasActiveSession = sessions.some((item) => ACTIVE_STATES.has(item.status));
   const selectedTemplateName =
@@ -254,13 +256,13 @@ export function LiveDashboard({ sessionId: sessionIdProp }: { sessionId?: string
   const recordedSeconds = useMemo(() => {
     if (!selected) return 0;
     const startedAt = Date.parse(selected.started_at ?? "");
-    if (
-      ["recording", "stopping"].includes(selected.status)
-      && Number.isFinite(startedAt)
-    ) {
-      const endedAt = Date.parse(selected.ended_at ?? "");
+    const endedAt = Date.parse(selected.ended_at ?? "");
+    if (selected.status === "recording" && Number.isFinite(startedAt)) {
       const end = Number.isFinite(endedAt) ? endedAt : clockNow;
       return Math.max(selected.captured_seconds, Math.floor((end - startedAt) / 1000));
+    }
+    if (selected.status === "stopping" && Number.isFinite(startedAt) && Number.isFinite(endedAt)) {
+      return Math.max(selected.captured_seconds, Math.floor((endedAt - startedAt) / 1000));
     }
     return selected.captured_seconds;
   }, [clockNow, selected]);
@@ -593,14 +595,17 @@ export function LiveDashboard({ sessionId: sessionIdProp }: { sessionId?: string
                     {t("recordingStartedAt", { time: recordingStart })}
                   </p>
                 )}
+                {selectedIsStopping && (
+                  <p data-testid="live-stopping-hint" className="text-sm text-muted-foreground">{t("stoppingHint")}</p>
+                )}
                 <p className="text-sm text-muted-foreground">
                   {tHome("framing")}: {tHome(`framingOptions.${selected.output_format ?? "vertical"}.label`)}
                 </p>
               </div>
               {selectedIsActive && (
-                <Button variant="outline" className="gap-2" onClick={stopCapture} disabled={stopping}>
-                  {stopping ? <LoaderCircle className="size-4 animate-spin" /> : <Square className="size-3.5 fill-current" />}
-                  {stopping ? t("stopping") : t("stop")}
+                <Button variant="outline" className="gap-2" onClick={stopCapture} disabled={stopping || selectedIsStopping}>
+                  {stopping || selectedIsStopping ? <LoaderCircle className="size-4 animate-spin" /> : <Square className="size-3.5 fill-current" />}
+                  {stopping || selectedIsStopping ? t("stopping") : t("stop")}
                 </Button>
               )}
             </div>
@@ -668,7 +673,11 @@ export function LiveDashboard({ sessionId: sessionIdProp }: { sessionId?: string
             </div>
 
             {selected.error_message && (
-              <Alert variant="destructive"><AlertDescription>{selected.error_message}</AlertDescription></Alert>
+              <Alert variant="destructive" data-testid="live-session-error">
+                <AlertCircle className="size-4" />
+                <AlertTitle>{t("sessionErrorTitle")}</AlertTitle>
+                <AlertDescription className="whitespace-pre-line break-words">{selected.error_message}</AlertDescription>
+              </Alert>
             )}
             {failedSegments.length > 0 && (
               <Alert variant="destructive">

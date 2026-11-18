@@ -82,5 +82,7 @@
   "loadError": "Não foi possível carregar as sessões Live.",
   "startError": "Não foi possível iniciar a captura.",
   "stopError": "Não foi possível parar a captura.",
-  "stopping": "Parando…"
+  "stopping": "Parando…",
+  "stoppingHint": "Finalizando o último intervalo. Pode levar alguns minutos; se a transmissão não estiver mais disponível, a captura será encerrada automaticamente.",
+  "sessionErrorTitle": "Por que esta captura parou"
 }

@@ -82,5 +82,7 @@
   "loadError": "无法加载直播会话。",
   "startError": "无法开始录制。",
   "stopError": "无法停止录制。",
-  "stopping": "正在停止…"
+  "stopping": "正在停止…",
+  "stoppingHint": "正在完成最后一个时间段。这可能需要几分钟；如果直播已无法访问，录制将自动关闭。",
+  "sessionErrorTitle": "录制停止的原因"
 }

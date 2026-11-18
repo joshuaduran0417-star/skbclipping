@@ -76,6 +76,8 @@ afterEach(() => {
 it("has a stop label for every supported language", () => {
   for (const messages of [deLive, enLive, esLive, idLive, ptLive, zhLive]) {
     expect(messages.stop).toBeTruthy();
+    expect(messages.stoppingHint).toBeTruthy();
+    expect(messages.sessionErrorTitle).toBeTruthy();
     expect(messages.styleOptions).toBeTruthy();
     expect(messages.settingsMenuLabel).toBeTruthy();
     expect(messages.captionStyleLabel).toBeTruthy();
@@ -358,4 +360,78 @@ it("shows when recording started and updates elapsed time in real time", async (
   });
   expect(screen.getByTestId("live-player-timer")).toHaveTextContent("00:01:06");
   expect(screen.getByText("00:01:06", { selector: ".text-2xl" })).toBeInTheDocument();
+});
+
+const STARTED_AT = new Date("2026-11-11T11:00:00.000Z");
+
+function renderDetail(detail: Record<string, unknown>) {
+  navigation.params = { sessionId: "session-1" };
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    if (String(input) === "/api/live/sessions") {
+      return Response.json({ sessions: [detail] });
+    }
+    return Response.json(detail);
+  }));
+  render(
+    <NextIntlClientProvider locale="es" messages={{ live: esLive, home: esHome }}>
+      <LiveDashboard sessionId="session-1" />
+    </NextIntlClientProvider>,
+  );
+}
+
+async function flush() {
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
+it("freezes the recorded time while a live is stopping", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(STARTED_AT.getTime() + 101 * 3600 * 1000));
+  renderDetail({ ...session, status: "stopping", started_at: STARTED_AT.toISOString(), ended_at: null, captured_seconds: 1800 });
+  await flush();
+
+  expect(screen.getByTestId("live-player-timer")).toHaveTextContent("00:30:00");
+  expect(screen.getByText("00:30:00", { selector: ".text-2xl" })).toBeInTheDocument();
+  act(() => {
+    vi.advanceTimersByTime(5000);
+  });
+  expect(screen.getByTestId("live-player-timer")).toHaveTextContent("00:30:00");
+  expect(screen.getByText("00:30:00", { selector: ".text-2xl" })).toBeInTheDocument();
+});
+
+it("uses ended_at for a stopping live when present", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(STARTED_AT.getTime() + 101 * 3600 * 1000));
+  renderDetail({
+    ...session,
+    status: "stopping",
+    started_at: STARTED_AT.toISOString(),
+    ended_at: new Date(STARTED_AT.getTime() + 3600 * 1000).toISOString(),
+    captured_seconds: 1800,
+  });
+  await flush();
+
+  expect(screen.getByTestId("live-player-timer")).toHaveTextContent("01:00:00");
+  expect(screen.getByText("01:00:00", { selector: ".text-2xl" })).toBeInTheDocument();
+});
+
+it("shows a disabled stopping state with an explanation", async () => {
+  renderDetail({ ...session, status: "stopping", started_at: STARTED_AT.toISOString(), ended_at: null });
+
+  const button = await screen.findByRole("button", { name: "Deteniendo…" });
+  expect(button).toBeDisabled();
+  expect(screen.getByTestId("live-stopping-hint")).toHaveTextContent(esLive.stoppingHint);
+});
+
+it("shows the session error message when a live closes with an error", async () => {
+  const message = "The live capture stopped unexpectedly and was closed automatically.";
+  renderDetail({ ...session, status: "error", started_at: STARTED_AT.toISOString(), error_message: message });
+
+  const alert = await screen.findByTestId("live-session-error");
+  expect(alert).toHaveTextContent(esLive.sessionErrorTitle);
+  expect(alert).toHaveTextContent(message);
+  expect(screen.queryByRole("button", { name: "Detener" })).toBeNull();
 });

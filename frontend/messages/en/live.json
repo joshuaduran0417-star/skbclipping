@@ -82,5 +82,7 @@
   "loadError": "Couldn't load Live sessions.",
   "startError": "Couldn't start the capture.",
   "stopError": "Couldn't stop the capture.",
-  "stopping": "Stopping…"
+  "stopping": "Stopping…",
+  "stoppingHint": "Finishing the last interval. This can take a few minutes; if the stream is no longer reachable, the capture will be closed automatically.",
+  "sessionErrorTitle": "Why this capture stopped"
 }
