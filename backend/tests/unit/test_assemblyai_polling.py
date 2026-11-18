@@ -90,11 +90,11 @@ def test_exhausted_upload_retries_do_not_submit_transcript(monkeypatch):
     transcriber, client = polling_job(monkeypatch, lambda _: response("completed"))
     transcriber.upload_file.side_effect = httpx.ConnectError("upload unavailable")
     try:
-        with pytest.raises(RuntimeError, match="upload unavailable after 3 attempts"):
+        with pytest.raises(RuntimeError, match="after 8 attempts"):
             transcription._submit_and_wait_for_assemblyai_transcript(transcriber, Path("audio.mp3"), None, 900)
     finally:
         client.close()
-    assert transcriber.upload_file.call_count == 3
+    assert transcriber.upload_file.call_count == 8
     transcriber.submit.assert_not_called()
 
 
@@ -162,12 +162,12 @@ def test_exhausted_gateway_errors_are_safe_to_display_and_do_not_submit(monkeypa
     transcriber, client = polling_job(monkeypatch, lambda _: response("completed"))
     transcriber.upload_file.side_effect = transcription.aai.types.TranscriptError("<html>private upstream details</html>", 502)
     try:
-        with pytest.raises(RuntimeError, match=r"after 3 attempts \(HTTP 502\)") as error:
+        with pytest.raises(RuntimeError, match=r"after 8 attempts \(HTTP 502\)") as error:
             transcription._submit_and_wait_for_assemblyai_transcript(transcriber, Path("audio.mp3"), None, 900)
     finally:
         client.close()
     assert "private" not in str(error.value)
-    assert transcriber.upload_file.call_count == 3
+    assert transcriber.upload_file.call_count == 8
     transcriber.submit.assert_not_called()
 
 
@@ -288,3 +288,99 @@ def test_real_sdk_retries_gateway_upload_and_submits_once(monkeypatch, tmp_path)
     uploads = [body for method, path, body in calls if path == '/v2/upload']
     assert uploads == [b'complete-audio-bytes', b'complete-audio-bytes']
     assert sum(method == 'POST' and path == '/v2/transcript' for method, path, _ in calls) == 1
+
+
+def _run_upload(monkeypatch, side_effect):
+    transcriber, client = polling_job(monkeypatch, lambda _: response("completed"))
+    transcriber.upload_file.side_effect = side_effect
+    try:
+        transcription._submit_and_wait_for_assemblyai_transcript(transcriber, Path("audio.mp3"), None, 900)
+    finally:
+        client.close()
+    return transcriber
+
+
+def test_upload_recovers_after_seven_network_failures(monkeypatch):
+    audio_url = "https://cdn.assemblyai.com/audio"
+    transcriber = _run_upload(monkeypatch, [httpx.ConnectError("down")] * 7 + [audio_url])
+    assert transcriber.upload_file.call_count == 8
+    transcriber.submit.assert_called_once_with(audio_url, config=None)
+
+
+@pytest.mark.parametrize("exc", [httpx.RemoteProtocolError("x"), httpx.WriteError("x")])
+def test_upload_retries_other_transport_errors(monkeypatch, exc):
+    transcriber = _run_upload(monkeypatch, [exc, "https://cdn.assemblyai.com/audio"])
+    assert transcriber.upload_file.call_count == 2
+    transcriber.submit.assert_called_once()
+
+
+def test_upload_retries_any_5xx(monkeypatch):
+    err = transcription.aai.types.TranscriptError("x", 507)
+    transcriber = _run_upload(monkeypatch, [err, "https://cdn.assemblyai.com/audio"])
+    assert transcriber.upload_file.call_count == 2
+    transcriber.submit.assert_called_once()
+
+
+@pytest.mark.parametrize("status", [413, None])
+def test_upload_non_retryable_status_raises_immediately(monkeypatch, status):
+    transcriber, client = polling_job(monkeypatch, lambda _: response("completed"))
+    transcriber.upload_file.side_effect = transcription.aai.types.TranscriptError("x", status)
+    try:
+        with pytest.raises(transcription.aai.AssemblyAIError):
+            transcription._submit_and_wait_for_assemblyai_transcript(transcriber, Path("audio.mp3"), None, 900)
+    finally:
+        client.close()
+    transcriber.upload_file.assert_called_once()
+    transcriber.submit.assert_not_called()
+
+
+def _failing_upload_sleeps(monkeypatch, uniform):
+    sleeps = []
+    transcriber, client = polling_job(monkeypatch, lambda _: response("completed"))
+    monkeypatch.setattr(transcription.time, "sleep", sleeps.append)
+    monkeypatch.setattr(transcription.random, "uniform", uniform)
+    transcriber.upload_file.side_effect = httpx.ConnectError("down")
+    try:
+        with pytest.raises(RuntimeError):
+            transcription._submit_and_wait_for_assemblyai_transcript(transcriber, Path("audio.mp3"), None, 900)
+    finally:
+        client.close()
+    return sleeps
+
+
+def test_upload_backoff_schedule_covers_two_minutes(monkeypatch):
+    sleeps = _failing_upload_sleeps(monkeypatch, lambda low, high: low)
+    assert sleeps == [2, 4, 8, 16, 30, 30, 30]
+    assert sum(sleeps) == 120
+
+
+def test_upload_backoff_jitter_upper_bound(monkeypatch):
+    sleeps = _failing_upload_sleeps(monkeypatch, lambda low, high: high)
+    assert sleeps == [b * 1.25 for b in [2, 4, 8, 16, 30, 30, 30]]
+    assert max(sleeps) <= 37.5
+
+
+def test_upload_retry_log_omits_secrets(monkeypatch, caplog):
+    transcriber, client = polling_job(monkeypatch, lambda _: response("completed"))
+    transcriber.upload_file.side_effect = httpx.ConnectError("key=sk-test-secret")
+    caplog.set_level("DEBUG")
+    try:
+        with pytest.raises(RuntimeError) as error:
+            transcription._submit_and_wait_for_assemblyai_transcript(transcriber, Path("audio.mp3"), None, 900)
+    finally:
+        client.close()
+    assert "sk-test-secret" not in caplog.text
+    assert "sk-test-secret" not in str(error.value)
+    assert "retrying in" in caplog.text
+
+
+def test_upload_missing_file_is_not_retried(monkeypatch):
+    transcriber, client = polling_job(monkeypatch, lambda _: response("completed"))
+    transcriber.upload_file.side_effect = FileNotFoundError("audio.mp3")
+    try:
+        with pytest.raises(FileNotFoundError):
+            transcription._submit_and_wait_for_assemblyai_transcript(transcriber, Path("audio.mp3"), None, 900)
+    finally:
+        client.close()
+    transcriber.upload_file.assert_called_once()
+    transcriber.submit.assert_not_called()
