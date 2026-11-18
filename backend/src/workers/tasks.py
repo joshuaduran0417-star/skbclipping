@@ -232,7 +232,8 @@ from ..services.clip_export_service import (
     export_clip_preset,
 )
 from ..services.social_service import PUBLISH_JOB_TIMEOUT_SECONDS
-from .live_capture import capture_live_session
+from .live_capture import LIVE_JOB_TIMEOUT_SECONDS, capture_live_session
+from .live_sweep import sweep_orphaned_live_sessions
 
 # Worker configuration for arq
 class WorkerSettings:
@@ -283,6 +284,7 @@ class WorkerSettings:
         cron(dispatch_scheduled_social_posts, second=0, timeout=300),
         # Hourly: pull audience metrics back for the performance loop.
         cron(refresh_social_metrics, minute=7, second=0, timeout=1800),
+        cron(sweep_orphaned_live_sessions, second=30, timeout=120),
     ]
 
 
@@ -303,5 +305,5 @@ class LiveWorkerSettings:
         database=0,
     )
     max_tries = 3
-    job_timeout = 24 * 60 * 60
+    job_timeout = LIVE_JOB_TIMEOUT_SECONDS
     max_jobs = 2

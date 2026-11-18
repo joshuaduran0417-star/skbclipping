@@ -32,6 +32,11 @@ MAX_LIVE_SESSION_SECONDS = 12 * 60 * 60
 MIN_LIVE_SEGMENT_SECONDS = 30
 MAX_CAPTURE_RESTARTS = 5
 POLL_SECONDS = 2
+HEARTBEAT_SECONDS = 30
+LIVE_JOB_TIMEOUT_SECONDS = 24 * 60 * 60
+TIMEOUT_MARGIN_SECONDS = 120
+UNEXPECTED_ERROR = "Live capture stopped because of an unexpected recording error."
+MAX_TIME_ERROR = "This live reached the maximum recording time of 12 hours."
 
 
 def _duration_seconds(path: Path) -> int:
@@ -242,6 +247,35 @@ async def _stop_process(process: asyncio.subprocess.Process) -> int:
         return await process.wait()
 
 
+async def _finish_safely(
+    repository, session_id: str, *, status: str, error: str | None = None
+) -> bool:
+    try:
+        async with AsyncSessionLocal() as db:
+            await repository.finish(db, session_id, status=status, error=error)
+    except Exception:
+        logger.exception("Could not close live session %s as %s", session_id, status)
+        return False
+    return True
+
+
+async def _touch_safely(repository, session_id: str) -> None:
+    try:
+        async with AsyncSessionLocal() as db:
+            await repository.touch(db, session_id)
+    except Exception as exc:
+        logger.warning(
+            "Live heartbeat failed session=%s (%s)", session_id, type(exc).__name__
+        )
+
+
+def _is_timeout_cancel(job_started: float, deadline: float) -> bool:
+    return (
+        time.time() > deadline
+        or time.monotonic() - job_started >= LIVE_JOB_TIMEOUT_SECONDS - TIMEOUT_MARGIN_SECONDS
+    )
+
+
 async def capture_live_session(
     ctx: dict,
     session_id: str,
@@ -250,19 +284,27 @@ async def capture_live_session(
     output_format: str = "vertical",
 ) -> dict:
     """Record a supported public live URL into intervals and queue each interval."""
+    job_started = time.monotonic()
     set_trace_id(f"live-{session_id}")
     repository = LiveSessionRepository()
-    async with AsyncSessionLocal() as db:
-        session = await repository.get(db, session_id)
-        if session is None:
-            return {"session_id": session_id, "status": "missing"}
-        set_user_id(session["user_id"])
-        if session["status"] in {"completed", "error", "cancelled"}:
-            return {"session_id": session_id, "status": session["status"]}
-        if await repository.should_stop(db, session_id):
-            final_status = "completed" if session["status"] == "stopping" else "cancelled"
-            await repository.finish(db, session_id, status=final_status)
-            return {"session_id": session_id, "status": final_status}
+    try:
+        async with AsyncSessionLocal() as db:
+            session = await repository.get(db, session_id)
+            if session is None:
+                return {"session_id": session_id, "status": "missing"}
+            set_user_id(session["user_id"])
+            if session["status"] in {"completed", "error", "cancelled"}:
+                return {"session_id": session_id, "status": session["status"]}
+            if await repository.should_stop(db, session_id):
+                final_status = "completed" if session["status"] == "stopping" else "cancelled"
+                await repository.finish(db, session_id, status=final_status)
+                return {"session_id": session_id, "status": final_status}
+    except Exception:
+        logger.exception("Live capture could not read its session session=%s", session_id)
+        await _finish_safely(
+            repository, session_id, status="error", error=UNEXPECTED_ERROR
+        )
+        return {"session_id": session_id, "status": "error"}
 
     try:
         inputs, title, source_video_id = await asyncio.to_thread(
@@ -283,14 +325,13 @@ async def capture_live_session(
             session_id,
             type(exc).__name__,
         )
-        async with AsyncSessionLocal() as db:
-            await repository.finish(
-                db,
-                session_id,
-                status="error",
-                error=str(exc)[:500] if isinstance(exc, LiveCaptureError)
-                else "Couldn't connect to this live stream. Check that it is public and still live.",
-            )
+        await _finish_safely(
+            repository,
+            session_id,
+            status="error",
+            error=str(exc)[:500] if isinstance(exc, LiveCaptureError)
+            else "Couldn't connect to this live stream. Check that it is public and still live.",
+        )
         return {"session_id": session_id, "status": "error"}
 
     next_index = max((item["segment_index"] for item in existing_segments), default=-1) + 1
@@ -305,18 +346,19 @@ async def capture_live_session(
     status = "completed"
     error = None
     process = None
-    config = get_config()
-    output_pattern = str(segment_path(config, session_id, 0).with_name(
-        f"live-{session_id}-%06d.mp4"
-    ))
+    last_heartbeat = time.monotonic()
 
     try:
+        config = get_config()
+        output_pattern = str(segment_path(config, session_id, 0).with_name(
+            f"live-{session_id}-%06d.mp4"
+        ))
         while True:
             if await _is_stop_requested(session_id):
                 break
             if time.time() > deadline:
                 status = "error"
-                error = "This live reached the maximum recording time of 12 hours."
+                error = MAX_TIME_ERROR
                 break
 
             command = build_capture_command(
@@ -331,6 +373,9 @@ async def capture_live_session(
                 stderr=asyncio.subprocess.DEVNULL,
             )
             while process.returncode is None:
+                if time.monotonic() - last_heartbeat >= HEARTBEAT_SECONDS:
+                    await _touch_safely(repository, session_id)
+                    last_heartbeat = time.monotonic()
                 next_index = await _handle_ready_segments(
                     session,
                     next_index=next_index,
@@ -348,7 +393,7 @@ async def capture_live_session(
                     break
                 if time.time() > deadline:
                     status = "error"
-                    error = "This live reached the maximum recording time of 12 hours."
+                    error = MAX_TIME_ERROR
                     await _stop_process(process)
                     break
                 try:
@@ -384,25 +429,25 @@ async def capture_live_session(
                 error = "The live connection was lost and could not be restored."
                 break
     except asyncio.CancelledError:
-        status = "stopping"
+        if _is_timeout_cancel(job_started, deadline):
+            status = "error"
+            error = MAX_TIME_ERROR
+        else:
+            status = "stopping"
         raise
     except Exception:
         logger.exception("Live capture failed session=%s", session_id)
         status = "error"
-        error = "Live capture stopped because of an unexpected recording error."
+        error = UNEXPECTED_ERROR
     finally:
         if process is not None and process.returncode is None:
-            await _stop_process(process)
+            try:
+                await _stop_process(process)
+            except Exception:
+                logger.exception("Could not stop live capture process session=%s", session_id)
         if status != "stopping":
-            async with AsyncSessionLocal() as db:
-                stopping = await repository.should_stop(db, session_id)
-                if stopping and status == "completed":
-                    status = "completed"
-                await repository.finish(
-                    db,
-                    session_id,
-                    status=status,
-                    error=error,
-                )
+            await asyncio.shield(
+                _finish_safely(repository, session_id, status=status, error=error)
+            )
 
     return {"session_id": session_id, "status": status, "segments": next_index}

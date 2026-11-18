@@ -139,6 +139,56 @@ class LiveSessionRepository:
         """), {"id": session_id, "status": status, "error": error})
         await db.commit()
 
+    async def touch(self, db, session_id: str) -> None:
+        await db.execute(text("""
+            UPDATE live_stream_sessions SET updated_at = NOW()
+            WHERE id = :id AND status IN ('recording', 'stopping')
+        """), {"id": session_id})
+        await db.commit()
+
+    async def list_stale_sessions(
+        self, db, *, stale_seconds: int, queued_stale_seconds: int, limit: int
+    ) -> list[dict]:
+        result = await db.execute(text("""
+            SELECT id, user_id, status, stop_requested
+            FROM live_stream_sessions
+            WHERE (status IN ('recording', 'stopping')
+                   AND updated_at < NOW() - make_interval(secs => :stale_seconds))
+               OR (status = 'queued'
+                   AND updated_at < NOW() - make_interval(secs => :queued_stale_seconds))
+            ORDER BY updated_at
+            LIMIT :limit
+        """), {
+            "stale_seconds": stale_seconds,
+            "queued_stale_seconds": queued_stale_seconds,
+            "limit": limit,
+        })
+        return [dict(row) for row in result.mappings().all()]
+
+    async def close_orphaned(
+        self, db, session_id: str, *, statuses: tuple[str, ...],
+        stale_seconds: int, error: str,
+    ) -> str | None:
+        result = await db.execute(text("""
+            UPDATE live_stream_sessions
+            SET status = CASE
+                    WHEN stop_requested AND status = 'queued' THEN 'cancelled'
+                    WHEN stop_requested THEN 'completed'
+                    ELSE 'error'
+                END,
+                error_message = CASE WHEN stop_requested THEN NULL ELSE :error END,
+                ended_at = NOW(), updated_at = NOW()
+            WHERE id = :id AND status = ANY(:statuses)
+              AND updated_at < NOW() - make_interval(secs => :stale_seconds)
+            RETURNING status
+        """), {
+            "id": session_id, "statuses": list(statuses),
+            "stale_seconds": stale_seconds, "error": error,
+        })
+        final = result.scalar_one_or_none()
+        await db.commit()
+        return final
+
     async def add_captured_seconds(self, db, session_id: str, seconds: int) -> None:
         await db.execute(text("""
             UPDATE live_stream_sessions
