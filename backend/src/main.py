@@ -84,6 +84,9 @@ def create_app(
         description="SKUBI CLIPPING backend with async job processing",
         version="0.2.0",
         lifespan=lifespan,
+        docs_url="/docs" if runtime_config.enable_api_docs else None,
+        redoc_url="/redoc" if runtime_config.enable_api_docs else None,
+        openapi_url="/openapi.json" if runtime_config.enable_api_docs else None,
     )
     app.state.queue_adapter = queue_adapter
     app.state.config = runtime_config
@@ -209,13 +212,16 @@ def create_app(
     @app.get("/")
     def read_root():
         """Root endpoint."""
-        return {
+        payload = {
             "name": "SKUBI CLIPPING API",
             "version": "0.2.0",
             "status": "running",
             "docs": "/docs",
             "architecture": "job queue",
         }
+        if not runtime_config.enable_api_docs:
+            del payload["docs"]
+        return payload
 
     @app.get("/health")
     async def health_check():
