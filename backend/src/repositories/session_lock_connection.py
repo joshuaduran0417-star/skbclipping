@@ -12,7 +12,9 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def session_lock_connection(db):
     # Waiters must not consume connections the lock holder needs for its writes.
-    engine = create_async_engine(db.bind.url, poolclass=NullPool)
+    engine = create_async_engine(
+        db.bind.url, poolclass=NullPool, hide_parameters=True
+    )
     connection = None
     try:
         connection = await engine.connect()

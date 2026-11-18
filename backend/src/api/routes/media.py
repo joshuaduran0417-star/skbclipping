@@ -31,6 +31,7 @@ from ...repositories.upload_repository import (
 )
 from ...utils.async_helpers import run_in_thread
 from ...database import get_db
+from ..errors import internal_error
 from ...auth_headers import resolve_authenticated_user_id
 from ...services.billing_service import BillingService, grants_paid_access
 from starlette.formparsers import MultiPartException, MultiPartParser
@@ -168,8 +169,7 @@ async def get_available_fonts_route(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error retrieving fonts: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Error retrieving fonts: {str(e)}")
+        raise internal_error("retrieving fonts", e) from e
 
 
 @router.get("/fonts/{font_name}")
@@ -199,8 +199,7 @@ async def get_font_file(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error serving font {font_name}: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Error serving font: {str(e)}")
+        raise internal_error("serving font", e) from e
 
 
 @router.post("/fonts/upload")
@@ -267,8 +266,7 @@ async def upload_font(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        logger.error(f"Error uploading font: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Error uploading font: {str(e)}")
+        raise internal_error("uploading font", e) from e
 
 
 @router.delete("/fonts/{font_name}")
@@ -294,8 +292,7 @@ async def delete_font(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error("Error deleting font %s: %s", font_name, e)
-        raise HTTPException(status_code=500, detail=f"Error deleting font: {str(e)}")
+        raise internal_error("deleting font", e) from e
 
 
 @router.get("/transitions")
@@ -323,10 +320,7 @@ async def get_available_transitions():
         return {"transitions": transition_info}
 
     except Exception as e:
-        logger.error(f"Error retrieving transitions: {str(e)}")
-        raise HTTPException(
-            status_code=500, detail=f"Error retrieving transitions: {str(e)}"
-        )
+        raise internal_error("retrieving transitions", e) from e
 
 
 @router.get("/caption-templates")
@@ -433,8 +427,7 @@ async def upload_video(request: Request, db: AsyncSession = Depends(get_db)):
     except HTTPException:
         raise
     except Exception as e:
-        logger.error("Error uploading video: %s", e)
-        raise HTTPException(status_code=500, detail=f"Error uploading video: {str(e)}")
+        raise internal_error("uploading video", e) from e
     finally:
         if form_data is not None:
             await form_data.close()

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...auth_headers import get_authenticated_user_id
 from ...config import get_config
 from ...database import get_db
+from ..errors import EMAIL_UNAVAILABLE_DETAIL
 from ...models import User
 from ...services.subscription_email_service import SubscriptionEmailService
 
@@ -59,7 +60,10 @@ async def send_subscription_email(
         else:
             email_result = await service.send_unsubscribed_email(user)
     except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        logger.exception("Email delivery unavailable")
+        raise HTTPException(
+            status_code=503, detail=EMAIL_UNAVAILABLE_DETAIL
+        ) from exc
     except Exception as exc:
         logger.exception(
             "Failed to send %s email for user %s", body.event, user_id

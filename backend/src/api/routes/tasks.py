@@ -28,6 +28,7 @@ from ...repositories.generation_allowance_guard import generation_allowance_guar
 from ...repositories.task_run_guard import task_run_guard, TaskRunBusy
 from ...repositories.task_repository import TaskRepository
 from ...database import get_db
+from ..errors import internal_error
 from ...database import AsyncSessionLocal
 from ...services.task_service import TaskService
 from ...services.video_service import VideoService
@@ -494,8 +495,7 @@ async def list_tasks(
         return {"tasks": tasks, "total": len(tasks)}
 
     except Exception as e:
-        logger.error(f"Error retrieving user tasks: {e}")
-        raise HTTPException(status_code=500, detail=f"Error retrieving tasks: {str(e)}")
+        raise internal_error("retrieving tasks", e) from e
 
 
 def _request_idempotency_key(request: Request) -> str:
@@ -770,8 +770,7 @@ async def _create_task(request: Request, db: AsyncSession, attempt: SourceAttemp
             },
         )
     except Exception as e:
-        logger.error(f"Error creating task: {e}")
-        raise HTTPException(status_code=500, detail=f"Error creating task: {str(e)}")
+        raise internal_error("creating task", e) from e
 
 
 @router.get("/billing/summary")
@@ -786,11 +785,7 @@ async def get_billing_summary(request: Request, db: AsyncSession = Depends(get_d
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
-        logger.error(f"Error retrieving billing summary: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Error retrieving billing summary: {str(e)}",
-        )
+        raise internal_error("retrieving billing summary", e) from e
 
 
 @router.get("/workflows")
@@ -867,8 +862,7 @@ async def get_task(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error retrieving task: {e}")
-        raise HTTPException(status_code=500, detail=f"Error retrieving task: {str(e)}")
+        raise internal_error("retrieving task", e) from e
 
 
 @router.get("/{task_id}/clips")
@@ -893,8 +887,7 @@ async def get_task_clips(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error retrieving clips: {e}")
-        raise HTTPException(status_code=500, detail=f"Error retrieving clips: {str(e)}")
+        raise internal_error("retrieving clips", e) from e
 
 
 @router.post("/{task_id}/share")
@@ -1016,8 +1009,7 @@ async def update_task(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error updating task: {e}")
-        raise HTTPException(status_code=500, detail=f"Error updating task: {str(e)}")
+        raise internal_error("updating task", e) from e
 
 
 @router.delete("/{task_id}")
@@ -1049,8 +1041,7 @@ async def delete_task(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        logger.error(f"Error deleting task: {e}")
-        raise HTTPException(status_code=500, detail=f"Error deleting task: {str(e)}")
+        raise internal_error("deleting task", e) from e
 
 
 @router.delete("/{task_id}/clips/{clip_id}")
@@ -1085,8 +1076,7 @@ async def delete_clip(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        logger.error(f"Error deleting clip: {e}")
-        raise HTTPException(status_code=500, detail=f"Error deleting clip: {str(e)}")
+        raise internal_error("deleting clip", e) from e
 
 
 @router.get("/{task_id}/clips/{clip_id}/file")
@@ -1131,8 +1121,7 @@ async def get_clip_file(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error serving clip file: {e}")
-        raise HTTPException(status_code=500, detail=f"Error serving clip file: {str(e)}")
+        raise internal_error("serving clip file", e) from e
 
 
 async def _prepare_clip_archive(request: Request, db: AsyncSession, task_id: str):
@@ -1230,8 +1219,7 @@ async def trim_clip(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error trimming clip: {e}")
-        raise HTTPException(status_code=500, detail=f"Error trimming clip: {str(e)}")
+        raise internal_error("trimming clip", e) from e
 
 
 @router.post("/{task_id}/clips/{clip_id}/split")
@@ -1256,8 +1244,7 @@ async def split_clip(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error splitting clip: {e}")
-        raise HTTPException(status_code=500, detail=f"Error splitting clip: {str(e)}")
+        raise internal_error("splitting clip", e) from e
 
 
 @router.post("/{task_id}/clips/merge")
@@ -1280,8 +1267,7 @@ async def merge_clips(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error merging clips: {e}")
-        raise HTTPException(status_code=500, detail=f"Error merging clips: {str(e)}")
+        raise internal_error("merging clips", e) from e
 
 
 @router.patch("/{task_id}/clips/{clip_id}/captions")
@@ -1335,10 +1321,7 @@ async def update_clip_captions(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error updating captions: {e}")
-        raise HTTPException(
-            status_code=500, detail=f"Error updating captions: {str(e)}"
-        )
+        raise internal_error("updating captions", e) from e
 
 
 @router.post("/{task_id}/clips/{clip_id}/regenerate")
@@ -1362,10 +1345,7 @@ async def regenerate_clip(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error regenerating clip: {e}")
-        raise HTTPException(
-            status_code=500, detail=f"Error regenerating clip: {str(e)}"
-        )
+        raise internal_error("regenerating clip", e) from e
 
 
 @router.post("/{task_id}/settings")
@@ -1444,10 +1424,7 @@ async def apply_task_settings(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error updating task settings: {e}")
-        raise HTTPException(
-            status_code=500, detail=f"Error updating task settings: {str(e)}"
-        )
+        raise internal_error("updating task settings", e) from e
 
 
 @router.get("/{task_id}/clips/{clip_id}/export")
@@ -1497,8 +1474,7 @@ async def export_clip(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error exporting clip: {e}")
-        raise HTTPException(status_code=500, detail=f"Error exporting clip: {str(e)}")
+        raise internal_error("exporting clip", e) from e
 
 
 @router.post("/{task_id}/cancel")
@@ -1561,8 +1537,7 @@ async def cancel_task(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error cancelling task: {e}")
-        raise HTTPException(status_code=500, detail=f"Error cancelling task: {str(e)}")
+        raise internal_error("cancelling task", e) from e
 
 
 @router.get("/metrics/performance")
@@ -1577,8 +1552,7 @@ async def get_performance_metrics(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error loading performance metrics: {e}")
-        raise HTTPException(status_code=500, detail=f"Error loading metrics: {str(e)}")
+        raise internal_error("loading performance metrics", e) from e
 
 
 @router.post("/{task_id}/resume")
@@ -1716,8 +1690,7 @@ async def resume_task(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error retrying generation: {e}")
-        raise HTTPException(status_code=500, detail=f"Error retrying generation: {str(e)}")
+        raise internal_error("retrying generation", e) from e
 
 
 @router.get("/dead-letter/list")

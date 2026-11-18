@@ -23,6 +23,7 @@ from .config import Config, get_config, set_config_override
 from .database import AsyncSessionLocal, close_db, configure_database, get_db, init_db
 from .runtime_settings import load_runtime_settings_cache
 from .workers.job_queue import JobQueue
+from .api.errors import INTERNAL_ERROR_DETAIL
 from .api.routes import tasks
 from .api.routes import live
 from .api.routes.admin import router as admin_router
@@ -177,7 +178,7 @@ def create_app(
         return JSONResponse(
             status_code=500,
             content={
-                "detail": "An internal server error occurred. Contact support with the trace ID.",
+                "detail": INTERNAL_ERROR_DETAIL,
                 "trace_id": trace_id,
             },
             headers={TRACE_HEADER: trace_id},
@@ -251,11 +252,8 @@ def create_app(
             await pool.ping()
             return {"status": "healthy", "redis": "connected"}
         except Exception as e:
-            return {
-                "status": "unhealthy",
-                "redis": "disconnected",
-                "error": str(e),
-            }
+            logger.error("Redis health check failed: %s", e)
+            return {"status": "unhealthy", "redis": "disconnected"}
 
     @app.get("/health/worker")
     async def check_worker_health():

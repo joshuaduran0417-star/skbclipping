@@ -38,6 +38,7 @@ def _build_engine(database_url: str) -> AsyncEngine:
         max_overflow=20,
         pool_pre_ping=True,
         pool_recycle=3600,
+        hide_parameters=True,
         # Safety net for the primary leak fix in api/routes/tasks.py
         # (get_clip_file/export_clip release their session before streaming):
         # any session parked mid-transaction this long is leaked, not legitimately
