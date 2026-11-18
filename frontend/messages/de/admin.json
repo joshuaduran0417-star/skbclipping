@@ -98,7 +98,27 @@
     "saveChanges": "Änderungen speichern",
     "planUpdateFailed": "Tarif konnte nicht aktualisiert werden",
     "externalSubscriptionActive": "Ein aktives Stripe- oder App-Store-Abo muss über den jeweiligen Anbieter verwaltet werden.",
-    "planExpires": "Admin-Tarif bis {date}"
+    "planExpires": "Admin-Tarif bis {date}",
+    "delete": {
+      "action": "Konto löschen",
+      "dialogTitle": "{email} löschen?",
+      "dialogBody": "Dadurch wird das Konto mit allen Aufgaben, Clips und Social-Verbindungen dauerhaft gelöscht, das Stripe-Abonnement gekündigt und laufende Jobs und Lives werden beendet. Das lässt sich nicht rückgängig machen.",
+      "appStoreNote": "Wenn dieser Nutzer über den App Store zahlt, bleibt das Abonnement aktiv: Nur der Nutzer selbst kann es in den Apple-Einstellungen kündigen.",
+      "confirmLabel": "Gib {email} zur Bestätigung ein",
+      "confirm": "Endgültig löschen",
+      "deleting": "Wird gelöscht...",
+      "deleted": "{email} wurde gelöscht",
+      "appStoreWarning": "{email} wurde gelöscht, aber das App-Store-Abonnement ist weiterhin aktiv. Nur der Nutzer selbst kann es in den Apple-Einstellungen kündigen.",
+      "errors": {
+        "CANNOT_DELETE_SELF": "Du kannst dein eigenes Konto hier nicht löschen.",
+        "EMAIL_MISMATCH": "Die eingegebene E-Mail stimmt nicht mit diesem Konto überein.",
+        "USER_NOT_FOUND": "Dieser Nutzer existiert nicht mehr. Lade die Seite neu.",
+        "LAST_ADMIN": "Du kannst den letzten Admin nicht löschen.",
+        "STRIPE_CANCEL_FAILED": "Das Stripe-Abonnement konnte nicht gekündigt werden, daher wurde das Konto nicht gelöscht. Versuche es erneut.",
+        "FORBIDDEN": "Du hast keine Berechtigung, Konten zu löschen.",
+        "generic": "Das Konto konnte nicht gelöscht werden."
+      }
+    }
   },
   "explorer": {
     "title": "Aufgaben-Explorer",

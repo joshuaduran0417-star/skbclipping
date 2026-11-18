@@ -98,7 +98,27 @@
     "saveChanges": "保存更改",
     "planUpdateFailed": "无法更新方案",
     "externalSubscriptionActive": "有效的 Stripe 或 App Store 订阅必须由对应服务管理。",
-    "planExpires": "管理员方案有效至 {date}"
+    "planExpires": "管理员方案有效至 {date}",
+    "delete": {
+      "action": "删除账户",
+      "dialogTitle": "删除 {email}?",
+      "dialogBody": "这将永久删除该账户及其所有任务、剪辑和社交连接,取消其 Stripe 订阅,并停止其正在运行的作业和直播。此操作无法撤销。",
+      "appStoreNote": "如果该用户通过 App Store 付费,订阅将保持有效:只有用户本人可以在 Apple 设置中取消。",
+      "confirmLabel": "输入 {email} 以确认",
+      "confirm": "永久删除",
+      "deleting": "正在删除...",
+      "deleted": "{email} 已被删除",
+      "appStoreWarning": "{email} 已被删除,但其 App Store 订阅仍然有效。只有用户本人可以在 Apple 设置中取消。",
+      "errors": {
+        "CANNOT_DELETE_SELF": "你不能在此处删除自己的账户。",
+        "EMAIL_MISMATCH": "你输入的邮箱与此账户不匹配。",
+        "USER_NOT_FOUND": "该用户已不存在。请刷新页面。",
+        "LAST_ADMIN": "你不能删除最后一位管理员。",
+        "STRIPE_CANCEL_FAILED": "无法取消 Stripe 订阅,因此账户未被删除。请重试。",
+        "FORBIDDEN": "你没有删除账户的权限。",
+        "generic": "删除账户失败。"
+      }
+    }
   },
   "explorer": {
     "title": "用户任务",

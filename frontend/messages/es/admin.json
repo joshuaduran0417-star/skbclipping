@@ -98,7 +98,27 @@
     "saveChanges": "Guardar cambios",
     "planUpdateFailed": "No se pudo actualizar el plan",
     "externalSubscriptionActive": "Una suscripción activa de Stripe o App Store debe administrarse desde su proveedor.",
-    "planExpires": "Plan de admin hasta {date}"
+    "planExpires": "Plan de admin hasta {date}",
+    "delete": {
+      "action": "Eliminar cuenta",
+      "dialogTitle": "¿Eliminar a {email}?",
+      "dialogBody": "Esto elimina de forma permanente la cuenta con todas sus tareas, clips y conexiones sociales, cancela su suscripción de Stripe y detiene sus trabajos y Lives en curso. No se puede deshacer.",
+      "appStoreNote": "Si este usuario paga a través de la App Store, la suscripción sigue activa: solo el usuario puede cancelarla en los ajustes de Apple.",
+      "confirmLabel": "Escribe {email} para confirmar",
+      "confirm": "Eliminar definitivamente",
+      "deleting": "Eliminando...",
+      "deleted": "Se eliminó a {email}",
+      "appStoreWarning": "Se eliminó a {email}, pero su suscripción de App Store sigue activa. Solo esa persona puede cancelarla en los ajustes de Apple.",
+      "errors": {
+        "CANNOT_DELETE_SELF": "No puedes eliminar tu propia cuenta desde aquí.",
+        "EMAIL_MISMATCH": "El email que escribiste no coincide con esta cuenta.",
+        "USER_NOT_FOUND": "Este usuario ya no existe. Actualiza la página.",
+        "LAST_ADMIN": "No puedes eliminar al último administrador.",
+        "STRIPE_CANCEL_FAILED": "No se pudo cancelar la suscripción de Stripe, así que la cuenta no se eliminó. Inténtalo de nuevo.",
+        "FORBIDDEN": "No tienes permiso para eliminar cuentas.",
+        "generic": "No se pudo eliminar la cuenta."
+      }
+    }
   },
   "explorer": {
     "title": "Explorador de tareas",

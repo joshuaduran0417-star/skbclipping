@@ -98,7 +98,27 @@
     "saveChanges": "Salvar alterações",
     "planUpdateFailed": "Não foi possível atualizar o plano",
     "externalSubscriptionActive": "Uma assinatura ativa da Stripe ou da App Store deve ser gerenciada pelo respectivo provedor.",
-    "planExpires": "Plano de admin até {date}"
+    "planExpires": "Plano de admin até {date}",
+    "delete": {
+      "action": "Excluir conta",
+      "dialogTitle": "Excluir {email}?",
+      "dialogBody": "Isso exclui permanentemente a conta com todas as suas tarefas, clipes e conexões sociais, cancela a assinatura do Stripe e interrompe os trabalhos e Lives em andamento. Isso não pode ser desfeito.",
+      "appStoreNote": "Se este usuário paga pela App Store, a assinatura continua ativa: somente o usuário pode cancelá-la nos ajustes da Apple.",
+      "confirmLabel": "Digite {email} para confirmar",
+      "confirm": "Excluir permanentemente",
+      "deleting": "Excluindo...",
+      "deleted": "{email} foi excluído",
+      "appStoreWarning": "{email} foi excluído, mas a assinatura da App Store continua ativa. Somente o usuário pode cancelá-la nos ajustes da Apple.",
+      "errors": {
+        "CANNOT_DELETE_SELF": "Você não pode excluir sua própria conta por aqui.",
+        "EMAIL_MISMATCH": "O email que você digitou não corresponde a esta conta.",
+        "USER_NOT_FOUND": "Este usuário não existe mais. Atualize a página.",
+        "LAST_ADMIN": "Você não pode excluir o último administrador.",
+        "STRIPE_CANCEL_FAILED": "Não foi possível cancelar a assinatura do Stripe, então a conta não foi excluída. Tente novamente.",
+        "FORBIDDEN": "Você não tem permissão para excluir contas.",
+        "generic": "Falha ao excluir a conta."
+      }
+    }
   },
   "explorer": {
     "title": "Explorador de tarefas",

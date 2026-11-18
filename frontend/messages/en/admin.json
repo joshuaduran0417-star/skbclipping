@@ -98,7 +98,27 @@
     "saveChanges": "Save changes",
     "planUpdateFailed": "Failed to update plan",
     "externalSubscriptionActive": "An active Stripe or App Store subscription must be managed by its provider.",
-    "planExpires": "Admin plan until {date}"
+    "planExpires": "Admin plan until {date}",
+    "delete": {
+      "action": "Delete account",
+      "dialogTitle": "Delete {email}?",
+      "dialogBody": "This permanently deletes the account with all its tasks, clips and social connections, cancels its Stripe subscription and stops its running jobs and Lives. This can't be undone.",
+      "appStoreNote": "If this user pays through the App Store, the subscription stays active: only the user can cancel it in Apple's settings.",
+      "confirmLabel": "Type {email} to confirm",
+      "confirm": "Delete permanently",
+      "deleting": "Deleting...",
+      "deleted": "{email} was deleted",
+      "appStoreWarning": "{email} was deleted, but their App Store subscription is still active. Only they can cancel it in Apple's settings.",
+      "errors": {
+        "CANNOT_DELETE_SELF": "You can't delete your own account from here.",
+        "EMAIL_MISMATCH": "The email you typed doesn't match this account.",
+        "USER_NOT_FOUND": "This user no longer exists. Refresh the page.",
+        "LAST_ADMIN": "You can't delete the last admin.",
+        "STRIPE_CANCEL_FAILED": "Couldn't cancel the Stripe subscription, so the account was not deleted. Try again.",
+        "FORBIDDEN": "You don't have permission to delete accounts.",
+        "generic": "Failed to delete the account."
+      }
+    }
   },
   "explorer": {
     "title": "User Task Explorer",
