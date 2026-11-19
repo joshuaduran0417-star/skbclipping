@@ -36,6 +36,10 @@ jobs:
           docker build --pull ${{ matrix.options }}
           --tag supoclip-security:${{ matrix.service }}
           --file ${{ matrix.service }}/Dockerfile ${{ matrix.context }}
+      - name: Free intermediate build cache before scanning
+        run: |
+          docker builder prune --all --force
+          docker system df
       - name: Reject fixable critical vulnerabilities in the final image
         run: >-
           docker run --rm
