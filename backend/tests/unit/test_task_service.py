@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from src.config import Config
-from src.ai import TRANSCRIPT_ANALYSIS_CACHE_VERSION
+from src.ai import AIQuotaExhausted, TRANSCRIPT_ANALYSIS_CACHE_VERSION
 from src.services import task_service as task_service_module
 from src.services.task_service import TaskService
 
@@ -943,6 +943,28 @@ async def test_geo_restriction_has_specific_task_error_and_actionable_message(mo
     assert service.task_repo.update_task_runtime_metadata.await_args.kwargs["error_code"] == "youtube_geo_restricted"
     assert service.task_repo.update_task_status.await_args.kwargs["progress_message"] == str(YouTubeGeoRestrictedError())
     assert progress.await_args.args == (0, str(YouTubeGeoRestrictedError()), "error")
+
+
+@pytest.mark.asyncio
+async def test_task_service_records_ai_quota_exhausted():
+    service = build_task_service()
+    error = AIQuotaExhausted()
+    service.video_service.process_video_complete.side_effect = error
+
+    with pytest.raises(AIQuotaExhausted) as caught:
+        await service.process_task(
+            task_id="task-1",
+            url="upload://source.mp4",
+            source_type="upload",
+        )
+
+    assert caught.value is error
+    assert service.task_repo.update_task_runtime_metadata.await_args.kwargs[
+        "error_code"
+    ] == "ai_quota_exhausted"
+    assert service.task_repo.update_task_status.await_args.kwargs[
+        "progress_message"
+    ] == str(error)
 
 
 @pytest.mark.parametrize(

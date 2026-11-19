@@ -9,6 +9,7 @@ import logging
 import math
 import random
 import re
+import time
 
 import httpx
 from pydantic_ai import Agent, NativeOutput
@@ -38,6 +39,12 @@ MAX_ACCEPTED_CLIP_SECONDS = 60
 TRANSCRIPT_ANALYSIS_CACHE_VERSION = "windowed-rerank-v6"
 TRANSCRIPT_ANALYSIS_MAX_ATTEMPTS = 5
 TRANSCRIPT_ANALYSIS_TIMEOUT_SECONDS = 600
+AI_PRIMARY_QUOTA_BLOCK_MAX_SECONDS = 12 * 60 * 60
+AI_QUOTA_EXHAUSTED_MESSAGE = (
+    "AI analysis is temporarily unavailable because the daily quota is exhausted. "
+    "Please try again later."
+)
+_primary_blocked_until: Dict[str, float] = {}
 # Long transcripts are analysed in overlapping windows so every part of the
 # source gets the model's full attention; candidates are then reranked together.
 ANALYSIS_WINDOW_SECONDS = 12 * 60
@@ -72,6 +79,90 @@ TRANSCRIPT_LINE_PATTERN = re.compile(
 )
 SIGNAL_LINE_PATTERN = re.compile(r"^- \[(?P<start>\d{1,3}:\d{2}(?::\d{2})?)\s*-")
 SPEAKER_PREFIX_PATTERN = re.compile(r"^Speaker [^:]+:\s*")
+
+
+class AIQuotaExhausted(RuntimeError):
+    """Raised when the primary and configured backup cannot serve AI analysis."""
+
+    def __init__(self) -> None:
+        super().__init__(AI_QUOTA_EXHAUSTED_MESSAGE)
+
+
+def _daily_quota_details(error: Exception) -> tuple[str, int | None] | None:
+    if not isinstance(error, ModelHTTPError) or error.status_code != 429:
+        return None
+    body = error.body
+    if not isinstance(body, dict):
+        return None
+    error_body = body.get("error")
+    if not isinstance(error_body, dict):
+        return None
+    details = error_body.get("details")
+    if not isinstance(details, list):
+        return None
+
+    quota_ids: list[str] = []
+    retry_delay: Any = None
+    for detail in details:
+        if not isinstance(detail, dict):
+            continue
+        violations = detail.get("violations")
+        if isinstance(violations, list):
+            quota_ids.extend(
+                quota_id
+                for violation in violations
+                if isinstance(violation, dict)
+                and isinstance((quota_id := violation.get("quotaId")), str)
+            )
+        if retry_delay is None:
+            retry_delay = detail.get("retryDelay")
+
+    quota_id = next((value for value in quota_ids if "PerDay" in value), None)
+    if quota_id is None:
+        return None
+    retry_seconds = None
+    if isinstance(retry_delay, str):
+        match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)s\s*", retry_delay)
+        if match:
+            try:
+                retry_seconds = max(1, math.ceil(float(match.group(1))))
+            except (OverflowError, ValueError):
+                pass
+    safe_quota_id = re.sub(r"[^A-Za-z0-9._:-]", "_", quota_id[:256])
+    return safe_quota_id, retry_seconds
+
+
+def _quota_block_seconds(retry_seconds: int | None) -> int:
+    if retry_seconds is None:
+        return AI_PRIMARY_QUOTA_BLOCK_MAX_SECONDS
+    return min(retry_seconds, AI_PRIMARY_QUOTA_BLOCK_MAX_SECONDS)
+
+
+def _primary_model_name(agent: Agent) -> str | None:
+    model = getattr(agent, "model", None)
+    model_name = model if isinstance(model, str) else getattr(model, "model_name", None)
+    if not isinstance(model_name, str) or not model_name.strip():
+        model_name = getattr(get_config(), "llm", None)
+    return model_name.strip() if isinstance(model_name, str) and model_name.strip() else None
+
+
+def _primary_is_quota_blocked(model_name: str | None) -> bool:
+    if model_name is None:
+        return False
+    blocked_until = _primary_blocked_until.get(model_name)
+    if blocked_until is None:
+        return False
+    if blocked_until > time.monotonic():
+        return True
+    _primary_blocked_until.pop(model_name, None)
+    return False
+
+
+def _block_primary_for_quota(model_name: str | None, retry_seconds: int | None) -> None:
+    if model_name is not None:
+        _primary_blocked_until[model_name] = (
+            time.monotonic() + _quota_block_seconds(retry_seconds)
+        )
 
 
 def _normalize_transcript_text(value: str) -> str:
@@ -1173,8 +1264,21 @@ async def _run_transcript_analysis(
         timeout_seconds = TRANSCRIPT_ANALYSIS_TIMEOUT_SECONDS
     try:
         async with asyncio.timeout(timeout_seconds):
+            primary_model_name = _primary_model_name(agent)
+            using_fallback = _primary_is_quota_blocked(primary_model_name)
             active_agent = agent
-            using_fallback = False
+            if using_fallback:
+                if fallback_agent_factory is None:
+                    raise AIQuotaExhausted()
+                try:
+                    active_agent = fallback_agent_factory()
+                except Exception as fallback_error:
+                    logger.error(
+                        "Configured AI analysis fallback could not start (%s)",
+                        type(fallback_error).__name__,
+                    )
+                    raise AIQuotaExhausted() from None
+                logger.info("Skipping primary AI model while its daily quota is blocked")
             attempt = 0
             while True:
                 attempt += 1
@@ -1184,6 +1288,31 @@ async def _run_transcript_analysis(
                         logger.info("AI analysis completed using model %s", result.response.model_name)
                     return result
                 except Exception as error:
+                    quota_details = _daily_quota_details(error)
+                    if quota_details is not None:
+                        quota_id, retry_seconds = quota_details
+                        retry_delay = f"{retry_seconds}s" if retry_seconds is not None else None
+                        logger.warning(
+                            "AI daily quota exhausted (quotaId=%s, retryDelay=%s)",
+                            quota_id,
+                            retry_delay,
+                        )
+                        if using_fallback:
+                            raise AIQuotaExhausted() from None
+                        _block_primary_for_quota(primary_model_name, retry_seconds)
+                        if fallback_agent_factory is None:
+                            raise AIQuotaExhausted() from None
+                        try:
+                            active_agent = fallback_agent_factory()
+                        except Exception as fallback_error:
+                            logger.error(
+                                "Configured AI analysis fallback could not start (%s)",
+                                type(fallback_error).__name__,
+                            )
+                            raise AIQuotaExhausted() from None
+                        using_fallback = True
+                        attempt = 0
+                        continue
                     if not _is_transient_model_error(error):
                         raise
                     if attempt == TRANSCRIPT_ANALYSIS_MAX_ATTEMPTS:
@@ -1835,6 +1964,8 @@ async def get_most_relevant_parts_by_transcript(
 
         return final_analysis
 
+    except AIQuotaExhausted:
+        raise
     except Exception as e:
         logger.error(f"Error in transcript analysis: {e}")
         raise RuntimeError(f"Transcript analysis failed: {str(e)}") from e
