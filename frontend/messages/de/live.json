@@ -19,6 +19,12 @@
   "settingsMenuLabel": "Live-Einstellungen",
   "supportNoticeTitle": "Über die Live-Aufnahme",
   "captionStyleLabel": "Untertitelstil",
+  "subtitleLanguageLabel": "Untertitelsprache",
+  "subtitleLanguageShort": "Sprache",
+  "subtitleLanguageHint": "Automatisch erkennt die gesprochene Sprache. Eine Auswahl steuert die Transkription, übersetzt den Ton aber nicht.",
+  "subtitleLanguages": {
+    "auto": "Automatisch erkennen"
+  },
   "hookStyleLabel": "Stil des Hook-Titels",
   "captionStyleShort": "Untertitel",
   "hookStyleShort": "Hook",

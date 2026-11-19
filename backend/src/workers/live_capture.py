@@ -12,6 +12,7 @@ from pathlib import Path
 
 from ..config import get_config
 from ..database import AsyncSessionLocal
+from ..media.common import VALID_OUTPUT_FORMATS
 from ..live_capture import (
     LiveCaptureError,
     build_capture_command,
@@ -73,6 +74,12 @@ async def _enqueue_segment(
     hook_style: str = "clean",
     output_format: str = "vertical",
 ) -> None:
+    session_output_format = session.get("output_format")
+    if (
+        isinstance(session_output_format, str)
+        and session_output_format in VALID_OUTPUT_FORMATS
+    ):
+        output_format = session_output_format
     config = get_config()
     session_id = session["id"]
     repository = LiveSessionRepository()
@@ -106,6 +113,7 @@ async def _enqueue_segment(
                     "clip_length": session["clip_length"],
                     "output_format": output_format,
                     "caption_template": caption_template,
+                    "subtitle_language": session.get("subtitle_language", "auto"),
                     "hook_style": hook_style,
                     "processing_job_id": processing_job_id,
                 })
@@ -307,11 +315,13 @@ async def capture_live_session(
         return {"session_id": session_id, "status": "error"}
 
     try:
-        inputs, title, source_video_id = await asyncio.to_thread(
+        inputs, title, source_video_id, game_title = await asyncio.to_thread(
             resolve_live_inputs, session["source_url"]
         )
         async with AsyncSessionLocal() as db:
-            if not await repository.start_capture(db, session_id, title):
+            if not await repository.start_capture(
+                db, session_id, title, game_title=game_title
+            ):
                 return {"session_id": session_id, "status": "stopping"}
             if source_video_id:
                 await repository.set_source_video_id(
@@ -421,7 +431,7 @@ async def capture_live_session(
                 break
             await asyncio.sleep(min(2 ** restart_count, 30))
             try:
-                inputs, _title, _source_video_id = await asyncio.to_thread(
+                inputs, _title, _source_video_id, _game_title = await asyncio.to_thread(
                     resolve_live_inputs, session["source_url"]
                 )
             except Exception:

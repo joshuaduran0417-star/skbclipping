@@ -19,6 +19,12 @@
   "settingsMenuLabel": "Ajustes de Live",
   "supportNoticeTitle": "Acerca de la captura Live",
   "captionStyleLabel": "Estilo de subtítulos",
+  "subtitleLanguageLabel": "Idioma de subtítulos",
+  "subtitleLanguageShort": "Idioma",
+  "subtitleLanguageHint": "Automático detecta el idioma hablado. Elegir uno guía la transcripción; no traduce el audio.",
+  "subtitleLanguages": {
+    "auto": "Detectar automáticamente"
+  },
   "hookStyleLabel": "Estilo del título de enganche",
   "captionStyleShort": "Subtítulos",
   "hookStyleShort": "Enganche",

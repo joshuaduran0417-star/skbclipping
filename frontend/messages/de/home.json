@@ -75,11 +75,16 @@
       "label": "Geteilter Bildschirm",
       "hint": "Zeigt zwei erkannte Sprecher; sonst Auto 9:16"
     },
+    "gaming": {
+      "label": "Gaming",
+      "hint": "Zeigt die erkannte Facecam über dem Gameplay im Hochformat"
+    },
     "original": {
       "label": "Original",
       "hint": "Seitenverhältnis der Quelle behalten"
     }
   },
+  "gamingDetectedGame": "Erkanntes Spiel: {name}",
   "captions": "Untertitel",
   "noCaptions": "Keine Untertitel",
   "broll": "B-Roll",

@@ -4,6 +4,13 @@ What changed in SKUBI CLIPPING for people using the product. Newest dates are fi
 
 Add a line here when a pull request changes something a user can see. Use **New**, **Improved**, **Fixed**, or **Under the hood**, describe the change in plain language, and link the pull request. Skip internal-only work, or fold it into one **Under the hood** line. Do not include customer names, email addresses, user IDs, or anything else private.
 
+## 2026-11-18
+
+- **New:** Live Gaming stacks a detected facecam above gameplay in a vertical clip, shows game names supplied by the platform, and can create candidate clips around audio/visual activity peaks. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
+- **Fixed:** Live keeps its saved Gaming framing through interval capture and clip rendering, so Gaming clips remain vertical. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
+- **Improved:** Live subtitle settings now let you detect the spoken language automatically or guide transcription with a common language. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
+- **New:** Editor users can add a saved logo watermark and choose between Auto 9:16, full image, speaker pan, split screen, and original framing. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
+
 ## 2026-11-14
 
 - **Fixed:** Temporary failures in live-session tracking no longer trigger the Next.js error overlay; Admin shows a status and retries with increasing delays. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))

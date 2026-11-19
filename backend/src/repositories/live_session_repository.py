@@ -9,9 +9,9 @@ from sqlalchemy import text
 
 _SESSION_FIELDS = (
     "id", "user_id", "source_url", "source_type", "source_title",
-    "source_video_id", "status",
+    "source_video_id", "game_title", "status",
     "interval_seconds", "clips_per_interval", "clip_length", "stop_requested",
-    "output_format",
+    "output_format", "subtitle_language",
     "captured_seconds", "error_message", "worker_job_id", "started_at",
     "ended_at", "created_at", "updated_at",
 )
@@ -39,20 +39,23 @@ class LiveSessionRepository:
         clips_per_interval,
         clip_length,
         output_format="vertical",
+        subtitle_language="auto",
     ):
         session_id = uuid4().hex
         result = await db.execute(text("""
             INSERT INTO live_stream_sessions (
                 id, user_id, source_url, source_type, interval_seconds,
-                clips_per_interval, clip_length, output_format
+                clips_per_interval, clip_length, output_format, subtitle_language
             ) VALUES (
-                :id, :user, :url, :source, :interval, :clips, :length, :format
+                :id, :user, :url, :source, :interval, :clips, :length, :format,
+                :subtitle_language
             )
             RETURNING *
         """), {
             "id": session_id, "user": user_id, "url": url, "source": source_type,
             "interval": interval_seconds, "clips": clips_per_interval,
             "length": clip_length, "format": output_format,
+            "subtitle_language": subtitle_language,
         })
         await db.commit()
         return _row_dict(result.mappings().first())
@@ -90,13 +93,16 @@ class LiveSessionRepository:
         """), {"id": session_id, "job": job_id})
         await db.commit()
 
-    async def start_capture(self, db, session_id: str, title: str) -> bool:
+    async def start_capture(
+        self, db, session_id: str, title: str, *, game_title: str | None = None
+    ) -> bool:
         result = await db.execute(text("""
             UPDATE live_stream_sessions
             SET status = 'recording', source_title = :title,
+                game_title = COALESCE(:game_title, game_title),
                 started_at = COALESCE(started_at, NOW()), updated_at = NOW()
             WHERE id = :id AND status IN ('queued', 'recording') AND stop_requested = false
-        """), {"id": session_id, "title": title})
+        """), {"id": session_id, "title": title, "game_title": game_title})
         await db.commit()
         return result.rowcount == 1
 

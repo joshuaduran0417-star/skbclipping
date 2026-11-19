@@ -31,9 +31,18 @@ class StartLiveSessionRequest(BaseModel):
     clips_per_interval: int = Field(default=2, ge=1, le=5)
     clip_length: Literal["auto", "short", "medium", "long"] = "auto"
     output_format: Literal[
-        "vertical", "vertical_fit", "vertical_pan", "vertical_split", "original"
+        "vertical",
+        "vertical_fit",
+        "vertical_pan",
+        "vertical_split",
+        "original",
+        "gaming",
     ] = "vertical"
     caption_template: str = "default"
+    subtitle_language: Literal[
+        "auto", "en", "es", "pt", "fr", "de", "it", "ar", "ja", "ko",
+        "zh", "hi", "id", "ru", "tr",
+    ] = "auto"
     hook_style: Literal["clean", "highlight", "boxed", "outlined"] = "clean"
 
 
@@ -78,6 +87,7 @@ async def start_live_session(
                 clips_per_interval=payload.clips_per_interval,
                 clip_length=payload.clip_length,
                 output_format=payload.output_format,
+                subtitle_language=payload.subtitle_language,
             )
     except BillingLimitExceeded as exc:
         raise _billing_error(exc) from None

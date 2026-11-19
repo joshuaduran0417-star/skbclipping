@@ -75,6 +75,7 @@ def build_task_service() -> TaskService:
     service._processing_transaction = lambda _task_id: nullcontext()
     service._task_run_guard = lambda _task_id: nullcontext()
     service.task_repo.get_task_by_id = AsyncMock(return_value={"status": "queued"})
+    service.task_repo.load_source_metadata = AsyncMock(return_value={})
     service.cache_repo.get_cache = AsyncMock(return_value=None)
     service.cache_repo.upsert_cache = AsyncMock()
     service.checkpoint_repo.get = AsyncMock(return_value={})
@@ -262,6 +263,52 @@ async def test_process_task_uses_scale_youtube_duration_allowance(monkeypatch):
         ]
         == 10800
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("subtitle_language", "expected_language"), [("es", "es"), ("auto", "")])
+async def test_process_task_passes_live_subtitle_language_to_pipeline(
+    subtitle_language, expected_language
+):
+    service = build_task_service()
+    service.task_repo.load_source_metadata = AsyncMock(
+        return_value={"subtitle_language": subtitle_language}
+    )
+
+    await service.process_task(
+        task_id="task-1",
+        url="upload://live-segment.mp4",
+        source_type="video_url",
+    )
+
+    assert (
+        service.video_service.process_video_complete.await_args.kwargs[
+            "transcription_language"
+        ]
+        == expected_language
+    )
+
+
+@pytest.mark.asyncio
+async def test_process_task_uses_saved_live_gaming_format_for_rendering():
+    service = build_task_service()
+    service.task_repo.load_source_metadata = AsyncMock(
+        return_value={
+            "live_session_id": "live-1",
+            "output_format": "gaming",
+        }
+    )
+
+    await service.process_task(
+        task_id="task-1",
+        url="upload://live-segment.mp4",
+        source_type="video_url",
+        output_format="original",
+    )
+
+    assert service.video_service.process_video_complete.await_args.kwargs[
+        "output_format"
+    ] == "gaming"
 
 
 @pytest.mark.asyncio

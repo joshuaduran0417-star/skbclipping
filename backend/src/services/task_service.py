@@ -36,6 +36,7 @@ from .task_completion_email_service import (
     TaskCompletionRecipient,
 )
 from ..config import Config, get_config
+from ..media.common import VALID_OUTPUT_FORMATS
 from ..youtube_utils import cleanup_downloaded_files, extract_video_id
 from ..youtube_proxy import YouTubeGeoRestrictedError
 from ..youtube_source import load_time_map, localize_segment, restore_clip_timeline, transcript_source_for
@@ -514,6 +515,18 @@ class TaskService(ClipEditingMixin):
             # What to make is read from the task, so queued jobs and resumes
             # honour it with the ARQ job arguments unchanged.
             task_row = await self.task_repo.get_task_by_id(self.db, task_id) or {}
+            source_metadata = await self.task_repo.load_source_metadata(self.db, task_id) or {}
+            subtitle_language = source_metadata.get("subtitle_language")
+            transcription_language = (
+                "" if subtitle_language == "auto" else subtitle_language
+            ) if isinstance(subtitle_language, str) else None
+            live_output_format = source_metadata.get("output_format")
+            if (
+                source_metadata.get("live_session_id")
+                and isinstance(live_output_format, str)
+                and live_output_format in VALID_OUTPUT_FORMATS
+            ):
+                output_format = live_output_format
             spec = workflow_spec_from_task(task_row, clip_length)
             prior_outputs = bool(await self.clip_repo.get_clips_by_task(self.db, task_id))
             billing_service = BillingService(self.db, self.config)
@@ -670,6 +683,11 @@ class TaskService(ClipEditingMixin):
                 **({"max_clips": max_clips} if max_clips is not None else {}),
                 checkpoint=checkpoint,
                 checkpoint_callback=save_checkpoint,
+                **(
+                    {"transcription_language": transcription_language}
+                    if transcription_language is not None
+                    else {}
+                ),
                 **workflow_kwargs,
             )
             stage_timings["pipeline_seconds"] = round(

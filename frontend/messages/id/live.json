@@ -19,6 +19,12 @@
   "settingsMenuLabel": "Pengaturan Live",
   "supportNoticeTitle": "Tentang rekaman Live",
   "captionStyleLabel": "Gaya subtitle",
+  "subtitleLanguageLabel": "Bahasa subtitle",
+  "subtitleLanguageShort": "Bahasa",
+  "subtitleLanguageHint": "Otomatis mendeteksi bahasa yang diucapkan. Pilihan manual mengarahkan transkripsi, bukan menerjemahkan audio.",
+  "subtitleLanguages": {
+    "auto": "Deteksi otomatis"
+  },
   "hookStyleLabel": "Gaya judul hook",
   "captionStyleShort": "Subtitle",
   "hookStyleShort": "Hook",

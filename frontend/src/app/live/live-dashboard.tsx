@@ -9,12 +9,13 @@ import { AppShell } from "@/components/app/app-shell";
 import { ClipStylePreview, type ClipStyleTemplate } from "@/components/clip-style-preview";
 import { ComposerSettings } from "@/components/composer-settings";
 import { FramingGlyph, FramingPreview } from "@/components/framing-preview";
-import { OUTPUT_FORMATS, type HookTitleStyle, type OutputFormat } from "@/lib/create-settings";
+import { LIVE_OUTPUT_FORMATS, type HookTitleStyle, type OutputFormat } from "@/lib/create-settings";
 import { FeatureTourHost } from "@/components/feature-tour";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { livePlayerUrl } from "@/lib/live-player";
 import { useSession } from "@/lib/auth-client";
 
@@ -48,6 +49,8 @@ type LiveSession = {
   source_url: string;
   source_type: string;
   source_title?: string | null;
+  game_title?: string | null;
+  subtitle_language?: LiveSubtitleLanguage;
   source_video_id?: string | null;
   status: "queued" | "recording" | "stopping" | "completed" | "error" | "cancelled";
   interval_seconds: number;
@@ -71,6 +74,23 @@ type CaptionTemplate = {
 
 const LIVE_TOURS = ["live-streaming"] as const;
 const ACTIVE_STATES = new Set(["queued", "recording", "stopping"]);
+const LIVE_SUBTITLE_LANGUAGES = [
+  { code: "en", name: "English" },
+  { code: "es", name: "Español" },
+  { code: "pt", name: "Português" },
+  { code: "fr", name: "Français" },
+  { code: "de", name: "Deutsch" },
+  { code: "it", name: "Italiano" },
+  { code: "ar", name: "العربية" },
+  { code: "ja", name: "日本語" },
+  { code: "ko", name: "한국어" },
+  { code: "zh", name: "中文" },
+  { code: "hi", name: "हिन्दी" },
+  { code: "id", name: "Bahasa Indonesia" },
+  { code: "ru", name: "Русский" },
+  { code: "tr", name: "Türkçe" },
+] as const;
+type LiveSubtitleLanguage = "auto" | (typeof LIVE_SUBTITLE_LANGUAGES)[number]["code"];
 
 function formatDuration(seconds: number) {
   const total = Math.max(0, Math.floor(seconds));
@@ -98,6 +118,7 @@ export function LiveDashboard({ sessionId: sessionIdProp }: { sessionId?: string
   const [clipLength, setClipLength] = useState("auto");
   const [outputFormat, setOutputFormat] = useState<OutputFormat>("vertical");
   const [captionTemplate, setCaptionTemplate] = useState("default");
+  const [subtitleLanguage, setSubtitleLanguage] = useState<LiveSubtitleLanguage>("auto");
   const [hookStyle, setHookStyle] = useState<HookTitleStyle>("clean");
   const [availableTemplates, setAvailableTemplates] = useState<CaptionTemplate[]>([
     { id: "default", name: "Default" },
@@ -203,6 +224,7 @@ export function LiveDashboard({ sessionId: sessionIdProp }: { sessionId?: string
           clip_length: clipLength,
           output_format: outputFormat,
           caption_template: captionTemplate,
+          subtitle_language: subtitleLanguage,
           hook_style: hookStyle,
         }),
       });
@@ -252,7 +274,10 @@ export function LiveDashboard({ sessionId: sessionIdProp }: { sessionId?: string
     ?? availableTemplates[0]?.name
     ?? "Default";
   const selectedFramingName = tHome(`framingOptions.${outputFormat}.label`);
-  const styleSummary = `${t(`clipLengthChoices.${clipLength}`)} · ${tHome("framing")}: ${selectedFramingName} · ${t("captionStyleShort")}: ${selectedTemplateName} · ${t("hookStyleShort")}: ${t(`hookStyles.${hookStyle}`)}`;
+  const selectedSubtitleLanguage = subtitleLanguage === "auto"
+    ? t("subtitleLanguages.auto")
+    : LIVE_SUBTITLE_LANGUAGES.find((language) => language.code === subtitleLanguage)?.name ?? subtitleLanguage;
+  const styleSummary = `${t(`clipLengthChoices.${clipLength}`)} · ${tHome("framing")}: ${selectedFramingName} · ${t("captionStyleShort")}: ${selectedTemplateName} · ${t("subtitleLanguageShort")}: ${selectedSubtitleLanguage} · ${t("hookStyleShort")}: ${t(`hookStyles.${hookStyle}`)}`;
   const recordedSeconds = useMemo(() => {
     if (!selected) return 0;
     const startedAt = Date.parse(selected.started_at ?? "");
@@ -413,7 +438,7 @@ export function LiveDashboard({ sessionId: sessionIdProp }: { sessionId?: string
                             <div className="min-w-0">
                               <p className="mb-2 text-sm font-medium">{tHome("framing")}</p>
                               <div role="radiogroup" aria-label={tHome("framing")} className="grid grid-cols-2 gap-2">
-                                {OUTPUT_FORMATS.map((format) => (
+                                {LIVE_OUTPUT_FORMATS.map((format) => (
                                   <button
                                     key={format}
                                     type="button"
@@ -447,10 +472,10 @@ export function LiveDashboard({ sessionId: sessionIdProp }: { sessionId?: string
                         id: "captions",
                         label: t("captionStyleLabel"),
                         icon: <Captions />,
-                        value: selectedTemplateName,
+                        value: `${selectedTemplateName} · ${selectedSubtitleLanguage}`,
                         content: (
                           <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_180px]">
-                            <div>
+                            <div className="space-y-4">
                               <p className="mb-2 text-sm font-medium">{t("captionStyleLabel")}</p>
                               <div role="radiogroup" aria-label={t("captionStyleLabel")} className="grid gap-1">
                                 {availableTemplates.map((template) => (
@@ -477,6 +502,33 @@ export function LiveDashboard({ sessionId: sessionIdProp }: { sessionId?: string
                                   </button>
                                 ))}
                               </div>
+                              <section className="border-t pt-4">
+                                <label htmlFor="live-subtitle-language" className="mb-2 block text-sm font-medium">
+                                  {t("subtitleLanguageLabel")}
+                                </label>
+                                <Select
+                                  value={subtitleLanguage}
+                                  onValueChange={(value) => {
+                                    const language = LIVE_SUBTITLE_LANGUAGES.find((item) => item.code === value);
+                                    if (value === "auto") setSubtitleLanguage("auto");
+                                    else if (language) setSubtitleLanguage(language.code);
+                                  }}
+                                  disabled={loading || hasActiveSession}
+                                >
+                                  <SelectTrigger id="live-subtitle-language" aria-label={t("subtitleLanguageLabel")} className="w-full">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="auto">{t("subtitleLanguages.auto")}</SelectItem>
+                                    {LIVE_SUBTITLE_LANGUAGES.map((language) => (
+                                      <SelectItem key={language.code} value={language.code}>
+                                        {language.name}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                                <p className="mt-2 text-xs text-muted-foreground">{t("subtitleLanguageHint")}</p>
+                              </section>
                             </div>
                             <div className="flex flex-col items-center rounded-xl border bg-muted/40 p-3">
                               <ClipStylePreview template={availableTemplates.find((item) => item.id === captionTemplate)} hookStyle={hookStyle} />
@@ -601,6 +653,11 @@ export function LiveDashboard({ sessionId: sessionIdProp }: { sessionId?: string
                 <p className="text-sm text-muted-foreground">
                   {tHome("framing")}: {tHome(`framingOptions.${selected.output_format ?? "vertical"}.label`)}
                 </p>
+                {selected.output_format === "gaming" && selected.game_title && (
+                  <p className="text-sm text-muted-foreground">
+                    {tHome("gamingDetectedGame", { name: selected.game_title })}
+                  </p>
+                )}
               </div>
               {selectedIsActive && (
                 <Button variant="outline" className="gap-2" onClick={stopCapture} disabled={stopping || selectedIsStopping}>

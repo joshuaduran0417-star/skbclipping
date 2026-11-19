@@ -78,8 +78,38 @@ async def test_whisper_beam_size_tracks_processing_mode(
 
 
 @pytest.mark.asyncio
+async def test_generate_transcript_passes_an_explicit_live_language(monkeypatch, tmp_path):
+    config = SimpleNamespace(transcription_provider="whisper")
+    run_in_thread = AsyncMock(return_value="transcript")
+    monkeypatch.setattr(video_service_module, "get_config", lambda: config)
+    monkeypatch.setattr(video_service_module, "run_in_thread", run_in_thread)
+
+    await VideoService.generate_transcript(
+        tmp_path / "source.mp4",
+        processing_mode="balanced",
+        transcription_language="es",
+    )
+
+    run_in_thread.assert_awaited_once_with(
+        get_video_transcript,
+        tmp_path / "source.mp4",
+        "best",
+        None,
+        whisper_beam_size=3,
+        transcription_language="es",
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("output_format", "expected_end", "expected_hook"),
+    [
+        ("vertical", "00:30", "fallback"),
+        ("gaming", "00:25", "activity_peak"),
+    ],
+)
 async def test_process_video_complete_uses_fallback_when_ai_selects_no_segments(
-    monkeypatch, tmp_path
+    monkeypatch, tmp_path, output_format, expected_end, expected_hook
 ):
     video_path = tmp_path / "source.mp4"
     video_path.write_bytes(b"placeholder")
@@ -143,27 +173,23 @@ async def test_process_video_complete_uses_fallback_when_ai_selects_no_segments(
         url="upload://source.mp4",
         source_type="video_url",
         processing_mode="fast",
+        output_format=output_format,
     )
 
-    assert result["segments_to_render"] == [
-        {
-            "start_time": "00:00",
-            "end_time": "00:30",
-            "text": "[00:00 - 00:01] hello",
-            "relevance_score": 0.25,
-            "reasoning": (
-                "AI analysis did not identify a strong standalone segment, "
-                "so SKUBI CLIPPING generated the first available portion of the video."
-            ),
-            "virality_score": 0,
-            "hook_score": 0,
-            "engagement_score": 0,
-            "value_score": 0,
-            "shareability_score": 0,
-            "hook_type": "fallback",
-            "hook_title": None,
-        }
-    ]
+    segment = result["segments_to_render"][0]
+    assert segment["start_time"] == "00:00"
+    assert segment["end_time"] == expected_end
+    assert segment["hook_type"] == expected_hook
+    if output_format == "gaming":
+        assert segment["text"] == ""
+        assert "audio and visual activity" in segment["reasoning"]
+        assert "does not identify a specific in-game event" in segment["reasoning"]
+    else:
+        assert segment["text"] == "[00:00 - 00:01] hello"
+        assert segment["reasoning"] == (
+            "AI analysis did not identify a strong standalone segment, "
+            "so SKUBI CLIPPING generated the first available portion of the video."
+        )
     analysis = json.loads(result["analysis_json"])
     assert analysis["most_relevant_segments"] == result["segments_to_render"]
 

@@ -415,8 +415,8 @@ def create_optimized_clip(
             speaker_words: List[Dict[str, Any]] = []
             vertical_plan = None
             caption_y = None
-            if reframe_format == "vertical":
-                if get_config().speaker_framing:
+            if reframe_format in {"vertical", "gaming"}:
+                if reframe_format == "vertical" and get_config().speaker_framing:
                     try:
                         speaker_turns, speaker_words = build_clip_speaker_turns(
                             video_path, effective_keep_ranges, **offsets_kwargs

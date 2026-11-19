@@ -33,7 +33,7 @@ async def test_editor_preparation_removes_its_download(tmp_path, monkeypatch, re
     monkeypatch.setattr("src.youtube_utils.get_config", lambda: config)
     source = downloaded_source(tmp_path)
     clip = {"id": "clip", "task_id": "task", "filename": "clip.mp4", "file_path": str(tmp_path / "clip.mp4"), "text": ""}
-    task = {"source_url": SOURCE_URL, "source_type": "youtube", "processing_mode": "fast"}
+    task = {"user_id": "user", "source_url": SOURCE_URL, "source_type": "youtube", "processing_mode": "fast"}
     service = SimpleNamespace(
         clip_repo=SimpleNamespace(get_clip_by_id=AsyncMock(return_value=clip)),
         task_repo=SimpleNamespace(get_task_by_id=AsyncMock(return_value=task)),
@@ -163,7 +163,7 @@ async def test_editor_preparation_reports_why_the_youtube_download_failed(tmp_pa
     config.temp_dir = str(tmp_path)
     monkeypatch.setattr("src.config.get_config", lambda: config)
     clip = {"id": "clip", "task_id": "task", "filename": "clip.mp4", "file_path": str(tmp_path / "clip.mp4"), "text": ""}
-    task = {"source_url": SOURCE_URL, "source_type": "youtube", "processing_mode": "fast"}
+    task = {"user_id": "user", "source_url": SOURCE_URL, "source_type": "youtube", "processing_mode": "fast"}
 
     async def download_video(*_args, errors=None, **_kwargs):
         if geo_restricted:

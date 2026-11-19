@@ -19,6 +19,12 @@
   "settingsMenuLabel": "Live settings",
   "supportNoticeTitle": "About Live capture",
   "captionStyleLabel": "Subtitle style",
+  "subtitleLanguageLabel": "Subtitle language",
+  "subtitleLanguageShort": "Language",
+  "subtitleLanguageHint": "Automatic detects the spoken language. Choosing one guides transcription; it does not translate the audio.",
+  "subtitleLanguages": {
+    "auto": "Detect automatically"
+  },
   "hookStyleLabel": "Hook title style",
   "captionStyleShort": "Subtitles",
   "hookStyleShort": "Hook",

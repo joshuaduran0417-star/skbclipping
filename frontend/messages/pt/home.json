@@ -75,11 +75,16 @@
       "label": "Tela dividida",
       "hint": "Empilha dois falantes detectados; se não encontrar, usa Auto 9:16"
     },
+    "gaming": {
+      "label": "Gaming",
+      "hint": "Empilha a facecam detectada acima do gameplay na vertical"
+    },
     "original": {
       "label": "Original",
       "hint": "Mantém a proporção do vídeo original"
     }
   },
+  "gamingDetectedGame": "Jogo detectado: {name}",
   "captions": "Legendas",
   "noCaptions": "Sem legendas",
   "broll": "B-roll",

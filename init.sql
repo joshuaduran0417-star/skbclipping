@@ -136,14 +136,16 @@ CREATE TABLE IF NOT EXISTS live_stream_sessions (
     source_url TEXT NOT NULL,
     source_type VARCHAR(20) NOT NULL CHECK (source_type IN ('youtube', 'twitch', 'kick')),
     source_title VARCHAR(200),
+    game_title VARCHAR(120),
     source_video_id VARCHAR(11),
     status VARCHAR(20) NOT NULL DEFAULT 'queued'
         CHECK (status IN ('queued', 'recording', 'stopping', 'completed', 'error', 'cancelled')),
     interval_seconds INTEGER NOT NULL CHECK (interval_seconds BETWEEN 60 AND 1800),
     clips_per_interval INTEGER NOT NULL CHECK (clips_per_interval BETWEEN 1 AND 5),
     clip_length VARCHAR(20) NOT NULL DEFAULT 'auto',
+    subtitle_language VARCHAR(12) NOT NULL DEFAULT 'auto',
     output_format VARCHAR(20) NOT NULL DEFAULT 'vertical'
-        CHECK (output_format IN ('vertical', 'vertical_fit', 'vertical_pan', 'vertical_split', 'original')),
+        CHECK (output_format IN ('vertical', 'vertical_fit', 'vertical_pan', 'vertical_split', 'original', 'gaming')),
     stop_requested BOOLEAN NOT NULL DEFAULT false,
     captured_seconds INTEGER NOT NULL DEFAULT 0 CHECK (captured_seconds >= 0),
     error_message TEXT,

@@ -36,6 +36,7 @@ const session = {
   source_url: "https://www.twitch.tv/example",
   source_type: "twitch",
   source_title: "Example stream",
+  game_title: null,
   status: "recording",
   interval_seconds: 300,
   clips_per_interval: 2,
@@ -50,6 +51,8 @@ const session = {
 beforeEach(() => {
   navigation.params = {};
   navigation.push.mockReset();
+  session.output_format = "vertical";
+  session.game_title = null;
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url === "/api/caption-templates") {
@@ -81,6 +84,9 @@ it("has a stop label for every supported language", () => {
     expect(messages.styleOptions).toBeTruthy();
     expect(messages.settingsMenuLabel).toBeTruthy();
     expect(messages.captionStyleLabel).toBeTruthy();
+    expect(messages.subtitleLanguageLabel).toBeTruthy();
+    expect(messages.subtitleLanguageHint).toBeTruthy();
+    expect(messages.subtitleLanguages.auto).toBeTruthy();
     expect(messages.hookStyleLabel).toBeTruthy();
     expect(messages.hookStyles.boxed).toBeTruthy();
     expect(messages.clipLengthChoices.long).toBeTruthy();
@@ -130,6 +136,7 @@ it("starts a live capture with the selected clip cadence", async () => {
         clip_length: "auto",
         output_format: "vertical",
         caption_template: "default",
+        subtitle_language: "auto",
         hook_style: "clean",
       }),
     }),
@@ -163,15 +170,52 @@ it("sends selected caption and hook styles when starting a live capture", async 
   });
 });
 
+it("selects a subtitle language in the subtitles category and sends it to Live", async () => {
+  render(<LivePage />);
+  fireEvent.click(await screen.findByRole("button", { name: "Live settings" }));
+  fireEvent.click(screen.getByRole("tab", { name: /^Subtitle style/ }));
+  const scrollIntoViewDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+    configurable: true,
+    value: vi.fn(),
+  });
+  try {
+    fireEvent.click(screen.getByRole("combobox", { name: "Subtitle language" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Español" }));
+  } finally {
+    if (scrollIntoViewDescriptor) {
+      Object.defineProperty(HTMLElement.prototype, "scrollIntoView", scrollIntoViewDescriptor);
+    } else {
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+    }
+  }
+  fireEvent.change(screen.getByRole("textbox", { name: "Live stream link" }), {
+    target: { value: "https://www.twitch.tv/example" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Start" }));
+
+  await waitFor(() => {
+    const request = vi.mocked(fetch).mock.calls.find(
+      ([input, init]) => String(input) === "/api/live/sessions" && init?.method === "POST",
+    );
+    expect(request).toBeDefined();
+    expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({
+      subtitle_language: "es",
+    });
+  });
+});
+
 it("previews and sends the selected framing format in Live", async () => {
   render(<LivePage />);
   fireEvent.click(await screen.findByRole("button", { name: "Live settings" }));
   fireEvent.click(screen.getByRole("tab", { name: /^Framing/ }));
-  fireEvent.click(screen.getByRole("radio", { name: /^Split-screen/ }));
+  fireEvent.click(screen.getByRole("radio", { name: /^Gaming/ }));
 
   const preview = screen.getByTestId("framing-preview");
-  expect(preview).toHaveAttribute("data-framing", "vertical_split");
-  expect(preview).toHaveAttribute("aria-label", "Live preview: Split-screen");
+  expect(preview).toHaveAttribute("data-framing", "gaming");
+  expect(preview).toHaveAttribute("aria-label", "Live preview: Gaming");
+  expect(preview.querySelector("[data-gaming-camera]")).toBeInTheDocument();
+  expect(preview.querySelector("[data-gaming-gameplay]")).toBeInTheDocument();
 
   fireEvent.change(screen.getByRole("textbox", { name: "Live stream link" }), {
     target: { value: "https://www.twitch.tv/example" },
@@ -184,9 +228,15 @@ it("previews and sends the selected framing format in Live", async () => {
     );
     expect(request).toBeDefined();
     expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({
-      output_format: "vertical_split",
+      output_format: "gaming",
     });
   });
+});
+
+it("shows the game name returned by live stream metadata", async () => {
+  renderDetail({ ...session, output_format: "gaming", game_title: "Apex Legends" });
+
+  expect(await screen.findByText("Juego detectado: Apex Legends")).toBeInTheDocument();
 });
 
 it("previews the selected hook title and subtitle styles in Live settings", async () => {

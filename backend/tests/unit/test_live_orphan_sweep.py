@@ -43,7 +43,9 @@ def _patch_worker(monkeypatch, repository, *, started_at):
     monkeypatch.setattr(live_worker, "LiveSessionRepository", lambda: repository)
     monkeypatch.setattr(live_worker, "AsyncSessionLocal", lambda: _db_context(object()))
     monkeypatch.setattr(
-        live_worker, "resolve_live_inputs", lambda _url: ([("https://x/y.m3u8", "av")], "T", None)
+        live_worker,
+        "resolve_live_inputs",
+        lambda _url: ([("https://x/y.m3u8", "av")], "T", None, None),
     )
     monkeypatch.setattr(live_worker, "set_trace_id", lambda *_: None)
     monkeypatch.setattr(live_worker, "set_user_id", lambda *_: None)

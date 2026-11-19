@@ -24,6 +24,7 @@ async def live_client(monkeypatch):
         "clips_per_interval": 1,
         "clip_length": "auto",
         "output_format": "vertical",
+        "subtitle_language": "auto",
         "caption_template": "default",
         "hook_style": "clean",
     }
@@ -66,7 +67,14 @@ async def live_client(monkeypatch):
 
 @pytest.mark.parametrize(
     "output_format",
-    ["vertical", "vertical_fit", "vertical_pan", "vertical_split", "original"],
+    [
+        "vertical",
+        "vertical_fit",
+        "vertical_pan",
+        "vertical_split",
+        "original",
+        "gaming",
+    ],
 )
 async def test_start_live_session_enqueues_capture_job(live_client, output_format):
     client, session, db = live_client
@@ -107,6 +115,7 @@ async def test_start_live_session_enqueues_capture_job(live_client, output_forma
         clips_per_interval=1,
         clip_length="auto",
         output_format=output_format,
+        subtitle_language="auto",
     )
 
 async def test_start_live_session_rejects_unknown_caption_template(live_client):
@@ -149,6 +158,36 @@ async def test_start_live_session_rejects_unknown_output_format(live_client):
         json={
             "source_url": "https://twitch.tv/example",
             "output_format": "square",
+        },
+    )
+
+    assert response.status_code == 422
+    live.repository.create.assert_not_awaited()
+    live.JobQueue.enqueue_job.assert_not_awaited()
+
+async def test_start_live_session_saves_selected_subtitle_language(live_client):
+    client, _session, _db = live_client
+
+    response = await client.post(
+        "/live/sessions",
+        json={
+            "source_url": "https://twitch.tv/example",
+            "subtitle_language": "es",
+        },
+    )
+
+    assert response.status_code == 200
+    assert live.repository.create.await_args.kwargs["subtitle_language"] == "es"
+
+
+async def test_start_live_session_rejects_unsupported_subtitle_language(live_client):
+    client, _session, _db = live_client
+
+    response = await client.post(
+        "/live/sessions",
+        json={
+            "source_url": "https://twitch.tv/example",
+            "subtitle_language": "unsupported",
         },
     )
 

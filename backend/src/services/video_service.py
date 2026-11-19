@@ -612,6 +612,83 @@ class VideoService:
         }
 
     @staticmethod
+    def _build_gaming_activity_segments(
+        video_duration: Optional[float],
+        activity_peaks: Optional[Tuple[List[float], List[float]]],
+        clip_length: str,
+        max_clips: int,
+    ) -> List[Dict[str, Any]]:
+        """Create potential gameplay highlights from coincident sound and motion peaks."""
+        if not video_duration or video_duration <= 0 or not activity_peaks or max_clips <= 0:
+            return []
+
+        preset = clip_duration(clip_length)
+        target = min(preset.maximum, max(preset.minimum, preset.ideal_minimum))
+        audio_peaks, visual_peaks = activity_peaks
+        audio = sorted({float(time) for time in audio_peaks if 0 <= time < video_duration})
+        visual = sorted({float(time) for time in visual_peaks if 0 <= time < video_duration})
+        candidates: List[Tuple[int, float, str]] = []
+        paired_audio: set[float] = set()
+
+        for visual_time in visual:
+            nearest_audio = min(audio, key=lambda time: abs(time - visual_time), default=None)
+            if nearest_audio is not None and abs(nearest_audio - visual_time) <= 4.0:
+                paired_audio.add(nearest_audio)
+                candidates.append(
+                    (2, (visual_time + nearest_audio) / 2, "audio and visual activity")
+                )
+            else:
+                candidates.append((1, visual_time, "visual activity"))
+
+        candidates.extend(
+            (1, audio_time, "audio activity")
+            for audio_time in audio
+            if audio_time not in paired_audio
+        )
+        candidates.sort(key=lambda item: (-item[0], item[1]))
+
+        selected: List[Tuple[float, str]] = []
+        for _score, timestamp, signal in candidates:
+            if any(abs(timestamp - existing) < target * 0.6 for existing, _ in selected):
+                continue
+            start = max(0.0, timestamp - target / 2)
+            end = min(float(video_duration), start + target)
+            if end - start < preset.minimum:
+                start = max(0.0, end - preset.minimum)
+            if end - start < preset.minimum:
+                continue
+            selected.append((timestamp, signal))
+            if len(selected) >= max_clips:
+                break
+
+        segments = []
+        for timestamp, signal in selected:
+            start = max(0.0, timestamp - target / 2)
+            end = min(float(video_duration), start + target)
+            if end - start < preset.minimum:
+                start = max(0.0, end - preset.minimum)
+            segments.append(
+                {
+                    "start_time": seconds_to_mmss(start),
+                    "end_time": seconds_to_mmss(end),
+                    "text": "",
+                    "relevance_score": 0.4 if signal == "audio and visual activity" else 0.25,
+                    "reasoning": (
+                        f"Potential gameplay highlight near a {signal} peak. "
+                        "This signal does not identify a specific in-game event."
+                    ),
+                    "virality_score": 0,
+                    "hook_score": 0,
+                    "engagement_score": 0,
+                    "value_score": 0,
+                    "shareability_score": 0,
+                    "hook_type": "activity_peak",
+                    "hook_title": None,
+                }
+            )
+        return sorted(segments, key=lambda segment: parse_timestamp_to_seconds(segment["start_time"]))
+
+    @staticmethod
     def resolve_local_video_path(url: str) -> Path:
         """Resolve uploaded-video references without exposing server filesystem paths."""
         if url.startswith(UPLOAD_URL_PREFIX):
@@ -784,6 +861,7 @@ class VideoService:
         video_path: Path,
         processing_mode: str = "balanced",
         source_url: Optional[str] = None,
+        transcription_language: Optional[str] = None,
     ) -> str:
         """
         Generate transcript from video using the configured provider
@@ -801,12 +879,15 @@ class VideoService:
         whisper_beam_size = {"fast": 1, "balanced": 3, "quality": 5}.get(
             processing_mode, 3
         )
+        transcript_options: Dict[str, Any] = {"whisper_beam_size": whisper_beam_size}
+        if transcription_language is not None:
+            transcript_options["transcription_language"] = transcription_language
         transcript = await run_in_thread(
             get_video_transcript,
             video_path,
             speech_model,
             source_url,
-            whisper_beam_size=whisper_beam_size,
+            **transcript_options,
         )
         logger.info(f"Transcript generated: {len(transcript)} characters")
         return transcript
@@ -1196,6 +1277,7 @@ class VideoService:
         clip_activity_peaks: Optional[Tuple[List[float], List[float]]] = None,
         instructions: Optional[str] = None,
         max_clips: Optional[int] = None,
+        output_format: str = "vertical",
     ) -> tuple[Any, List[Dict[str, Any]], int, bool]:
         """Pick standalone highlights: (analysis, ranked segments with reserve, clip limit, final plan).
 
@@ -1351,6 +1433,14 @@ class VideoService:
             segments_json = segments_json[: min(24, max(1, clip_limit) * 2)]
 
         if not segments_json:
+            if output_format == "gaming":
+                segments_json = VideoService._build_gaming_activity_segments(
+                    file_duration,
+                    clip_activity_peaks,
+                    clip_length,
+                    clip_limit,
+                )
+        if not segments_json:
             logger.warning(
                 "AI analysis selected no segments; using fallback clip window"
             )
@@ -1387,6 +1477,7 @@ class VideoService:
         clip_length: str = "auto",
         checkpoint: Optional[Dict[str, Any]] = None,
         checkpoint_callback: Optional[Callable[[Dict[str, Any]], Awaitable[None]]] = None,
+        transcription_language: Optional[str] = None,
         *,
         max_clips: Optional[int] = None,
         workflow_spec: Optional[WorkflowSpec] = None,
@@ -1598,10 +1689,16 @@ class VideoService:
                     )
                 )
             if not transcript or needs_word_timings:
+                transcription_options = (
+                    {"transcription_language": transcription_language}
+                    if transcription_language is not None
+                    else {}
+                )
                 transcript = await VideoService.generate_transcript(
                     video_path,
                     processing_mode=processing_mode,
                     source_url=url if source_type == "youtube" else None,
+                    **transcription_options,
                 )
                 if checkpoint.get("analysis") or checkpoint.get("workflow_final"):
                     # Never combine new word timings with an old clip plan.
@@ -1655,6 +1752,7 @@ class VideoService:
                     runtime_config=runtime_config,
                     checkpoint=checkpoint,
                     save_checkpoint=save_checkpoint,
+                    output_format=output_format,
                     **({"instructions": instructions} if instructions else {}),
                     **({"max_clips": requested_max_clips} if requested_max_clips is not None else {}),
                     **({"clip_activity_peaks": clip_activity_peaks} if clip_activity_peaks is not None else {}),

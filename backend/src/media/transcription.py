@@ -426,6 +426,7 @@ def get_video_transcript(
     speech_model: str = "universal",
     source_url: Optional[str] = None,
     whisper_beam_size: int = 5,
+    transcription_language: Optional[str] = None,
 ) -> str:
     """Get a video transcript using the configured provider.
 
@@ -439,7 +440,10 @@ def get_video_transcript(
 
     if provider == "whisper":
         return _get_transcript_with_whisper(
-            video_path, runtime_config, beam_size=whisper_beam_size
+            video_path,
+            runtime_config,
+            beam_size=whisper_beam_size,
+            transcription_language=transcription_language,
         )
     if provider == "youtube_captions":
         if not source_url:
@@ -448,11 +452,19 @@ def get_video_transcript(
                 "Pass source_url to get_video_transcript()."
             )
         return _get_transcript_with_youtube_captions(source_url)
-    return _get_transcript_with_assemblyai(video_path, speech_model, runtime_config)
+    return _get_transcript_with_assemblyai(
+        video_path,
+        speech_model,
+        runtime_config,
+        transcription_language=transcription_language,
+    )
 
 
 def _get_transcript_with_assemblyai(
-    video_path: Path, speech_model: str, runtime_config
+    video_path: Path,
+    speech_model: str,
+    runtime_config,
+    transcription_language: Optional[str] = None,
 ) -> str:
     """Get transcript using AssemblyAI with word-level timing for precise subtitles."""
     # A job owns its client: concurrent jobs must not mutate shared SDK settings.
@@ -470,7 +482,11 @@ def _get_transcript_with_assemblyai(
 
     # Without a language, AssemblyAI assumes US English and garbles everything
     # else; detection also routes to the first listed model that supports it.
-    language = runtime_config.transcription_language
+    language = (
+        runtime_config.transcription_language
+        if transcription_language is None
+        else transcription_language
+    )
     config_obj = aai.TranscriptionConfig(
         speaker_labels=True,
         punctuate=True,
@@ -523,15 +539,23 @@ def _get_transcript_with_assemblyai(
 
 
 def _get_transcript_with_whisper(
-    video_path: Path, runtime_config, beam_size: int = 5
+    video_path: Path,
+    runtime_config,
+    beam_size: int = 5,
+    transcription_language: Optional[str] = None,
 ) -> str:
     """Get transcript using local Whisper with word-level timestamps."""
     model_name = runtime_config.whisper_model
     logger.info("Starting Whisper transcription with model: %s", model_name)
+    language = (
+        runtime_config.transcription_language
+        if transcription_language is None
+        else transcription_language
+    )
     whisper_result = transcribe_with_whisper(
         video_path,
         model_name,
-        runtime_config.transcription_language or None,
+        language or None,
         beam_size=beam_size,
     )
 

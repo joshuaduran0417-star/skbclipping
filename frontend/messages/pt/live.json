@@ -19,6 +19,12 @@
   "settingsMenuLabel": "Configurações da Live",
   "supportNoticeTitle": "Sobre a captura da Live",
   "captionStyleLabel": "Estilo das legendas",
+  "subtitleLanguageLabel": "Idioma das legendas",
+  "subtitleLanguageShort": "Idioma",
+  "subtitleLanguageHint": "Automático detecta o idioma falado. Escolher um idioma orienta a transcrição, mas não traduz o áudio.",
+  "subtitleLanguages": {
+    "auto": "Detectar automaticamente"
+  },
   "hookStyleLabel": "Estilo do título de gancho",
   "captionStyleShort": "Legendas",
   "hookStyleShort": "Gancho",

@@ -86,7 +86,8 @@ async def test_live_segment_processing_preserves_selected_styles(monkeypatch, tm
         "user_id": "owner",
         "clip_length": "auto",
         "clips_per_interval": 2,
-        "output_format": "vertical_split",
+        "output_format": "gaming",
+        "subtitle_language": "es",
     }
 
     @asynccontextmanager
@@ -137,10 +138,11 @@ async def test_live_segment_processing_preserves_selected_styles(monkeypatch, tm
     metadata = live_worker.TaskRepository.save_source_metadata.await_args.args[2]
     assert metadata["caption_template"] == "hormozi"
     assert metadata["hook_style"] == "boxed"
-    assert metadata["output_format"] == "vertical_split"
+    assert metadata["output_format"] == "gaming"
+    assert metadata["subtitle_language"] == "es"
     assert enqueue.await_args.kwargs["hook_style"] == "boxed"
     assert enqueue.await_args.args[9] == "hormozi"
-    assert enqueue.await_args.args[11] == "vertical_split"
+    assert enqueue.await_args.args[11] == "gaming"
 
 
 def _db_context(db):
@@ -171,6 +173,7 @@ def test_live_media_resolution_requires_an_active_broadcast(monkeypatch):
             return {
                 "is_live": True,
                 "title": "Public live",
+                "categories": ["Gaming", "Apex Legends"],
                 "url": "https://media.example/live.m3u8",
             }
 
@@ -179,6 +182,7 @@ def test_live_media_resolution_requires_an_active_broadcast(monkeypatch):
         [("https://media.example/live.m3u8", "av")],
         "Public live",
         None,
+        "Apex Legends",
     )
 
 
@@ -212,6 +216,7 @@ def test_live_media_resolution_accepts_separate_video_and_audio_formats(monkeypa
         ],
         "Public live",
         "DxgDeW-gIcU",
+        None,
     )
 
 
@@ -240,7 +245,15 @@ def test_live_media_resolution_returns_video_id_for_youtube_channel(monkeypatch)
         [("https://media.example/live.m3u8", "av")],
         "Public live",
         "DxgDeW-gIcU",
+        None,
     )
+
+
+def test_game_title_ignores_generic_live_categories():
+    assert live_capture._game_title_from_info({"category": "Gaming"}) is None
+    assert live_capture._game_title_from_info(
+        {"categories": ["Just Chatting", "Gaming"]}
+    ) is None
 
 
 def test_live_media_resolution_rejects_offline_channels(monkeypatch):

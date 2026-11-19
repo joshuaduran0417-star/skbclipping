@@ -33,6 +33,7 @@ describe("parseCreateSettings", () => {
       lengths: { highlights: "long", recap: "huge" },
       advanced: { montage: { a: true }, series: { "bad key": true, cold_open: { nested: true }, part_labels: false } },
     })).toEqual({ advanced: { series: { part_labels: false } } });
+    expect(parseCreateSettings({ outputFormat: "gaming" })).toEqual({});
     for (const value of [null, "x", 3, []]) expect(parseCreateSettings(value)).toEqual({});
   });
 });
