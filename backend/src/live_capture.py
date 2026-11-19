@@ -100,7 +100,7 @@ def identify_live_source(url: str) -> tuple[str, str]:
 
 def resolve_live_inputs(
     url: str,
-) -> tuple[list[tuple[str, str]], str, str | None, str | None]:
+) -> tuple[list[tuple[str, str]], str, str | None]:
     """Resolve a currently-live URL to direct media inputs with yt-dlp.
 
     Only stream URLs from supported platforms are accepted. Returned media URLs
@@ -154,7 +154,7 @@ def resolve_live_inputs(
             candidate = source_id
         if re.fullmatch(r"[A-Za-z0-9_-]{11}", candidate):
             source_video_id = candidate
-    return inputs, title[:200], source_video_id, _game_title_from_info(info)
+    return inputs, title[:200], source_video_id
 
 
 def build_capture_command(

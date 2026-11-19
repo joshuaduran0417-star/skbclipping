@@ -437,7 +437,7 @@ def _prepare(monkeypatch, tmp_path, source: Path, output_format: str):
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg required")
-@pytest.mark.parametrize("kind", ["split", "stack"])
+@pytest.mark.parametrize("kind", ["split", "stack", "legacy_gaming"])
 async def test_prepare_keeps_split_and_stacked_layouts_in_preview_and_export(
     monkeypatch, tmp_path, kind
 ):
@@ -451,7 +451,7 @@ async def test_prepare_keeps_split_and_stacked_layouts_in_preview_and_export(
         monkeypatch,
         tmp_path,
         source,
-        "vertical_split" if kind == "split" else "vertical",
+        {"split": "vertical_split", "stack": "vertical", "legacy_gaming": "gaming"}[kind],
     )
     if kind == "split":
         monkeypatch.setattr(

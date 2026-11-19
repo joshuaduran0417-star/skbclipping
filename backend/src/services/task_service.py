@@ -527,6 +527,8 @@ class TaskService(ClipEditingMixin):
                 and live_output_format in VALID_OUTPUT_FORMATS
             ):
                 output_format = live_output_format
+            if output_format not in VALID_OUTPUT_FORMATS:
+                output_format = "vertical"
             spec = workflow_spec_from_task(task_row, clip_length)
             prior_outputs = bool(await self.clip_repo.get_clips_by_task(self.db, task_id))
             billing_service = BillingService(self.db, self.config)

@@ -66,17 +66,19 @@ async def live_client(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "output_format",
+    ("output_format", "stored"),
     [
-        "vertical",
-        "vertical_fit",
-        "vertical_pan",
-        "vertical_split",
-        "original",
-        "gaming",
+        ("vertical", "vertical"),
+        ("vertical_fit", "vertical_fit"),
+        ("vertical_pan", "vertical_pan"),
+        ("vertical_split", "vertical_split"),
+        ("original", "original"),
+        ("gaming", "vertical"),
     ],
 )
-async def test_start_live_session_enqueues_capture_job(live_client, output_format):
+async def test_start_live_session_enqueues_capture_job(
+    live_client, output_format, stored
+):
     client, session, db = live_client
 
     response = await client.post(
@@ -99,7 +101,7 @@ async def test_start_live_session_enqueues_capture_job(live_client, output_forma
         session["id"],
         "hormozi",
         "boxed",
-        output_format,
+        stored,
         _queue_name="supoclip_live",
         _job_id=f"live:{session['id']}",
     )
@@ -114,7 +116,7 @@ async def test_start_live_session_enqueues_capture_job(live_client, output_forma
         interval_seconds=300,
         clips_per_interval=1,
         clip_length="auto",
-        output_format=output_format,
+        output_format=stored,
         subtitle_language="auto",
     )
 
@@ -150,14 +152,17 @@ async def test_start_live_session_rejects_unknown_hook_style(live_client):
     live.JobQueue.enqueue_job.assert_not_awaited()
 
 
-async def test_start_live_session_rejects_unknown_output_format(live_client):
+@pytest.mark.parametrize("output_format", ["square", "GAMING"])
+async def test_start_live_session_rejects_unknown_output_format(
+    live_client, output_format
+):
     client, _session, _db = live_client
 
     response = await client.post(
         "/live/sessions",
         json={
             "source_url": "https://twitch.tv/example",
-            "output_format": "square",
+            "output_format": output_format,
         },
     )
 

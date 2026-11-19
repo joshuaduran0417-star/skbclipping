@@ -1903,9 +1903,8 @@ def render_reframed_clip_ffmpeg(
         ]
         return run_ffmpeg_command(command).returncode == 0, 1080, 1920
 
-    # Default vertical and Gaming use face-aware framing, tracked crops, and
-    # full-frame fits for content shots. Gaming reuses the reaction stack when
-    # a stable facecam inset is detected.
+    # Default "vertical": face-aware for low webcams and calls, tracked crop
+    # for a well-framed closeup, blurred full-frame fit for content shots.
     if output_format == "vertical_fit":
         video_filter, mode = build_full_frame_filter(), "complex"
     elif vertical_plan is not None:

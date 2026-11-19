@@ -75,7 +75,7 @@ def test_original_format_is_not_sharpened(tmp_path):
     assert UPSCALE_SHARPEN_FILTER not in " ".join(commands[0])
 
 
-def test_gaming_format_renders_the_camera_over_gameplay_plan(tmp_path):
+def test_vertical_format_renders_the_planned_layout(tmp_path):
     commands = []
 
     def fake_run(command, timeout=900):
@@ -90,7 +90,7 @@ def test_gaming_format_renders_the_camera_over_gameplay_plan(tmp_path):
         ok, width, height = reframing.render_reframed_clip_ffmpeg(
             tmp_path / "in.mp4",
             tmp_path / "out.mp4",
-            "gaming",
+            "vertical",
             vertical_plan=("camera-over-gameplay", "complex"),
         )
 
@@ -99,7 +99,7 @@ def test_gaming_format_renders_the_camera_over_gameplay_plan(tmp_path):
     assert "camera-over-gameplay" in commands[0][commands[0].index("-filter_complex") + 1]
     assert reframing.caption_probe_plan(
         tmp_path / "in.mp4",
-        "gaming",
+        "vertical",
         vertical_plan=("camera-over-gameplay", "complex"),
     ) == ("camera-over-gameplay", "complex")
 

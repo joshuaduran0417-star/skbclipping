@@ -145,7 +145,7 @@ CREATE TABLE IF NOT EXISTS live_stream_sessions (
     clip_length VARCHAR(20) NOT NULL DEFAULT 'auto',
     subtitle_language VARCHAR(12) NOT NULL DEFAULT 'auto',
     output_format VARCHAR(20) NOT NULL DEFAULT 'vertical'
-        CHECK (output_format IN ('vertical', 'vertical_fit', 'vertical_pan', 'vertical_split', 'original', 'gaming')),
+        CHECK (output_format IN ('vertical', 'vertical_fit', 'vertical_pan', 'vertical_split', 'original')),
     stop_requested BOOLEAN NOT NULL DEFAULT false,
     captured_seconds INTEGER NOT NULL DEFAULT 0 CHECK (captured_seconds >= 0),
     error_message TEXT,

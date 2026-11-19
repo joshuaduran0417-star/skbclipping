@@ -102,14 +102,11 @@ async def test_generate_transcript_passes_an_explicit_live_language(monkeypatch,
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("output_format", "expected_end", "expected_hook"),
-    [
-        ("vertical", "00:30", "fallback"),
-        ("gaming", "00:25", "activity_peak"),
-    ],
+    "output_format",
+    ["vertical", "vertical_fit", "vertical_pan", "vertical_split", "original", "gaming"],
 )
 async def test_process_video_complete_uses_fallback_when_ai_selects_no_segments(
-    monkeypatch, tmp_path, output_format, expected_end, expected_hook
+    monkeypatch, tmp_path, output_format
 ):
     video_path = tmp_path / "source.mp4"
     video_path.write_bytes(b"placeholder")
@@ -176,22 +173,48 @@ async def test_process_video_complete_uses_fallback_when_ai_selects_no_segments(
         output_format=output_format,
     )
 
-    segment = result["segments_to_render"][0]
-    assert segment["start_time"] == "00:00"
-    assert segment["end_time"] == expected_end
-    assert segment["hook_type"] == expected_hook
-    if output_format == "gaming":
-        assert segment["text"] == ""
-        assert "audio and visual activity" in segment["reasoning"]
-        assert "does not identify a specific in-game event" in segment["reasoning"]
-    else:
-        assert segment["text"] == "[00:00 - 00:01] hello"
-        assert segment["reasoning"] == (
-            "AI analysis did not identify a strong standalone segment, "
-            "so SKUBI CLIPPING generated the first available portion of the video."
-        )
+    assert result["segments_to_render"] == [
+        {
+            "start_time": "00:00",
+            "end_time": "00:30",
+            "text": "[00:00 - 00:01] hello",
+            "relevance_score": 0.25,
+            "reasoning": (
+                "AI analysis did not identify a strong standalone segment, "
+                "so SKUBI CLIPPING generated the first available portion of the video."
+            ),
+            "virality_score": 0,
+            "hook_score": 0,
+            "engagement_score": 0,
+            "value_score": 0,
+            "shareability_score": 0,
+            "hook_type": "fallback",
+            "hook_title": None,
+        }
+    ]
     analysis = json.loads(result["analysis_json"])
     assert analysis["most_relevant_segments"] == result["segments_to_render"]
+
+
+def test_gaming_activity_segments_helper_is_kept():
+    assert VideoService._build_gaming_activity_segments(
+        42.0, ([0.5], [0.5]), "auto", 4
+    ) == [
+        {
+            "start_time": "00:00",
+            "end_time": "00:25",
+            "text": "",
+            "relevance_score": 0.4,
+            "reasoning": "Potential gameplay highlight near a audio and visual activity peak. This signal does not identify a specific in-game event.",
+            "virality_score": 0,
+            "hook_score": 0,
+            "engagement_score": 0,
+            "value_score": 0,
+            "shareability_score": 0,
+            "hook_type": "activity_peak",
+            "hook_title": None,
+        }
+    ]
 
 
 def test_fallback_segment_caps_to_video_duration():

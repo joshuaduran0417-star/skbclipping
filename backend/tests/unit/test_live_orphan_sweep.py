@@ -45,7 +45,7 @@ def _patch_worker(monkeypatch, repository, *, started_at):
     monkeypatch.setattr(
         live_worker,
         "resolve_live_inputs",
-        lambda _url: ([("https://x/y.m3u8", "av")], "T", None, None),
+        lambda _url: ([("https://x/y.m3u8", "av")], "T", None),
     )
     monkeypatch.setattr(live_worker, "set_trace_id", lambda *_: None)
     monkeypatch.setattr(live_worker, "set_user_id", lambda *_: None)

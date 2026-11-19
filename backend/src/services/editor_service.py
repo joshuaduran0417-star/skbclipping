@@ -261,7 +261,7 @@ def editor_preserved_layout(
                 "output_format": "vertical_split",
                 "speaker_plan": plan,
             }
-        if output_format not in {"vertical", "gaming"}:
+        if output_format != "vertical":
             return None
         width, height = ffprobe_video_size(clip_path)
         described = describe_vertical_layout(
@@ -642,7 +642,7 @@ async def prepare_editor(ctx, task_id: str, clip_id: str, filename: str):
             watermark_path = directory / "watermark.png"
             if watermark_source.is_file() and not watermark_path.exists():
                 shutil.copy2(watermark_source, watermark_path)
-            if output_format in {"vertical", "vertical_split", "gaming"}:
+            if output_format in {"vertical", "vertical_split"}:
                 await run_in_thread(
                     bake_editor_layout,
                     clean,
@@ -690,11 +690,6 @@ async def prepare_editor(ctx, task_id: str, clip_id: str, filename: str):
                     else "auto9"
                 ),
                 "vertical_split": (
-                    "split_screen"
-                    if metadata["hasSplitScreen"]
-                    else "auto9"
-                ),
-                "gaming": (
                     "split_screen"
                     if metadata["hasSplitScreen"]
                     else "auto9"

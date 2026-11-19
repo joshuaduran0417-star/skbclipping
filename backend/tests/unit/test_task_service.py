@@ -290,12 +290,21 @@ async def test_process_task_passes_live_subtitle_language_to_pipeline(
 
 
 @pytest.mark.asyncio
-async def test_process_task_uses_saved_live_gaming_format_for_rendering():
+@pytest.mark.parametrize(
+    ("saved", "job_arg", "expected"),
+    [
+        ("vertical_split", "original", "vertical_split"),
+        ("gaming", "gaming", "vertical"),
+    ],
+)
+async def test_process_task_uses_saved_live_format_for_rendering(
+    saved, job_arg, expected
+):
     service = build_task_service()
     service.task_repo.load_source_metadata = AsyncMock(
         return_value={
             "live_session_id": "live-1",
-            "output_format": "gaming",
+            "output_format": saved,
         }
     )
 
@@ -303,12 +312,12 @@ async def test_process_task_uses_saved_live_gaming_format_for_rendering():
         task_id="task-1",
         url="upload://live-segment.mp4",
         source_type="video_url",
-        output_format="original",
+        output_format=job_arg,
     )
 
     assert service.video_service.process_video_complete.await_args.kwargs[
         "output_format"
-    ] == "gaming"
+    ] == expected
 
 
 @pytest.mark.asyncio

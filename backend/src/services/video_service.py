@@ -1277,7 +1277,6 @@ class VideoService:
         clip_activity_peaks: Optional[Tuple[List[float], List[float]]] = None,
         instructions: Optional[str] = None,
         max_clips: Optional[int] = None,
-        output_format: str = "vertical",
     ) -> tuple[Any, List[Dict[str, Any]], int, bool]:
         """Pick standalone highlights: (analysis, ranked segments with reserve, clip limit, final plan).
 
@@ -1432,14 +1431,6 @@ class VideoService:
         if not prepared_segments:
             segments_json = segments_json[: min(24, max(1, clip_limit) * 2)]
 
-        if not segments_json:
-            if output_format == "gaming":
-                segments_json = VideoService._build_gaming_activity_segments(
-                    file_duration,
-                    clip_activity_peaks,
-                    clip_length,
-                    clip_limit,
-                )
         if not segments_json:
             logger.warning(
                 "AI analysis selected no segments; using fallback clip window"
@@ -1752,7 +1743,6 @@ class VideoService:
                     runtime_config=runtime_config,
                     checkpoint=checkpoint,
                     save_checkpoint=save_checkpoint,
-                    output_format=output_format,
                     **({"instructions": instructions} if instructions else {}),
                     **({"max_clips": requested_max_clips} if requested_max_clips is not None else {}),
                     **({"clip_activity_peaks": clip_activity_peaks} if clip_activity_peaks is not None else {}),

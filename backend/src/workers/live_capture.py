@@ -80,6 +80,8 @@ async def _enqueue_segment(
         and session_output_format in VALID_OUTPUT_FORMATS
     ):
         output_format = session_output_format
+    if output_format not in VALID_OUTPUT_FORMATS:
+        output_format = "vertical"
     config = get_config()
     session_id = session["id"]
     repository = LiveSessionRepository()
@@ -315,13 +317,11 @@ async def capture_live_session(
         return {"session_id": session_id, "status": "error"}
 
     try:
-        inputs, title, source_video_id, game_title = await asyncio.to_thread(
+        inputs, title, source_video_id = await asyncio.to_thread(
             resolve_live_inputs, session["source_url"]
         )
         async with AsyncSessionLocal() as db:
-            if not await repository.start_capture(
-                db, session_id, title, game_title=game_title
-            ):
+            if not await repository.start_capture(db, session_id, title):
                 return {"session_id": session_id, "status": "stopping"}
             if source_video_id:
                 await repository.set_source_video_id(
@@ -431,7 +431,7 @@ async def capture_live_session(
                 break
             await asyncio.sleep(min(2 ** restart_count, 30))
             try:
-                inputs, _title, _source_video_id, _game_title = await asyncio.to_thread(
+                inputs, _title, _source_video_id = await asyncio.to_thread(
                     resolve_live_inputs, session["source_url"]
                 )
             except Exception:

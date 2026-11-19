@@ -4,7 +4,7 @@ import logging
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,7 +36,6 @@ class StartLiveSessionRequest(BaseModel):
         "vertical_pan",
         "vertical_split",
         "original",
-        "gaming",
     ] = "vertical"
     caption_template: str = "default"
     subtitle_language: Literal[
@@ -44,6 +43,11 @@ class StartLiveSessionRequest(BaseModel):
         "zh", "hi", "id", "ru", "tr",
     ] = "auto"
     hook_style: Literal["clean", "highlight", "boxed", "outlined"] = "clean"
+
+    @field_validator("output_format", mode="before")
+    @classmethod
+    def _legacy_gaming_is_vertical(cls, value: object) -> object:
+        return "vertical" if value == "gaming" else value
 
 
 def _billing_error(exc: BillingLimitExceeded) -> HTTPException:

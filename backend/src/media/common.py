@@ -76,7 +76,6 @@ VALID_OUTPUT_FORMATS = {
     "vertical_pan",
     "vertical_split",
     "original",
-    "gaming",
 }
 
 EMOJI_FONT_NAME = "Noto Color Emoji"
