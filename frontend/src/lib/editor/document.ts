@@ -50,11 +50,30 @@ export interface HookTitleStyle {
   highlightedWord: number | null;
 }
 export interface Framing {
+  preset:
+    | "auto9"
+    | "full_image"
+    | "speaker_pan"
+    | "split_screen"
+    | "original"
+    | "custom";
   aspect: "vertical" | "square" | "original";
   fit: "contain" | "cover" | "auto";
   zoom: number;
   x: number;
   y: number;
+}
+export interface Watermark {
+  enabled: boolean;
+  position:
+    | "top-left"
+    | "top-center"
+    | "top-right"
+    | "bottom-left"
+    | "center"
+    | "bottom-right";
+  size: number;
+  transparency: number;
 }
 export interface Effects {
   brightness: number;
@@ -98,6 +117,7 @@ export interface EditDocument {
   words: CaptionWord[];
   captions: CaptionStyle;
   framing: Framing;
+  watermark: Watermark;
   effects: Effects;
   volume: number;
   muted: boolean;
@@ -113,6 +133,35 @@ export interface EditDocument {
   captionTransforms?: Record<string, CaptionTransform>;
   /** Absent on drafts cached before the editor had B-roll. */
   broll?: BRollClip[];
+}
+type CompatibleEditDocument = Omit<EditDocument, "framing" | "watermark"> & {
+  framing?: Partial<Framing>;
+  watermark?: Partial<Watermark>;
+};
+
+/** Fill fields introduced after older drafts or API deployments were saved. */
+export function upgradeEditorDocument(
+  document: CompatibleEditDocument,
+): EditDocument {
+  return {
+    ...document,
+    framing: {
+      preset: "auto9",
+      aspect: "vertical",
+      fit: "cover",
+      zoom: 1,
+      x: 0.5,
+      y: 0.5,
+      ...document.framing,
+    },
+    watermark: {
+      enabled: false,
+      position: "bottom-right",
+      size: 30,
+      transparency: 20,
+      ...document.watermark,
+    },
+  };
 }
 export type TextLayer = "hook" | "captions";
 export interface TextTransform { x: number; y: number; scale: number }
@@ -159,6 +208,9 @@ export interface EditorState {
   aiEditing?: boolean;
   aiEditUsage?: AIEditUsage;
   hasLayout?: boolean;
+  hasSpeakerPan?: boolean;
+  hasSplitScreen?: boolean;
+  hasWatermark?: boolean;
   landscapeRecommended?: boolean;
 }
 export const DEFAULT_EFFECTS: Effects = {
@@ -210,6 +262,22 @@ export function outputSize(doc: EditDocument, width: number, height: number) {
     width: Math.max(2, Math.floor((width * scale) / 2) * 2),
     height: Math.max(2, Math.floor((height * scale) / 2) * 2),
   };
+}
+export function framingMediaName(
+  framing: Framing,
+  hasLayout: boolean,
+): string {
+  if (framing.preset === "speaker_pan") return "speaker-pan.mp4";
+  if (framing.preset === "split_screen") return "split-screen.mp4";
+  if (
+    (framing.preset === "auto9" ||
+      (framing.preset === "custom" &&
+        framing.fit === "auto" &&
+        framing.aspect === "vertical")) &&
+    hasLayout
+  )
+    return "layout.mp4";
+  return "clean.mp4";
 }
 export function frameRect(
   frame: Framing,

@@ -640,6 +640,63 @@ class MediaStorage:
     def editor_reference(self, directory: Path, filename: str = "") -> str:
         return self.reference(self.key("editor", directory.name, filename).rstrip("/"))
 
+    def user_watermark_path(self, user_id: str) -> Path:
+        return (
+            Path(self.config.temp_dir)
+            / "editor-watermarks"
+            / owner_key(user_id)
+            / "watermark.png"
+        )
+
+    def user_watermark_reference(self, user_id: str) -> str:
+        return self.reference(
+            self.key("user-assets", owner_key(user_id), "editor-watermark.png")
+        )
+
+    def restore_user_watermark(self, user_id: str) -> Path:
+        path = self.user_watermark_path(user_id)
+        if self.enabled and not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            self._download(
+                self.parse(self.user_watermark_reference(user_id)),
+                path,
+                optional=True,
+            )
+        return path
+
+    def save_user_watermark(self, user_id: str) -> None:
+        if self.enabled:
+            path = self.user_watermark_path(user_id)
+            self.upload_file(
+                path,
+                self.parse(self.user_watermark_reference(user_id)),
+            )
+
+    def delete_user_watermark(self, user_id: str) -> None:
+        path = self.user_watermark_path(user_id)
+        path.unlink(missing_ok=True)
+        if self.enabled:
+            self.client.delete_object(
+                Bucket=self.bucket,
+                Key=self.parse(self.user_watermark_reference(user_id)),
+            )
+
+    def delete_editor_file(self, directory: Path, filename: str) -> None:
+        if filename != "watermark.png":
+            raise ValueError("Unsupported editor asset")
+        (directory / filename).unlink(missing_ok=True)
+        manifest = directory / ".s3-manifest"
+        stamps = json.loads(manifest.read_text()) if manifest.exists() else {}
+        if filename not in stamps:
+            return
+        if self.enabled:
+            self.client.delete_object(
+                Bucket=self.bucket,
+                Key=self.parse(self.editor_reference(directory, filename)),
+            )
+        stamps.pop(filename, None)
+        atomic_json(manifest, stamps)
+
     def save_editor(self, directory: Path, *, metadata_only=False, blocking=True):
         if not self.enabled:
             return
@@ -652,7 +709,7 @@ class MediaStorage:
             manifest = directory / ".s3-manifest"
             stamps = json.loads(manifest.read_text()) if manifest.exists() else {}
             for path in sorted(directory.iterdir(), key=lambda p: (p.suffix != ".json", p.name)):
-                if not path.is_file() or path.name.startswith(".") or path.suffix not in {".json", ".jpg", ".mp4"}:
+                if not path.is_file() or path.name.startswith(".") or path.suffix not in {".json", ".jpg", ".png", ".mp4"}:
                     continue
                 if metadata_only and path.suffix != ".json":
                     continue
@@ -700,8 +757,13 @@ class MediaStorage:
             metadata = json.loads(asset.read_text())
             ready = metadata.get("status") == "ready"
             drafts_ready = not ready or all((directory / name).exists() for name in ("draft.json", "original.json"))
-            media_ready = ((directory / "clean.mp4").exists()
-                           and (not metadata.get("hasLayout") or (directory / "layout.mp4").exists()))
+            media_ready = (
+                (directory / "clean.mp4").exists()
+                and (not metadata.get("hasLayout") or (directory / "layout.mp4").exists())
+                and (not metadata.get("hasSpeakerPan") or (directory / "speaker-pan.mp4").exists())
+                and (not metadata.get("hasSplitScreen") or (directory / "split-screen.mp4").exists())
+                and (not metadata.get("hasWatermark") or (directory / "watermark.png").exists())
+            )
             if drafts_ready and (not media or media_ready):
                 return
         manifest = directory / ".s3-manifest"
@@ -715,7 +777,15 @@ class MediaStorage:
         # Shared local state is authoritative; avoid waiting on a video upload
         # (or contacting S3) on every editor poll when the needed files exist.
         if stamps and all((directory / name).exists() for name in stamps
-                          if not name.endswith(".mp4") or (media and name in {"clean.mp4", "layout.mp4"})):
+                          if not name.endswith(".mp4") or (
+                              media
+                              and name in {
+                                  "clean.mp4",
+                                  "layout.mp4",
+                                  "speaker-pan.mp4",
+                                  "split-screen.mp4",
+                              }
+                          )):
             return
         with (directory / ".sync").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
@@ -727,7 +797,13 @@ class MediaStorage:
                     if "/" in name or name.startswith(".") or not name:
                         continue
                     path = directory / name
-                    if path.exists() or (path.suffix == ".mp4" and (not media or name not in {"clean.mp4", "layout.mp4"})):
+                    media_assets = {
+                        "clean.mp4",
+                        "layout.mp4",
+                        "speaker-pan.mp4",
+                        "split-screen.mp4",
+                    }
+                    if path.exists() or (path.suffix == ".mp4" and (not media or name not in media_assets)):
                         continue
                     self._download(obj["Key"], path)
                     stat = path.stat()

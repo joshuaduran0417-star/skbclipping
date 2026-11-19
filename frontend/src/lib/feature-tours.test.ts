@@ -32,6 +32,7 @@ describe("feature tours", () => {
     expect(dueTours(BEFORE, ["workflows"])).toEqual([
       expect.objectContaining({ id: "live-streaming" }),
       expect.objectContaining({ id: "editor-hub" }),
+      expect.objectContaining({ id: "editor-branding" }),
       expect.objectContaining({ id: "account-settings" }),
     ]);
   });

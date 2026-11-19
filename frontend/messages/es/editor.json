@@ -54,6 +54,7 @@
   "tabs": {
     "captions": "Subtítulos",
     "framing": "Encuadre",
+    "watermark": "Marca",
     "broll": "B-roll",
     "audio": "Audio",
     "effects": "Efectos"
@@ -127,6 +128,15 @@
   "framing": {
     "title": "Encuadre",
     "description": "Arrastra el video en la vista previa para mantener a tu sujeto en foco.",
+    "preset": "Encuadre preferido",
+    "presets": {
+      "auto9": "Auto 9:16",
+      "fullImage": "Imagen completa",
+      "speakerPan": "Paneo del hablante",
+      "splitScreen": "Pantalla dividida",
+      "original": "Original"
+    },
+    "detectedOptions": "El paneo y la pantalla dividida se activan cuando se detectan hablantes adecuados.",
     "aspect": "Relación de aspecto",
     "sourceRatio": "Orig",
     "aspects": {
@@ -145,6 +155,33 @@
     "landscapeHint": "Este clip contiene detalles a lo ancho. La versión horizontal los mantiene legibles sin recortar contenido.",
     "useLandscape": "Usar versión horizontal",
     "autoLayout": "Composición generada"
+  },
+  "watermark": {
+    "title": "Marca de agua",
+    "description": "Tu logo encima del video.",
+    "upload": "Subir logo",
+    "change": "Cambiar logo",
+    "remove": "Quitar logo",
+    "logoPreview": "Vista previa del logo",
+    "fileHint": "PNG con fondo transparente queda mejor. Máximo 3 MB. Se guarda para tus próximos clips.",
+    "invalidFile": "Sube un archivo PNG de 3 MB o menos.",
+    "uploadFailed": "No se pudo subir el logo.",
+    "uploaded": "Logo guardado",
+    "removeFailed": "No se pudo quitar el logo.",
+    "removed": "Logo quitado",
+    "useInClip": "Poner el logo en este clip",
+    "positionTitle": "Posición",
+    "positions": {
+      "top-left": "Arriba izq.",
+      "top-center": "Arriba",
+      "top-right": "Arriba der.",
+      "bottom-left": "Abajo izq.",
+      "center": "Centro",
+      "bottom-right": "Abajo der."
+    },
+    "adjustments": "Ajustes",
+    "size": "Tamaño",
+    "transparency": "Transparencia"
   },
   "audioPanel": {
     "title": "Audio",

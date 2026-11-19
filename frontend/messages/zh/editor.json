@@ -54,6 +54,7 @@
   "tabs": {
     "captions": "字幕",
     "framing": "构图",
+    "watermark": "水印",
     "broll": "B-roll",
     "audio": "音频",
     "effects": "效果"
@@ -127,6 +128,15 @@
   "framing": {
     "title": "构图",
     "description": "在预览里拖动视频，让主体保持在焦点中。",
+    "preset": "首选构图",
+    "presets": {
+      "auto9": "自动 9:16",
+      "fullImage": "完整画面",
+      "speakerPan": "跟随说话者",
+      "splitScreen": "分屏",
+      "original": "原始画面"
+    },
+    "detectedOptions": "检测到合适的说话者时，才可使用跟随说话者和分屏。",
     "aspect": "画面比例",
     "sourceRatio": "原",
     "aspects": {
@@ -145,6 +155,33 @@
     "landscapeHint": "此片段包含横向细节。横屏版本可完整保留内容，方便阅读。",
     "useLandscape": "使用横屏版本",
     "autoLayout": "生成的布局"
+  },
+  "watermark": {
+    "title": "水印",
+    "description": "将你的徽标叠加在视频上。",
+    "upload": "上传徽标",
+    "change": "更换徽标",
+    "remove": "移除徽标",
+    "logoPreview": "徽标预览",
+    "fileHint": "透明背景 PNG 效果最佳。最大 3 MB。保存后可用于后续片段。",
+    "invalidFile": "请上传不超过 3 MB 的 PNG 文件。",
+    "uploadFailed": "无法上传徽标。",
+    "uploaded": "徽标已保存",
+    "removeFailed": "无法移除徽标。",
+    "removed": "徽标已移除",
+    "useInClip": "在此片段中添加徽标",
+    "positionTitle": "位置",
+    "positions": {
+      "top-left": "左上",
+      "top-center": "顶部",
+      "top-right": "右上",
+      "bottom-left": "左下",
+      "center": "居中",
+      "bottom-right": "右下"
+    },
+    "adjustments": "调整",
+    "size": "大小",
+    "transparency": "透明度"
   },
   "audioPanel": {
     "title": "音频",

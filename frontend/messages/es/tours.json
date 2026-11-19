@@ -64,5 +64,15 @@
       "body": "Elige una generación terminada para abrir cualquiera de sus clips en el editor y ajustar cortes, subtítulos, encuadre y audio."
     }
   },
+  "editor-branding": {
+    "framing": {
+      "title": "Elige el encuadre",
+      "body": "Abre Encuadre para elegir Auto 9:16, imagen completa, paneo del hablante, pantalla dividida o vista original. El paneo y la pantalla dividida aparecen si el clip tiene un diseño adecuado detectado."
+    },
+    "watermark": {
+      "title": "Añade tu logo",
+      "body": "Sube un PNG una vez y luego añádelo a tus clips. En Marca de agua puedes ajustar su posición, tamaño y transparencia."
+    }
+  },
   "skip": "Omitir"
 }

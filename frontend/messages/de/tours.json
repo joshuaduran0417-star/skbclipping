@@ -64,5 +64,15 @@
       "body": "Wähle eine abgeschlossene Generierung, öffne einen Clip im Editor und passe Schnitte, Untertitel, Bildausschnitt und Audio an."
     }
   },
+  "editor-branding": {
+    "framing": {
+      "title": "Wähle den Bildausschnitt",
+      "body": "Öffne Bildausschnitt und wähle Auto 9:16, das ganze Bild, Sprecher-Pan, geteilten Bildschirm oder die Originalansicht. Sprecher-Pan und geteilter Bildschirm werden angezeigt, wenn ein passendes Layout erkannt wurde."
+    },
+    "watermark": {
+      "title": "Füge dein Logo hinzu",
+      "body": "Lade einmal ein PNG hoch und füge es dann deinen Clips hinzu. Unter Wasserzeichen kannst du Position, Größe und Transparenz einstellen."
+    }
+  },
   "skip": "Überspringen"
 }

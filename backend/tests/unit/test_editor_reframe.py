@@ -394,6 +394,7 @@ def _prepare(monkeypatch, tmp_path, source: Path, output_format: str):
         "text": "",
     }
     task = {
+        "user_id": "user",
         "source_url": "upload://source.mp4",
         "source_type": "upload",
         "processing_mode": "fast",
@@ -442,6 +443,10 @@ async def test_prepare_keeps_split_and_stacked_layouts_in_preview_and_export(
 ):
     source = tmp_path / "source.mp4"
     _landscape(source)
+    monkeypatch.setattr(
+        "src.editor_document.subtitles_filter_fragment",
+        lambda *_args, **_kwargs: "null",
+    )
     calls = _prepare(
         monkeypatch,
         tmp_path,
@@ -486,12 +491,17 @@ async def test_prepare_keeps_split_and_stacked_layouts_in_preview_and_export(
     assert state["status"] == "ready", state
     assert calls and calls[0]["output_format"] == "original"
     framing = state["draft"]["document"]["framing"]
-    assert framing["aspect"] == "vertical" and framing["zoom"] == 1 and framing["fit"] == "cover"
-    preview, size = _pixel(directory / "clean.mp4", 540, 400)
-    bottom, _ = _pixel(directory / "clean.mp4", 540, 1500)
+    assert framing["aspect"] == "vertical" and framing["zoom"] == 1
+    assert framing["preset"] == ("split_screen" if kind == "split" else "auto9")
+    assert framing["fit"] == ("cover" if kind == "split" else "auto")
+    original, source_size = _pixel(directory / "clean.mp4", 100, 180)
+    preview, size = _pixel(directory / "layout.mp4", 540, 400)
+    bottom, _ = _pixel(directory / "layout.mp4", 540, 1500)
+    assert source_size == (640, 360)
+    assert _is_red(original)
     assert size == (1080, 1920)
     assert _is_red(preview) and _is_blue(bottom)
-    assert state["width"] == 1080 and state["height"] == 1920
+    assert state["width"] == 640 and state["height"] == 360
 
     document = EditDocument.model_validate(state["draft"]["document"])
     render_document(directory, "exportjob", document, "tiktok")
@@ -540,6 +550,6 @@ async def test_prepare_without_a_layout_keeps_the_source_crop(
     assert state["width"] == 640 and state["height"] == 360
     assert "render" not in planned
     if output_format == "original":
-        assert planned == []
+        assert planned == ["split", "split"]
     else:
-        assert planned == ["describe"]
+        assert planned == ["describe", "split", "split"]

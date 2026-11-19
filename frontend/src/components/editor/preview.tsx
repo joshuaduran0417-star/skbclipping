@@ -32,6 +32,7 @@ import {
   editDuration,
   footageKey,
   footageUrl,
+  framingMediaName,
   frameRect,
   outputSize,
   outputTime,
@@ -40,7 +41,13 @@ import {
   type EditDocument,
   type EditorState,
 } from "@/lib/editor/document";
-import { drawEditorFrame, loadEditorFont, type TextDraft, type BRollLayer } from "@/lib/editor/render";
+import {
+  drawEditorFrame,
+  loadEditorFont,
+  type TextDraft,
+  type BRollLayer,
+  type WatermarkLayer,
+} from "@/lib/editor/render";
 import type { InspectorTab } from "./inspector";
 import { cn } from "@/lib/utils";
 import { Panel, ToolButton } from "./studio-ui";
@@ -51,6 +58,7 @@ interface Props {
   doc: EditDocument;
   asset: EditorState;
   endpoint: string;
+  watermarkUrl: string | null;
   segmentIndex: number;
   select: (index: number) => void;
   time: number;
@@ -67,6 +75,7 @@ export function Preview({
   doc,
   asset,
   endpoint,
+  watermarkUrl,
   segmentIndex,
   select,
   time,
@@ -95,6 +104,23 @@ export function Preview({
     [rate, setRate] = useState(1),
     [mediaError, setMediaError] = useState(false),
     [fontError, setFontError] = useState(false);
+  const [watermarkImage, setWatermarkImage] = useState<HTMLImageElement | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!watermarkUrl) {
+      setWatermarkImage(null);
+      return;
+    }
+    const image = new Image();
+    image.onload = () => setWatermarkImage(image);
+    image.onerror = () => setWatermarkImage(null);
+    image.src = watermarkUrl;
+    return () => {
+      image.onload = null;
+      image.onerror = null;
+    };
+  }, [watermarkUrl]);
   const drag = useRef<{
     x: number;
     y: number;
@@ -228,6 +254,14 @@ export function Preview({
             asset.captionLooks,
             layer,
             "none",
+            watermarkImage
+              ? ({
+                  width: watermarkImage.naturalWidth,
+                  height: watermarkImage.naturalHeight,
+                  draw: (x, y, width, height) =>
+                    context.drawImage(watermarkImage, x, y, width, height),
+                } satisfies WatermarkLayer)
+              : null,
           );
       }
       frame = requestAnimationFrame(draw);
@@ -242,6 +276,7 @@ export function Preview({
     loop,
     segmentIndex,
     select,
+    watermarkImage,
     videoRef,
   ]);
   const step = (direction: number) => {
@@ -306,7 +341,7 @@ export function Preview({
           <video
             ref={videoRef}
             crossOrigin="anonymous"
-            src={`${endpoint}/media/${asset.hasLayout && doc.framing.fit === "auto" && doc.framing.aspect === "vertical" ? "layout" : "clean"}.mp4`}
+            src={`${endpoint}/media/${framingMediaName(doc.framing, !!asset.hasLayout)}`}
             preload="auto"
             playsInline
             className="hidden"

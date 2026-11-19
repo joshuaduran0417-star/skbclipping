@@ -4,6 +4,7 @@ import {
   captionGroups,
   editDuration,
   frameRect,
+  framingMediaName,
   mappedWords,
   outputSize,
   replaceWords,
@@ -13,6 +14,7 @@ import {
   setCaptionVisualSize,
   renderSegments,
   splitSegment,
+  upgradeEditorDocument,
 } from "./document";
 import { draft } from "./document.test-fixture";
 
@@ -135,6 +137,39 @@ describe("non-destructive edits", () => {
         720,
       ),
     ).toEqual({ width: 1280, height: 720 });
+  });
+  it("uses the matching source media for each framing preset", () => {
+    expect(framingMediaName({ ...draft.framing, preset: "auto9" }, true)).toBe("layout.mp4");
+    expect(framingMediaName({ ...draft.framing, preset: "auto9" }, false)).toBe("clean.mp4");
+    expect(framingMediaName({ ...draft.framing, preset: "speaker_pan" }, false)).toBe("speaker-pan.mp4");
+    expect(framingMediaName({ ...draft.framing, preset: "split_screen" }, false)).toBe("split-screen.mp4");
+    expect(framingMediaName({ ...draft.framing, preset: "full_image" }, true)).toBe("clean.mp4");
+    expect(framingMediaName({ ...draft.framing, preset: "original" }, true)).toBe("clean.mp4");
+  });
+  it("adds safe defaults to drafts returned by older API versions", () => {
+    const upgraded = upgradeEditorDocument({
+      version: draft.version,
+      segments: draft.segments,
+      words: draft.words,
+      captions: draft.captions,
+      framing: {
+        aspect: draft.framing.aspect,
+        fit: draft.framing.fit,
+        zoom: draft.framing.zoom,
+        x: draft.framing.x,
+        y: draft.framing.y,
+      },
+      effects: draft.effects,
+      volume: draft.volume,
+      muted: draft.muted,
+    });
+    expect(upgraded.framing.preset).toBe("auto9");
+    expect(upgraded.watermark).toEqual({
+      enabled: false,
+      position: "bottom-right",
+      size: 30,
+      transparency: 20,
+    });
   });
   it("keeps the spoken word active until the next one starts", () => {
     const [group] = captionGroups(draft.words, 4);

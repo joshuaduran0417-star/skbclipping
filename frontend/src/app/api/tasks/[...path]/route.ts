@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { createProxyResponse, fetchBackend } from "@/server/backend-api";
 import { getServerSession } from "@/server/session";
 
-// Ids and fixed segments are URL-safe; the optional suffix covers clean.mp4, layout.mp4, thumbnails.jpg and {w}x{h}.mp4.
+// Ids and fixed segments are URL-safe; the optional suffix covers editor media assets.
 const SAFE_PATH_SEGMENT = /^[A-Za-z0-9_-]+(\.[A-Za-z0-9]{1,8})?$/;
 
 async function proxyTaskRequest(
@@ -21,10 +21,13 @@ async function proxyTaskRequest(
   }
   const incomingUrl = new URL(request.url);
   const targetPath = `/tasks/${path.join("/")}${incomingUrl.search}`;
+  const contentType = request.headers.get("content-type");
   const body =
     request.method === "GET" || request.method === "HEAD"
       ? undefined
-      : await request.text();
+      : contentType?.startsWith("multipart/form-data")
+        ? await request.arrayBuffer()
+        : await request.text();
 
   const upstream = await fetchBackend(targetPath, {
     method: request.method,
@@ -32,8 +35,8 @@ async function proxyTaskRequest(
     signal: request.signal,
     userId: session.user.id,
     extraHeaders: {
-      ...(body && request.headers.get("content-type")
-        ? { "Content-Type": request.headers.get("content-type") as string }
+      ...(body && contentType
+        ? { "Content-Type": contentType }
         : {}),
       ...(request.headers.get("accept")
         ? { Accept: request.headers.get("accept") as string }
@@ -55,7 +58,14 @@ async function proxyTaskRequest(
   // authenticated origin; ordinary clip downloads still use signed redirects.
   const editorMedia = path.length === 6 && path[1] === "clips" &&
     path[3] === "editor" && path[4] === "media" &&
-    ["clean.mp4", "layout.mp4", "thumbnails.jpg"].includes(path[5]);
+    [
+      "clean.mp4",
+      "layout.mp4",
+      "speaker-pan.mp4",
+      "split-screen.mp4",
+      "thumbnails.jpg",
+      "watermark.png",
+    ].includes(path[5]);
   if (request.method === "GET" && editorMedia && upstream.status === 307) {
     const location = upstream.headers.get("location");
     let target: URL;

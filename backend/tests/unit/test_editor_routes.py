@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
+import json
 
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -171,10 +172,14 @@ async def test_old_drafts_regain_template_animation_and_hook_title(client):
     # A draft saved before the editor kept the template and hook title.
     old = {**doc, "captions": {k: v for k, v in doc["captions"].items() if k not in {"template", "karaoke", "uppercase"}}}
     old.pop("hookTitle")
+    old["framing"] = {key: value for key, value in old["framing"].items() if key != "preset"}
+    old.pop("watermark")
     atomic_json(directory / "draft.json", {"revision": 3, "document": old})
 
     state = (await http.get("/tasks/task/clips/clip/editor")).json()
     captions = state["draft"]["document"]["captions"]
+    assert state["draft"]["document"]["framing"]["preset"] == "auto9"
+    assert state["draft"]["document"]["watermark"]["enabled"] is False
     assert captions["template"] == "hormozi"
     assert captions["karaoke"] is True and captions["uppercase"] is True
     assert state["draft"]["document"]["hookTitle"] == "Nobody tells you this"
@@ -187,3 +192,78 @@ async def test_old_drafts_regain_template_animation_and_hook_title(client):
     state = (await http.get("/tasks/task/clips/clip/editor")).json()
     assert state["draft"]["document"]["hookTitle"] == ""
     assert state["draft"]["document"]["captions"]["karaoke"] is False
+
+
+async def test_watermark_upload_is_validated_saved_for_user_and_removable(
+    client, monkeypatch
+):
+    import cv2
+    import numpy as np
+
+    http, _service, _doc, directory = client
+
+    class LocalStorage:
+        enabled = False
+
+        def restore_editor(self, *_args, **_kwargs):
+            pass
+
+        def user_watermark_path(self, user_id):
+            return directory.parents[1] / "editor-watermarks" / user_id / "watermark.png"
+
+        def save_user_watermark(self, _user_id):
+            pass
+
+        def save_editor(self, *_args, **_kwargs):
+            pass
+
+        def delete_user_watermark(self, user_id):
+            self.user_watermark_path(user_id).unlink(missing_ok=True)
+
+        def delete_editor_file(self, asset_dir, filename):
+            assert filename == "watermark.png"
+            (asset_dir / filename).unlink(missing_ok=True)
+
+    monkeypatch.setattr(editor, "MediaStorage", LocalStorage)
+    encoded, logo = cv2.imencode(
+        ".png", np.full((24, 32, 4), (30, 200, 80, 180), dtype=np.uint8)
+    )
+    assert encoded
+    upload_url = "/tasks/task/clips/clip/editor/watermark"
+    response = await http.post(
+        upload_url, files={"file": ("logo.png", logo.tobytes(), "image/png")}
+    )
+    assert response.status_code == 200
+    assert response.json() == {"hasWatermark": True}
+    assert (directory / "watermark.png").is_file()
+    assert (directory.parents[1] / "editor-watermarks" / "owner" / "watermark.png").is_file()
+    assert json.loads((directory / "asset.json").read_text())["hasWatermark"] is True
+
+    preview = await http.get("/tasks/task/clips/clip/editor/media/watermark.png")
+    assert preview.status_code == 200
+    assert preview.headers["content-type"] == "image/png"
+
+    removed = await http.delete(upload_url)
+    assert removed.status_code == 200
+    assert removed.json() == {"hasWatermark": False}
+    assert not (directory / "watermark.png").exists()
+    assert not (directory.parents[1] / "editor-watermarks" / "owner" / "watermark.png").exists()
+    assert json.loads((directory / "asset.json").read_text())["hasWatermark"] is False
+
+
+async def test_watermark_upload_rejects_non_png_without_saving(client, monkeypatch):
+    http, _service, _doc, directory = client
+
+    class LocalStorage:
+        enabled = False
+
+        def restore_editor(self, *_args, **_kwargs):
+            pass
+
+    monkeypatch.setattr(editor, "MediaStorage", LocalStorage)
+    response = await http.post(
+        "/tasks/task/clips/clip/editor/watermark",
+        files={"file": ("logo.png", b"not a PNG", "image/png")},
+    )
+    assert response.status_code == 400
+    assert not (directory / "watermark.png").exists()

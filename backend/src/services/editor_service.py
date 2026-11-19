@@ -5,6 +5,7 @@ import functools
 import json
 import logging
 import re
+import shutil
 import subprocess
 import uuid
 from typing import get_args
@@ -13,6 +14,8 @@ from ..media.render_ranges import burned_hook_title
 from ..editor_document import (
     CaptionStyle,
     EditDocument,
+    Framing,
+    Watermark,
     atomic_json,
     editor_dir,
     editor_lock,
@@ -258,7 +261,7 @@ def editor_preserved_layout(
                 "output_format": "vertical_split",
                 "speaker_plan": plan,
             }
-        if output_format != "vertical":
+        if output_format not in {"vertical", "gaming"}:
             return None
         width, height = ffprobe_video_size(clip_path)
         described = describe_vertical_layout(
@@ -332,13 +335,55 @@ def bake_editor_layout(
     layout = editor_preserved_layout(clean, output_format, turns, words, include_content=preserve_content)
     if not layout:
         return False
-    if preserve_content and layout["kind"] in {"fit", "compositor"}:
+    if preserve_content:
         destination = clean.with_name("layout.mp4")
         if apply_editor_layout(clean, layout, destination):
-            atomic_json(clean.with_name("layout.json"), {"landscapeRecommended": bool(layout.get("landscape_recommended"))})
+            atomic_json(
+                clean.with_name("layout.json"),
+                {
+                    "kind": layout["kind"],
+                    "landscapeRecommended": bool(
+                        layout.get("landscape_recommended")
+                    ),
+                },
+            )
             return True
         return False
     return apply_editor_layout(clean, layout)
+
+
+def bake_editor_speaker_variants(clean: Path) -> dict[str, bool]:
+    from ..media.reframing import (
+        detect_speaker_reframe_plan,
+        render_reframed_clip_ffmpeg,
+    )
+
+    variants = {
+        "hasSpeakerPan": ("vertical_pan", "speaker-pan.mp4"),
+        "hasSplitScreen": ("vertical_split", "split-screen.mp4"),
+    }
+    result = {key: False for key in variants}
+    for key, (output_format, filename) in variants.items():
+        plan = detect_speaker_reframe_plan(clean, output_format)
+        if not plan:
+            continue
+        path = clean.with_name(filename)
+        try:
+            ok, _, _ = render_reframed_clip_ffmpeg(
+                clean,
+                path,
+                output_format,
+                speaker_plan=plan,
+                speaker_plan_checked=True,
+            )
+            result[key] = ok and path.is_file() and path.stat().st_size > 0
+        except Exception:
+            logging.getLogger(__name__).warning(
+                "Could not render the editor %s framing", output_format, exc_info=True
+            )
+        if not result[key]:
+            path.unlink(missing_ok=True)
+    return result
 
 
 def editor_broll_from_placements(placements: list, duration: float) -> list[dict]:
@@ -418,6 +463,8 @@ def upgrade_document(
     from ..caption_templates import get_template
 
     captions = dict(document.get("captions") or {})
+    framing = {**Framing().model_dump(), **(document.get("framing") or {})}
+    watermark = {**Watermark().model_dump(), **(document.get("watermark") or {})}
     if not {"template", "karaoke", "uppercase"} <= captions.keys():
         template_id = captions.get("template") or task.get("caption_template") or "default"
         template = get_template(template_id)
@@ -427,6 +474,8 @@ def upgrade_document(
     return {
         **document,
         "captions": captions,
+        "framing": framing,
+        "watermark": watermark,
         "hookTitle": document.get("hookTitle", (burned_hook_title(clip) or "")[:200]),
         # Drafts saved before the editor had B-roll pick up the generated clip's.
         "broll": document.get(
@@ -586,18 +635,44 @@ async def prepare_editor(ctx, task_id: str, clip_id: str, filename: str):
             output_format = source_settings.get("output_format") or "vertical"
             if output_format not in VALID_OUTPUT_FORMATS:
                 output_format = "vertical"
-            # Split-screen and stacked layouts are a composed frame, not a
-            # vertical or original crop. Bake that frame into the editor
-            # source so preview and export show it. Other clips keep this
-            # uncropped trim and the crop chosen below.
-            if output_format in {"vertical", "vertical_split"}:
+            storage = MediaStorage()
+            watermark_source = await run_in_thread(
+                storage.restore_user_watermark, task["user_id"]
+            )
+            watermark_path = directory / "watermark.png"
+            if watermark_source.is_file() and not watermark_path.exists():
+                shutil.copy2(watermark_source, watermark_path)
+            if output_format in {"vertical", "vertical_split", "gaming"}:
                 await run_in_thread(
-                    bake_editor_layout, clean, output_format, source, local_ranges, True
+                    bake_editor_layout,
+                    clean,
+                    output_format,
+                    source,
+                    local_ranges,
+                    True,
                 )
+            framing_variants = await run_in_thread(
+                bake_editor_speaker_variants, clean
+            )
+            layout_path = directory / "layout.mp4"
+            layout_info = (
+                json.loads((directory / "layout.json").read_text())
+                if layout_path.exists()
+                else {}
+            )
+            if (
+                not framing_variants["hasSplitScreen"]
+                and layout_info.get("kind")
+                in {"split", "stack", "reaction", "overlap"}
+            ):
+                shutil.copy2(layout_path, directory / "split-screen.mp4")
+                framing_variants["hasSplitScreen"] = True
             metadata = await run_in_thread(make_assets, directory)
-            if (directory / "layout.mp4").exists():
+            if layout_path.exists():
                 metadata["hasLayout"] = True
-                metadata.update(json.loads((directory / "layout.json").read_text()))
+                metadata.update(layout_info)
+            metadata.update(framing_variants)
+            metadata["hasWatermark"] = watermark_path.is_file()
             transcript = load_cached_transcript_data(source)
             timed = get_words_for_keep_ranges(transcript, local_ranges, source_offsets) if transcript else []
             words = _caption_words_with_timings(
@@ -606,6 +681,25 @@ async def prepare_editor(ctx, task_id: str, clip_id: str, filename: str):
             duration = metadata["duration"]
             emphasis = generated_emphasis(words, task)
             original_format = output_format == "original"
+            preset = {
+                "original": "original",
+                "vertical_fit": "full_image",
+                "vertical_pan": (
+                    "speaker_pan"
+                    if metadata["hasSpeakerPan"]
+                    else "auto9"
+                ),
+                "vertical_split": (
+                    "split_screen"
+                    if metadata["hasSplitScreen"]
+                    else "auto9"
+                ),
+                "gaming": (
+                    "split_screen"
+                    if metadata["hasSplitScreen"]
+                    else "auto9"
+                ),
+            }.get(output_format, "auto9")
             # Vertical clips are generated at 1080x1920; "original" keeps the source size.
             # A baked split or stack is already 1080x1920, so this vertical cover
             # shows that frame in full instead of cropping the source again.
@@ -616,7 +710,18 @@ async def prepare_editor(ctx, task_id: str, clip_id: str, filename: str):
                 EditDocument.model_validate(
                     {
                         "segments": [{"id": "original", "start": 0, "end": duration}],
-                        "framing": {"aspect": "original" if original_format else "vertical", "fit": "auto" if metadata.get("hasLayout") else "cover"},
+                        "framing": {
+                            "preset": preset,
+                            "aspect": "original" if original_format else "vertical",
+                            "fit": (
+                                "contain"
+                                if preset == "full_image"
+                                else "auto"
+                                if preset == "auto9" and metadata.get("hasLayout")
+                                else "cover"
+                            ),
+                        },
+                        "watermark": {"enabled": metadata["hasWatermark"]},
                         "captions": initial_caption_style(
                             task,
                             caption_settings,

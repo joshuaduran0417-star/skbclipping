@@ -15,6 +15,7 @@ import {
   type CaptionTransform,
   type CaptionWord,
   type EditDocument,
+  type Watermark,
 } from "./document";
 
 const groupCache = new WeakMap<
@@ -166,6 +167,12 @@ export interface BRollLayer {
   draw: (x: number, y: number, width: number, height: number) => void;
 }
 
+export interface WatermarkLayer {
+  width: number;
+  height: number;
+  draw: (x: number, y: number, width: number, height: number) => void;
+}
+
 export function drawEditorFrame(
   ctx: CanvasRenderingContext2D,
   doc: EditDocument,
@@ -176,6 +183,7 @@ export function drawEditorFrame(
   looks?: Record<string, CaptionLook>,
   broll?: BRollLayer | null,
   textLayers: "all" | "none" = "all",
+  watermark?: WatermarkLayer | null,
 ) {
   const { width, height } = ctx.canvas,
     fx = doc.effects;
@@ -196,7 +204,44 @@ export function drawEditorFrame(
     broll.draw((width - w) / 2, (height - h) / 2, w, h);
     ctx.restore();
   }
+  if (
+    watermark &&
+    doc.watermark.enabled &&
+    watermark.width > 0 &&
+    watermark.height > 0
+  )
+    drawWatermark(ctx, watermark, doc.watermark);
   if (textLayers === "all") drawEditorTextLayer(ctx, doc, sourceWidth, sourceHeight, time, looks, "all", false);
+}
+
+function drawWatermark(
+  ctx: CanvasRenderingContext2D,
+  image: WatermarkLayer,
+  settings: Watermark,
+) {
+  const { width, height } = ctx.canvas;
+  const maxWidth = (width * settings.size) / 100;
+  const maxHeight = height * 0.18;
+  const scale = Math.min(maxWidth / image.width, maxHeight / image.height);
+  const logoWidth = image.width * scale;
+  const logoHeight = image.height * scale;
+  const margin = Math.max(8, Math.min(width, height) * 0.035);
+  const positions = {
+    "top-left": [margin, margin],
+    "top-center": [(width - logoWidth) / 2, margin],
+    "top-right": [width - logoWidth - margin, margin],
+    "bottom-left": [margin, height - logoHeight - margin],
+    center: [(width - logoWidth) / 2, (height - logoHeight) / 2],
+    "bottom-right": [
+      width - logoWidth - margin,
+      height - logoHeight - margin,
+    ],
+  } as const;
+  const [x, y] = positions[settings.position];
+  ctx.save();
+  ctx.globalAlpha *= 1 - settings.transparency / 100;
+  image.draw(x, y, logoWidth, logoHeight);
+  ctx.restore();
 }
 
 /** Transparent editable layers in the viewer; composited only when exporting. */
