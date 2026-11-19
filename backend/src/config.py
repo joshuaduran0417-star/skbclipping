@@ -214,6 +214,34 @@ class Config:
         self.rate_limit_metrics_per_hour = max(
             1, self._get_int_env("RATE_LIMIT_METRICS_PER_HOUR", 30)
         )
+        self.provider_quotas_enabled = self._get_bool_env("PROVIDER_QUOTAS_ENABLED", True)
+        self.pexels_quota_per_hour = max(
+            1, self._get_int_env("PEXELS_QUOTA_PER_HOUR", 160)
+        )
+        self.pexels_quota_interactive_per_hour = max(
+            1, self._get_int_env("PEXELS_QUOTA_INTERACTIVE_PER_HOUR", 120)
+        )
+        self.pexels_quota_per_month = max(
+            1, self._get_int_env("PEXELS_QUOTA_PER_MONTH", 16000)
+        )
+        self.youtube_quota_units_per_day = max(
+            1, self._get_int_env("YOUTUBE_QUOTA_UNITS_PER_DAY", 8500)
+        )
+        self.youtube_quota_cron_metrics_units_per_day = max(
+            1, self._get_int_env("YOUTUBE_QUOTA_CRON_METRICS_UNITS_PER_DAY", 1000)
+        )
+        self.youtube_quota_manual_metrics_units_per_day = max(
+            1, self._get_int_env("YOUTUBE_QUOTA_MANUAL_METRICS_UNITS_PER_DAY", 500)
+        )
+        self.youtube_uploads_per_user_per_day_pro = max(
+            1, self._get_int_env("YOUTUBE_UPLOADS_PER_USER_PER_DAY_PRO", 3)
+        )
+        self.youtube_uploads_per_user_per_day_creator = max(
+            1, self._get_int_env("YOUTUBE_UPLOADS_PER_USER_PER_DAY_CREATOR", 6)
+        )
+        self.youtube_uploads_per_user_per_day_other = max(
+            1, self._get_int_env("YOUTUBE_UPLOADS_PER_USER_PER_DAY_OTHER", 1)
+        )
         # Monthly allowance in minutes of source video; 0 or less means unlimited.
         self.pro_plan_minute_limit = int(os.getenv("PRO_PLAN_MINUTE_LIMIT", "600"))
         self.scale_plan_minute_limit = int(os.getenv("SCALE_PLAN_MINUTE_LIMIT", "1500"))

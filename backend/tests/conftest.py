@@ -92,6 +92,11 @@ def _rate_limit_off(monkeypatch):
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "false")
 
 
+@pytest.fixture(autouse=True)
+def _provider_quotas_off(monkeypatch):
+    monkeypatch.setenv("PROVIDER_QUOTAS_ENABLED", "false")
+
+
 @pytest.fixture()
 async def app(db_session):
     config = Config()
