@@ -16,6 +16,7 @@ from ... import feature_flags
 from ...auth_headers import get_authenticated_user_id
 from ...config import get_config
 from ...database import get_db
+from ...gaming.layout import GamingLayoutConfig
 from ...repositories.gaming_project_repository import GamingProjectRepository
 
 logger = logging.getLogger(__name__)
@@ -35,7 +36,7 @@ class CreateGamingProjectRequest(BaseModel):
 
 
 class UpdateGamingProjectRequest(BaseModel):
-    config: Optional[dict] = None
+    config: Optional[GamingLayoutConfig] = None
     game_title: Optional[str] = Field(default=None, max_length=120)
     game_confidence: Optional[int] = Field(default=None, ge=0, le=100)
 
@@ -43,6 +44,8 @@ class UpdateGamingProjectRequest(BaseModel):
     def _at_least_one_field(self):
         if not self.model_fields_set:
             raise ValueError("At least one field is required")
+        if "config" in self.model_fields_set and self.config is None:
+            raise ValueError("config cannot be null")
         return self
 
 
@@ -131,7 +134,7 @@ async def update_gaming_project(
     await _require_gaming(db, request, user_id)
     body = _validate(UpdateGamingProjectRequest, await _read_body(request))
     project = await GamingProjectRepository.update(
-        db, project_id, user_id, **body.model_dump(exclude_unset=True)
+        db, project_id, user_id, **body.model_dump(exclude_unset=True, mode="json")
     )
     if project is None:
         raise HTTPException(status_code=404, detail="Gaming project not found")

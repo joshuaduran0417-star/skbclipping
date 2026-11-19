@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 import time
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -11,6 +12,15 @@ from sqlalchemy import text
 
 from src.repositories.live_session_repository import LiveSessionRepository
 from tests.fixtures.factories import create_source, create_task, create_user
+
+
+LAYOUT_FIXTURES = Path(__file__).resolve().parents[3] / "shared" / "fixtures" / "gaming-layout"
+
+
+def valid_layout_config() -> dict:
+    """Complete ``GamingLayoutConfig`` taken from the shared geometry fixtures."""
+    fixture = json.loads((LAYOUT_FIXTURES / "default-split-webcam-corner.json").read_text())
+    return fixture["config"]
 
 
 def headers_for(user_id: str, **extra: str) -> dict[str, str]:
@@ -103,17 +113,17 @@ async def test_full_project_lifecycle(client, db_session, feature_flag):
         "PATCH",
         f"/gaming/projects/{project['id']}",
         headers,
-        {"config": {"layout": "pip"}, "game_title": "Celeste", "game_confidence": 87},
+        {"config": valid_layout_config(), "game_title": "Celeste", "game_confidence": 87},
     )
     assert patched.status_code == 200, patched.text
     body = patched.json()
-    assert body["config"] == {"layout": "pip"}
+    assert body["config"] == valid_layout_config()
     assert body["game_title"] == "Celeste"
     assert body["game_confidence"] == 87
     assert body["status"] == "pending"
 
     refetched = await client.get(f"/gaming/projects/{project['id']}", headers=headers)
-    assert refetched.json()["config"] == {"layout": "pip"}
+    assert refetched.json()["config"] == valid_layout_config()
     assert refetched.json()["game_title"] == "Celeste"
     assert refetched.json()["game_confidence"] == 87
 
@@ -198,6 +208,58 @@ async def test_patch_validation(client, db_session, feature_flag):
     assert mixed.status_code == 200, mixed.text
     assert mixed.json()["status"] == "pending"
     assert mixed.json()["game_title"] == "Hollow Knight"
+
+
+@pytest.mark.asyncio
+async def test_patch_config_is_validated_with_the_layout_model(
+    client, db_session, feature_flag
+):
+    await feature_flag("gaming", web_enabled=True)
+    user_id = str(uuid4())
+    await create_user(db_session, user_id=user_id)
+    task = await _make_task(db_session, user_id)
+    headers = headers_for(user_id)
+    project = (await _create_project(client, headers, task_id=task["id"])).json()
+    url = f"/gaming/projects/{project['id']}"
+
+    def with_changes(**changes) -> dict:
+        config = valid_layout_config()
+        config.update(changes)
+        return config
+
+    for config in (
+        with_changes(layout="pip"),
+        with_changes(schema_version=2),
+        with_changes(camera_zoom=1.6),
+        with_changes(camera_zoom=2),
+        with_changes(camera_rect={"x": 1.2, "y": 0, "width": 0.3, "height": 0.2}),
+        with_changes(camera_rect={"x": 0.8, "y": 0, "width": 0.3, "height": 0.2}),
+        None,
+    ):
+        response = await _json_request(client, "PATCH", url, headers, {"config": config})
+        assert response.status_code == 422, (config, response.text)
+
+    # A bad config next to a valid game_title is still rejected as a whole.
+    mixed = await _json_request(
+        client,
+        "PATCH",
+        url,
+        headers,
+        {"config": with_changes(camera_zoom=2), "game_title": "Celeste"},
+    )
+    assert mixed.status_code == 422, mixed.text
+
+    untouched = await client.get(url, headers=headers)
+    assert untouched.json()["config"] == {}
+    assert untouched.json()["game_title"] is None
+
+    valid = await _json_request(
+        client, "PATCH", url, headers, {"config": valid_layout_config()}
+    )
+    assert valid.status_code == 200, valid.text
+    assert valid.json()["config"] == valid_layout_config()
+    fetched = await client.get(url, headers=headers)
+    assert fetched.json()["config"] == valid_layout_config()
 
 
 @pytest.mark.asyncio
