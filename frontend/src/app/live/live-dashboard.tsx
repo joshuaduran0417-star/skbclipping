@@ -9,7 +9,7 @@ import { AppShell } from "@/components/app/app-shell";
 import { ClipStylePreview, type ClipStyleTemplate } from "@/components/clip-style-preview";
 import { ComposerSettings } from "@/components/composer-settings";
 import { FramingGlyph, FramingPreview } from "@/components/framing-preview";
-import { LIVE_OUTPUT_FORMATS, type HookTitleStyle, type OutputFormat } from "@/lib/create-settings";
+import { OUTPUT_FORMATS, normalizeOutputFormat, type HookTitleStyle, type OutputFormat } from "@/lib/create-settings";
 import { FeatureTourHost } from "@/components/feature-tour";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -56,7 +56,7 @@ type LiveSession = {
   interval_seconds: number;
   clips_per_interval: number;
   clip_length: string;
-  output_format?: OutputFormat;
+  output_format?: string | null;
   captured_seconds: number;
   started_at?: string | null;
   ended_at?: string | null;
@@ -438,7 +438,7 @@ export function LiveDashboard({ sessionId: sessionIdProp }: { sessionId?: string
                             <div className="min-w-0">
                               <p className="mb-2 text-sm font-medium">{tHome("framing")}</p>
                               <div role="radiogroup" aria-label={tHome("framing")} className="grid grid-cols-2 gap-2">
-                                {LIVE_OUTPUT_FORMATS.map((format) => (
+                                {OUTPUT_FORMATS.map((format) => (
                                   <button
                                     key={format}
                                     type="button"
@@ -651,13 +651,8 @@ export function LiveDashboard({ sessionId: sessionIdProp }: { sessionId?: string
                   <p data-testid="live-stopping-hint" className="text-sm text-muted-foreground">{t("stoppingHint")}</p>
                 )}
                 <p className="text-sm text-muted-foreground">
-                  {tHome("framing")}: {tHome(`framingOptions.${selected.output_format ?? "vertical"}.label`)}
+                  {tHome("framing")}: {tHome(`framingOptions.${normalizeOutputFormat(selected.output_format)}.label`)}
                 </p>
-                {selected.output_format === "gaming" && selected.game_title && (
-                  <p className="text-sm text-muted-foreground">
-                    {tHome("gamingDetectedGame", { name: selected.game_title })}
-                  </p>
-                )}
               </div>
               {selectedIsActive && (
                 <Button variant="outline" className="gap-2" onClick={stopCapture} disabled={stopping || selectedIsStopping}>

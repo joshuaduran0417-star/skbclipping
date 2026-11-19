@@ -75,16 +75,11 @@
       "label": "Pantalla dividida",
       "hint": "Apila dos hablantes detectados; si no, usa Auto 9:16"
     },
-    "gaming": {
-      "label": "Gaming",
-      "hint": "Coloca la cámara arriba y el gameplay abajo en vertical"
-    },
     "original": {
       "label": "Original",
       "hint": "Conserva la proporción del video original"
     }
   },
-  "gamingDetectedGame": "Juego detectado: {name}",
   "captions": "Subtítulos",
   "noCaptions": "Sin subtítulos",
   "broll": "B-roll",

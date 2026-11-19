@@ -4,6 +4,10 @@ What changed in SKUBI CLIPPING for people using the product. Newest dates are fi
 
 Add a line here when a pull request changes something a user can see. Use **New**, **Improved**, **Fixed**, or **Under the hood**, describe the change in plain language, and link the pull request. Skip internal-only work, or fold it into one **Under the hood** line. Do not include customer names, email addresses, user IDs, or anything else private.
 
+## 2026-11-19
+
+- **Fixed:** Live framing offers exactly five modes again: Auto 9:16, Full frame 9:16, Speaker pan, Split-screen and Original. Gaming left this list while it is rebuilt as its own module; sessions saved with Gaming now use Auto 9:16. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
+
 ## 2026-11-18
 
 - **New:** Live Gaming stacks a detected facecam above gameplay in a vertical clip, shows game names supplied by the platform, and can create candidate clips around audio/visual activity peaks. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))

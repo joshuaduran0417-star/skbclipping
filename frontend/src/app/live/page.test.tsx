@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import deLive from "../../../messages/de/live.json";
@@ -209,13 +209,11 @@ it("previews and sends the selected framing format in Live", async () => {
   render(<LivePage />);
   fireEvent.click(await screen.findByRole("button", { name: "Live settings" }));
   fireEvent.click(screen.getByRole("tab", { name: /^Framing/ }));
-  fireEvent.click(screen.getByRole("radio", { name: /^Gaming/ }));
+  fireEvent.click(screen.getByRole("radio", { name: /^Split-screen/ }));
 
   const preview = screen.getByTestId("framing-preview");
-  expect(preview).toHaveAttribute("data-framing", "gaming");
-  expect(preview).toHaveAttribute("aria-label", "Live preview: Gaming");
-  expect(preview.querySelector("[data-gaming-camera]")).toBeInTheDocument();
-  expect(preview.querySelector("[data-gaming-gameplay]")).toBeInTheDocument();
+  expect(preview).toHaveAttribute("data-framing", "vertical_split");
+  expect(preview).toHaveAttribute("aria-label", "Live preview: Split-screen");
 
   fireEvent.change(screen.getByRole("textbox", { name: "Live stream link" }), {
     target: { value: "https://www.twitch.tv/example" },
@@ -228,15 +226,41 @@ it("previews and sends the selected framing format in Live", async () => {
     );
     expect(request).toBeDefined();
     expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({
-      output_format: "gaming",
+      output_format: "vertical_split",
     });
   });
 });
 
-it("shows the game name returned by live stream metadata", async () => {
+it("offers exactly the five framing modes in Live", async () => {
+  render(<LivePage />);
+  fireEvent.click(await screen.findByRole("button", { name: "Live settings" }));
+  fireEvent.click(screen.getByRole("tab", { name: /^Framing/ }));
+
+  const radios = within(screen.getByRole("radiogroup", { name: "Framing" })).getAllByRole("radio");
+  expect(radios).toHaveLength(5);
+  ["Auto 9:16", "Full frame 9:16", "Speaker pan", "Split-screen", "Original"].forEach((label, index) => {
+    expect(radios[index].textContent?.startsWith(label)).toBe(true);
+  });
+  expect(screen.queryByRole("radio", { name: /Gaming/ })).toBeNull();
+});
+
+it("shows a legacy gaming session as Auto 9:16", async () => {
   renderDetail({ ...session, output_format: "gaming", game_title: "Apex Legends" });
 
-  expect(await screen.findByText("Juego detectado: Apex Legends")).toBeInTheDocument();
+  expect(await screen.findByText("Encuadre: Auto 9:16")).toBeInTheDocument();
+  expect(screen.queryByText(/Apex Legends/)).toBeNull();
+});
+
+it.each([
+  ["vertical", "Auto 9:16"],
+  ["vertical_fit", "Imagen completa 9:16"],
+  ["vertical_pan", "Paneo del hablante"],
+  ["vertical_split", "Pantalla dividida"],
+  ["original", "Original"],
+])("shows a saved %s session as %s", async (format, label) => {
+  renderDetail({ ...session, output_format: format });
+
+  expect(await screen.findByText("Encuadre: " + label)).toBeInTheDocument();
 });
 
 it("previews the selected hook title and subtitle styles in Live settings", async () => {

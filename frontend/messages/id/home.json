@@ -75,16 +75,11 @@
       "label": "Split-screen",
       "hint": "Menampilkan dua pembicara terdeteksi; jika tidak, Auto 9:16"
     },
-    "gaming": {
-      "label": "Gaming",
-      "hint": "Menempatkan facecam yang terdeteksi di atas gameplay secara vertikal"
-    },
     "original": {
       "label": "Asli",
       "hint": "Pertahankan rasio aspek sumber"
     }
   },
-  "gamingDetectedGame": "Game terdeteksi: {name}",
   "captions": "Caption",
   "noCaptions": "Tanpa caption",
   "broll": "B-roll",

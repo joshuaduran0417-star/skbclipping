@@ -4,7 +4,9 @@ import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import type { OutputFormat } from "@/lib/create-settings";
 
-export function FramingGlyph({ kind }: { kind: OutputFormat }) {
+export type FramingKind = OutputFormat | "gaming";
+
+export function FramingGlyph({ kind }: { kind: FramingKind }) {
   return (
     <span className="flex h-12 items-center justify-center rounded-lg bg-muted" aria-hidden>
       {kind === "original" ? (
@@ -31,7 +33,7 @@ export function FramingPreview({
   kind,
   thumbnail,
 }: {
-  kind: OutputFormat;
+  kind: FramingKind;
   thumbnail: string | null;
 }) {
   const t = useTranslations("home");

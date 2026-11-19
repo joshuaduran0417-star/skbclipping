@@ -75,16 +75,11 @@
       "label": "Split-screen",
       "hint": "Stacks two detected speakers; falls back to Auto 9:16 if unavailable"
     },
-    "gaming": {
-      "label": "Gaming",
-      "hint": "Stacks the detected facecam above gameplay in vertical format"
-    },
     "original": {
       "label": "Original",
       "hint": "Keep the source aspect ratio"
     }
   },
-  "gamingDetectedGame": "Detected game: {name}",
   "captions": "Captions",
   "noCaptions": "No captions",
   "broll": "B-roll",

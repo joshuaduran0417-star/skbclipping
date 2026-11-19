@@ -3,15 +3,9 @@
 `vertical` now chooses between a tracked subject crop and the complete source
 frame on a blurred 9:16 canvas. `vertical_fit` always preserves the complete
 source on that canvas; it is available in the generation UI, REST settings and
-MCP. Live `gaming` runs the vertical scene planner and uses the reaction layout
-when it finds a stable facecam inset, stacking that camera above the gameplay.
-Otherwise it falls back to the ordinary vertical scene layout. The game name is
-shown only when the streaming platform supplies a specific game category.
-Audio-energy and visual-activity peaks inform highlight ranking; if transcript
-analysis finds no clips, Gaming can create candidate clips around those peaks.
-These are potential action moments, not classified kills or victories, and face
-detection does not identify the person. `original` still keeps the source aspect
-ratio.
+MCP. Live offers the same five formats; the retired `gaming` value, sent by
+older clients or stored on older sessions, is read as `vertical`. `original`
+still keeps the source aspect ratio.
 
 ## Decision policy
 

@@ -2,8 +2,7 @@ import { isClipLength, type ClipLength } from "@/lib/clip-duration";
 import { isWorkflow, type Workflow, type WorkflowSettingValue } from "@/lib/workflows";
 
 export const OUTPUT_FORMATS = ["vertical", "vertical_fit", "vertical_pan", "vertical_split", "original"] as const;
-export const LIVE_OUTPUT_FORMATS = [...OUTPUT_FORMATS, "gaming"] as const;
-export type OutputFormat = (typeof OUTPUT_FORMATS)[number] | "gaming";
+export type OutputFormat = (typeof OUTPUT_FORMATS)[number];
 export const LENGTH_WORKFLOWS = ["series", "recap", "trailer"] as const;
 export type LengthWorkflow = (typeof LENGTH_WORKFLOWS)[number];
 export const HOOK_TITLE_STYLES = ["clean", "highlight", "boxed", "outlined"] as const;
@@ -34,6 +33,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isCreateOutputFormat(value: unknown): value is (typeof OUTPUT_FORMATS)[number] {
   return typeof value === "string" && (OUTPUT_FORMATS as readonly string[]).includes(value);
+}
+
+/** Reads a stored or received framing mode; anything that is not one of the current modes reads as Auto 9:16. */
+export function normalizeOutputFormat(value: unknown): OutputFormat {
+  return isCreateOutputFormat(value) ? value : "vertical";
 }
 
 /** Keeps only what is well formed: stored data can be older than this code, and the body of a request can be anything. */

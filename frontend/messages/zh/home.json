@@ -75,16 +75,11 @@
       "label": "分屏",
       "hint": "上下显示检测到的两位说话人；未检测到时使用自动 9:16"
     },
-    "gaming": {
-      "label": "游戏模式",
-      "hint": "将检测到的摄像头画面置于游戏画面上方"
-    },
     "original": {
       "label": "原始",
       "hint": "保留源视频比例"
     }
   },
-  "gamingDetectedGame": "检测到的游戏：{name}",
   "captions": "字幕",
   "noCaptions": "无字幕",
   "broll": "B-roll 素材",

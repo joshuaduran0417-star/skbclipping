@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseCreateSettings } from "./create-settings";
+import { OUTPUT_FORMATS, normalizeOutputFormat, parseCreateSettings } from "./create-settings";
 
 describe("parseCreateSettings", () => {
   it("keeps every well-formed setting", () => {
@@ -35,5 +35,22 @@ describe("parseCreateSettings", () => {
     })).toEqual({ advanced: { series: { part_labels: false } } });
     expect(parseCreateSettings({ outputFormat: "gaming" })).toEqual({});
     for (const value of [null, "x", 3, []]) expect(parseCreateSettings(value)).toEqual({});
+  });
+});
+
+describe("OUTPUT_FORMATS", () => {
+  it("lists the five framing modes in order", () => {
+    expect([...OUTPUT_FORMATS]).toEqual(["vertical", "vertical_fit", "vertical_pan", "vertical_split", "original"]);
+  });
+});
+
+describe("normalizeOutputFormat", () => {
+  it("reads anything that is not a current mode as vertical and keeps the five modes", () => {
+    for (const value of ["gaming", null, undefined, 3, "GAMING"]) {
+      expect(normalizeOutputFormat(value)).toBe("vertical");
+    }
+    for (const value of OUTPUT_FORMATS) {
+      expect(normalizeOutputFormat(value)).toBe(value);
+    }
   });
 });
