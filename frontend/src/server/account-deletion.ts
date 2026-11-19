@@ -101,7 +101,7 @@ async function revokeSocialConnections(userId: string): Promise<void> {
   }
 }
 
-const ACTIVE_TASK_STATUSES = ["queued", "processing"];
+const ACTIVE_TASK_STATUSES = ["pending", "queued", "processing"];
 const ACTIVE_LIVE_STATUSES = new Set(["queued", "recording", "stopping"]);
 
 /**

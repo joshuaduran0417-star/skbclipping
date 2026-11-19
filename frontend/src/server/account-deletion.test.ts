@@ -205,7 +205,7 @@ describe("cancelActiveWork", () => {
     await cancelActiveWork("user-1");
 
     expect(findMany).toHaveBeenCalledWith({
-      where: { user_id: "user-1", status: { in: ["queued", "processing"] } },
+      where: { user_id: "user-1", status: { in: ["pending", "queued", "processing"] } },
       select: { id: true },
     });
     expect(fetchBackend).toHaveBeenCalledWith("/tasks/t1/cancel", { method: "POST", userId: "user-1" });
