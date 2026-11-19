@@ -6,25 +6,27 @@ Add a line here when a pull request changes something a user can see. Use **New*
 
 ## 2026-11-19
 
-- **Fixed:** Live framing offers exactly five modes again: Auto 9:16, Full frame 9:16, Speaker pan, Split-screen and Original. Gaming left this list while it is rebuilt as its own module; sessions saved with Gaming now use Auto 9:16. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
+- **Fixed:** Live framing offers exactly five modes again: Auto 9:16, Full frame 9:16, Speaker pan, Split-screen and Original. Gaming left this list while it is rebuilt as its own module; sessions saved with Gaming now use Auto 9:16. ([#3](https://github.com/joshuaduran0417-star/skbclipping/pull/3))
+- **Improved:** Clip generation now switches to an available AI provider immediately when a provider reports that its daily quota is exhausted. ([#3](https://github.com/joshuaduran0417-star/skbclipping/pull/3))
+- **Fixed:** Admin account deletion now cancels tasks that are still pending as well as queued or processing. ([#3](https://github.com/joshuaduran0417-star/skbclipping/pull/3))
 
 ## 2026-11-18
 
-- **New:** Live Gaming stacks a detected facecam above gameplay in a vertical clip, shows game names supplied by the platform, and can create candidate clips around audio/visual activity peaks. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
-- **Fixed:** Live keeps its saved Gaming framing through interval capture and clip rendering, so Gaming clips remain vertical. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
-- **Improved:** Live subtitle settings now let you detect the spoken language automatically or guide transcription with a common language. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
-- **New:** Editor users can add a saved logo watermark and choose between Auto 9:16, full image, speaker pan, split screen, and original framing. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
+- **New:** Live Gaming stacks a detected facecam above gameplay in a vertical clip, shows game names supplied by the platform, and can create candidate clips around audio/visual activity peaks. ([#3](https://github.com/joshuaduran0417-star/skbclipping/pull/3))
+- **Fixed:** Live keeps its saved Gaming framing through interval capture and clip rendering, so Gaming clips remain vertical. ([#3](https://github.com/joshuaduran0417-star/skbclipping/pull/3))
+- **Improved:** Live subtitle settings now let you detect the spoken language automatically or guide transcription with a common language. ([#3](https://github.com/joshuaduran0417-star/skbclipping/pull/3))
+- **New:** Editor users can add a saved logo watermark and choose between Auto 9:16, full image, speaker pan, split screen, and original framing. ([#3](https://github.com/joshuaduran0417-star/skbclipping/pull/3))
 
 ## 2026-11-14
 
-- **Fixed:** Temporary failures in live-session tracking no longer trigger the Next.js error overlay; Admin shows a status and retries with increasing delays. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
+- **Fixed:** Temporary failures in live-session tracking no longer trigger the Next.js error overlay; Admin shows a status and retries with increasing delays. ([#3](https://github.com/joshuaduran0417-star/skbclipping/pull/3))
 
 ## 2026-11-13
 
-- **Fixed:** Section maintenance now takes effect when users navigate within the app, not only after a full page reload. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
-- **Improved:** Maintenance notices now use the site's black-and-red style, section controls cover shared destinations, and Editor has a dedicated page for opening completed clips. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
-- **New:** Admins can put Create, Live, Library, Social, Analytics, Agents, API settings, Settings, Editor, or the whole website into maintenance while keeping admin access. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
-- **Fixed:** The admin dashboard stays available if maintenance settings cannot load and explains when their database migration is missing. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
+- **Fixed:** Section maintenance now takes effect when users navigate within the app, not only after a full page reload. ([#3](https://github.com/joshuaduran0417-star/skbclipping/pull/3))
+- **Improved:** Maintenance notices now use the site's black-and-red style, section controls cover shared destinations, and Editor has a dedicated page for opening completed clips. ([#3](https://github.com/joshuaduran0417-star/skbclipping/pull/3))
+- **New:** Admins can put Create, Live, Library, Social, Analytics, Agents, API settings, Settings, Editor, or the whole website into maintenance while keeping admin access. ([#3](https://github.com/joshuaduran0417-star/skbclipping/pull/3))
+- **Fixed:** The admin dashboard stays available if maintenance settings cannot load and explains when their database migration is missing. ([#3](https://github.com/joshuaduran0417-star/skbclipping/pull/3))
 - **Fixed:** Local Ollama defaults to `localhost` outside Docker while Docker deployments use the host gateway. ([#2](https://github.com/joshuaduran0417-star/skbclipping/pull/2))
 
 ## 2026-11-12
