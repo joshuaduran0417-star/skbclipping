@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...database import get_db
+from ...rate_limit import charge, limit_user
 from ...editor_document import (
     EditDocument,
     RevisionConflict,
@@ -202,7 +203,7 @@ async def media(
     )
 
 
-@router.post("/{task_id}/clips/{clip_id}/editor/exports", status_code=202)
+@router.post("/{task_id}/clips/{clip_id}/editor/exports", status_code=202, dependencies=[Depends(limit_user("tasks"))])
 async def start_export(
     task_id: str, clip_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
@@ -323,7 +324,7 @@ async def export_file(
     )
 
 
-@router.post("/{task_id}/editor/combine", status_code=202)
+@router.post("/{task_id}/editor/combine", status_code=202, dependencies=[Depends(limit_user("tasks"))])
 @media_work
 async def combine(task_id: str, request: Request, db: AsyncSession = Depends(get_db)):
     service = TaskService(db)
@@ -423,7 +424,7 @@ def _require_broll():
         raise HTTPException(503, "Stock footage isn't configured on this server.")
 
 
-@router.get("/{task_id}/clips/{clip_id}/editor/broll/search")
+@router.get("/{task_id}/clips/{clip_id}/editor/broll/search", dependencies=[Depends(limit_user("ai"))])
 async def broll_search(
     task_id: str,
     clip_id: str,
@@ -448,7 +449,7 @@ async def broll_search(
     return {"results": results, "provider": "pexels"}
 
 
-@router.post("/{task_id}/clips/{clip_id}/editor/broll/suggest")
+@router.post("/{task_id}/clips/{clip_id}/editor/broll/suggest", dependencies=[Depends(limit_user("ai"))])
 async def broll_suggest(
     task_id: str, clip_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
@@ -491,7 +492,7 @@ async def broll_suggest(
     return {"broll": suggestions}
 
 
-@router.get("/{task_id}/clips/{clip_id}/editor/broll/footage/{video_id}/{size}")
+@router.get("/{task_id}/clips/{clip_id}/editor/broll/footage/{video_id}/{size}", dependencies=[Depends(limit_user("footage"))])
 async def broll_footage(
     task_id: str,
     clip_id: str,
@@ -513,7 +514,8 @@ async def broll_footage(
         raise HTTPException(404, "Clip not found")
     await db.close()
     path = await ensure_footage_file(
-        {"id": video_id, "width": int(match[1]), "height": int(match[2]), "fileUrl": None}
+        {"id": video_id, "width": int(match[1]), "height": int(match[2]), "fileUrl": None},
+        before_fetch=lambda: charge(request, "footage_fetch"),
     )
     if path is None:
         raise HTTPException(404, "Footage not found")
@@ -537,7 +539,7 @@ async def ai_edit_usage(
     return await AIEditAllowanceService(db).summary(task["user_id"])
 
 
-@router.post("/{task_id}/clips/{clip_id}/editor/ai", status_code=202)
+@router.post("/{task_id}/clips/{clip_id}/editor/ai", status_code=202, dependencies=[Depends(limit_user("ai"))])
 async def start_ai_edit(
     task_id: str, clip_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):

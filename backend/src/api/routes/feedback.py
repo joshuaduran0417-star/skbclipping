@@ -4,11 +4,12 @@ import logging
 from datetime import datetime, timezone
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from ...auth_headers import get_authenticated_user_id
 from ...config import get_config
+from ...rate_limit import limit_user
 from ...youtube_proxy import public_download_error
 
 logger = logging.getLogger(__name__)
@@ -42,7 +43,7 @@ class FeedbackRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000)
 
 
-@router.post("/feedback")
+@router.post("/feedback", dependencies=[Depends(limit_user("email"))])
 async def submit_feedback(body: FeedbackRequest, request: Request):
     config = get_config()
     user_id = get_authenticated_user_id(request, config)

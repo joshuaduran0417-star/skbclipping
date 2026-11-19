@@ -87,6 +87,11 @@ async def db_session(initialized_database):
             await session.close()
 
 
+@pytest.fixture(autouse=True)
+def _rate_limit_off(monkeypatch):
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "false")
+
+
 @pytest.fixture()
 async def app(db_session):
     config = Config()
@@ -94,6 +99,7 @@ async def app(db_session):
     config.monetization_enabled = False
     config.backend_auth_secret = "test-backend-auth-secret"
     config.allow_unsigned_backend_auth = False
+    config.rate_limit_enabled = False
     config.redis_host = os.getenv("REDIS_HOST", "127.0.0.1")
     config.redis_port = int(os.getenv("REDIS_PORT", "6379"))
 

@@ -10,6 +10,8 @@ programmatic clients (MCP, scripts) can publish too.
 from __future__ import annotations
 
 import logging
+import math
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -21,11 +23,14 @@ from ...auth_headers import get_authenticated_user_id, resolve_authenticated_use
 from ...feature_flags import client_platform
 from ...config import get_config
 from ...database import get_db
+from ...rate_limit import limit_user
 from ...media_storage import is_s3
 from ...services.social_service import SocialError, SocialService
 from ...utils.async_helpers import run_in_thread
 
 logger = logging.getLogger(__name__)
+METRICS_REFRESH_COOLDOWN_SECONDS = 900
+METRICS_COOLDOWN_DETAIL = "Metrics were refreshed less than 15 minutes ago. Try again later."
 router = APIRouter(prefix="/social", tags=["social"])
 
 
@@ -115,7 +120,7 @@ async def publishing_options(account_id: str, request: Request, db: AsyncSession
         raise _http_error(exc)
 
 
-@router.post("/connections/{provider}/authorize")
+@router.post("/connections/{provider}/authorize", dependencies=[Depends(limit_user("publish"))])
 async def start_connection(
     provider: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
@@ -191,7 +196,7 @@ async def list_posts(
     return {"posts": posts, "total": len(posts)}
 
 
-@router.post("/captions")
+@router.post("/captions", dependencies=[Depends(limit_user("ai"))])
 async def generate_caption(request: Request, db: AsyncSession = Depends(get_db)):
     """Draft a social caption without publishing or scheduling anything."""
     user_id = await _allowed_user_id(request, db)
@@ -207,7 +212,7 @@ async def generate_caption(request: Request, db: AsyncSession = Depends(get_db))
         raise _http_error(exc)
 
 
-@router.post("/posts")
+@router.post("/posts", dependencies=[Depends(limit_user("publish"))])
 async def create_post(request: Request, db: AsyncSession = Depends(get_db)):
     """Publish (or schedule) a clip to a connected account."""
     user_id = await _allowed_user_id(request, db)
@@ -269,7 +274,7 @@ async def cancel_post(post_id: str, request: Request, db: AsyncSession = Depends
         raise _http_error(exc)
 
 
-@router.post("/posts/{post_id}/retry")
+@router.post("/posts/{post_id}/retry", dependencies=[Depends(limit_user("publish"))])
 async def retry_post(post_id: str, request: Request, db: AsyncSession = Depends(get_db)):
     user_id = await _allowed_user_id(request, db)
     try:
@@ -278,7 +283,27 @@ async def retry_post(post_id: str, request: Request, db: AsyncSession = Depends(
         raise _http_error(exc)
 
 
-@router.post("/posts/{post_id}/refresh-metrics")
+def _enforce_metrics_cooldown(post: Dict[str, Any]) -> None:
+    try:
+        last = datetime.fromisoformat(post.get("last_metrics_at"))
+    except (TypeError, ValueError):
+        return
+    if last.tzinfo is None:
+        last = last.replace(tzinfo=timezone.utc)
+    elapsed = (datetime.now(timezone.utc) - last).total_seconds()
+    if elapsed < METRICS_REFRESH_COOLDOWN_SECONDS:
+        wait = min(
+            METRICS_REFRESH_COOLDOWN_SECONDS,
+            max(1, math.ceil(METRICS_REFRESH_COOLDOWN_SECONDS - elapsed)),
+        )
+        raise HTTPException(
+            status_code=429,
+            detail=METRICS_COOLDOWN_DETAIL,
+            headers={"Retry-After": str(wait)},
+        )
+
+
+@router.post("/posts/{post_id}/refresh-metrics", dependencies=[Depends(limit_user("metrics"))])
 async def refresh_post_metrics(
     post_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
@@ -286,6 +311,7 @@ async def refresh_post_metrics(
     service = _service(request, db)
     try:
         post = await service.get_post(user_id, post_id)
+        _enforce_metrics_cooldown(post)
         refreshed = await service.refresh_post_metrics(post, user_id=user_id)
     except SocialError as exc:
         raise _http_error(exc)

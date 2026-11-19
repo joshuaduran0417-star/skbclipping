@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...auth_headers import get_authenticated_user_id
 from ...config import get_config
+from ...rate_limit import limit_user
 from ...database import get_db
 from ..errors import EMAIL_UNAVAILABLE_DETAIL
 from ...models import User
@@ -26,7 +27,7 @@ def _get_user_id_from_headers(request: Request) -> str:
     return get_authenticated_user_id(request, config)
 
 
-@router.post("/subscription-email")
+@router.post("/subscription-email", dependencies=[Depends(limit_user("email"))])
 async def send_subscription_email(
     body: SubscriptionEmailRequest,
     request: Request,

@@ -28,6 +28,7 @@ from ...repositories.generation_allowance_guard import generation_allowance_guar
 from ...repositories.task_run_guard import task_run_guard, TaskRunBusy
 from ...repositories.task_repository import TaskRepository
 from ...database import get_db
+from ...rate_limit import limit_user
 from ..errors import internal_error
 from ...database import AsyncSessionLocal
 from ...services.task_service import TaskService
@@ -533,7 +534,7 @@ def _queued_upload_task(task_id: str, job_id: str | None) -> Dict[str, Any]:
     }
 
 
-@router.post("/")
+@router.post("/", dependencies=[Depends(limit_user("tasks"))])
 async def create_task(request: Request, db: AsyncSession = Depends(get_db)):
     """
     Create a new task and enqueue it for processing.
@@ -1195,7 +1196,7 @@ async def download_clip_archive(
     )
 
 
-@router.patch("/{task_id}/clips/{clip_id}")
+@router.patch("/{task_id}/clips/{clip_id}", dependencies=[Depends(limit_user("tasks"))])
 async def trim_clip(
     task_id: str, clip_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
@@ -1222,7 +1223,7 @@ async def trim_clip(
         raise internal_error("trimming clip", e) from e
 
 
-@router.post("/{task_id}/clips/{clip_id}/split")
+@router.post("/{task_id}/clips/{clip_id}/split", dependencies=[Depends(limit_user("tasks"))])
 async def split_clip(
     task_id: str, clip_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
@@ -1247,7 +1248,7 @@ async def split_clip(
         raise internal_error("splitting clip", e) from e
 
 
-@router.post("/{task_id}/clips/merge")
+@router.post("/{task_id}/clips/merge", dependencies=[Depends(limit_user("tasks"))])
 async def merge_clips(
     task_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
@@ -1270,7 +1271,7 @@ async def merge_clips(
         raise internal_error("merging clips", e) from e
 
 
-@router.patch("/{task_id}/clips/{clip_id}/captions")
+@router.patch("/{task_id}/clips/{clip_id}/captions", dependencies=[Depends(limit_user("tasks"))])
 async def update_clip_captions(
     task_id: str, clip_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
@@ -1324,7 +1325,7 @@ async def update_clip_captions(
         raise internal_error("updating captions", e) from e
 
 
-@router.post("/{task_id}/clips/{clip_id}/regenerate")
+@router.post("/{task_id}/clips/{clip_id}/regenerate", dependencies=[Depends(limit_user("tasks"))])
 async def regenerate_clip(
     task_id: str, clip_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
@@ -1348,7 +1349,7 @@ async def regenerate_clip(
         raise internal_error("regenerating clip", e) from e
 
 
-@router.post("/{task_id}/settings")
+@router.post("/{task_id}/settings", dependencies=[Depends(limit_user("tasks"))])
 async def apply_task_settings(
     task_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
@@ -1555,7 +1556,7 @@ async def get_performance_metrics(
         raise internal_error("loading performance metrics", e) from e
 
 
-@router.post("/{task_id}/resume")
+@router.post("/{task_id}/resume", dependencies=[Depends(limit_user("tasks"))])
 async def resume_task(
     task_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):

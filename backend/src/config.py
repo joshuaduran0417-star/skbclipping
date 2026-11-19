@@ -183,6 +183,37 @@ class Config:
         self.auth_signature_ttl_seconds = int(
             os.getenv("AUTH_SIGNATURE_TTL_SECONDS", "300")
         )
+        self.rate_limit_enabled = self._get_bool_env("RATE_LIMIT_ENABLED", True)
+        self.rate_limit_email_per_hour = max(
+            1, self._get_int_env("RATE_LIMIT_EMAIL_PER_HOUR", 5)
+        )
+        self.rate_limit_password_reset_per_hour = max(
+            1, self._get_int_env("RATE_LIMIT_PASSWORD_RESET_PER_HOUR", 10)
+        )
+        self.rate_limit_verification_per_hour = max(
+            1, self._get_int_env("RATE_LIMIT_VERIFICATION_PER_HOUR", 10)
+        )
+        self.rate_limit_ai_per_minute = max(
+            1, self._get_int_env("RATE_LIMIT_AI_PER_MINUTE", 20)
+        )
+        self.rate_limit_publish_per_minute = max(
+            1, self._get_int_env("RATE_LIMIT_PUBLISH_PER_MINUTE", 10)
+        )
+        self.rate_limit_tasks_per_minute = max(
+            1, self._get_int_env("RATE_LIMIT_TASKS_PER_MINUTE", 10)
+        )
+        self.rate_limit_api_keys_per_hour = max(
+            1, self._get_int_env("RATE_LIMIT_API_KEYS_PER_HOUR", 5)
+        )
+        self.rate_limit_footage_per_minute = max(
+            1, self._get_int_env("RATE_LIMIT_FOOTAGE_PER_MINUTE", 300)
+        )
+        self.rate_limit_footage_fetch_per_hour = max(
+            1, self._get_int_env("RATE_LIMIT_FOOTAGE_FETCH_PER_HOUR", 20)
+        )
+        self.rate_limit_metrics_per_hour = max(
+            1, self._get_int_env("RATE_LIMIT_METRICS_PER_HOUR", 30)
+        )
         # Monthly allowance in minutes of source video; 0 or less means unlimited.
         self.pro_plan_minute_limit = int(os.getenv("PRO_PLAN_MINUTE_LIMIT", "600"))
         self.scale_plan_minute_limit = int(os.getenv("SCALE_PLAN_MINUTE_LIMIT", "1500"))

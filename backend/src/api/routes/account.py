@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...auth_headers import get_authenticated_user_id
 from ...config import get_config
+from ...rate_limit import limit_user
 from ...database import get_db
 from ..errors import EMAIL_UNAVAILABLE_DETAIL
 from ...models import User
@@ -32,7 +33,7 @@ class EmailLinkRequest(BaseModel):
         return value
 
 
-@router.post("/password-reset-email")
+@router.post("/password-reset-email", dependencies=[Depends(limit_user("password_reset"))])
 async def send_password_reset_email(
     body: EmailLinkRequest,
     request: Request,
@@ -69,7 +70,7 @@ async def send_password_reset_email(
     return {"status": "ok", "provider": "ses", "email": email_result}
 
 
-@router.post("/verification-email")
+@router.post("/verification-email", dependencies=[Depends(limit_user("verification"))])
 async def send_verification_email(
     body: EmailLinkRequest,
     request: Request,
@@ -109,7 +110,7 @@ class AffiliateEmailRequest(BaseModel):
     decline_reason: Optional[str] = Field(default=None, max_length=1000)
 
 
-@router.post("/affiliate-email")
+@router.post("/affiliate-email", dependencies=[Depends(limit_user("email"))])
 async def send_affiliate_email(
     body: AffiliateEmailRequest,
     request: Request,
