@@ -26,6 +26,7 @@ from .workers.job_queue import JobQueue
 from .api.errors import INTERNAL_ERROR_DETAIL
 from .api.routes import tasks
 from .api.routes import live
+from .api.routes import gaming
 from .api.routes.admin import router as admin_router
 from .observability import (
     TRACE_HEADER,
@@ -186,6 +187,7 @@ def create_app(
 
     app.include_router(tasks.router)
     app.include_router(live.router)
+    app.include_router(gaming.router)
     from .api.routes.clip_exports import router as clip_export_router
     from .api.routes.editor import router as editor_router
     app.include_router(clip_export_router)

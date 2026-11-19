@@ -173,6 +173,7 @@ async def test_feature_flags_route_evaluates_for_the_caller(client, db_session, 
     await create_user(db_session, user_id=user_id)
     await create_user(db_session, user_id=admin, is_admin=True)
     await feature_flag("workflows", web_enabled=False, ios_enabled=True)
+    await feature_flag("gaming", web_enabled=False, ios_enabled=False)
 
     web = await client.get("/feature-flags", headers=headers_for(user_id))
     assert web.status_code == 200, web.text
