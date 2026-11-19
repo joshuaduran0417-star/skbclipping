@@ -2,6 +2,7 @@
   "nav": {
     "create": "Buat",
     "live": "Live",
+    "gaming": "Gaming",
     "library": "Pustaka",
     "editor": "Editor",
     "social": "Sosial",
@@ -42,7 +43,8 @@
     "socialHint": "Hubungkan YouTube, TikTok & Instagram",
     "analyticsHint": "Performa clip yang sudah kamu publikasikan",
     "agentsHint": "Kunci API & MCP",
-    "liveHint": "Rekam siaran langsung dan dapatkan klip AI saat siaran"
+    "liveHint": "Rekam siaran langsung dan dapatkan klip AI saat siaran",
+    "gamingHint": "Facecam di atas gameplay dalam 9:16 · dalam pengembangan"
   },
   "usage": {
     "pickPlan": "Pilih paket untuk mulai buat clip",
@@ -87,5 +89,8 @@
     "success": "Masukan terkirim — terima kasih!",
     "failed": "Masukan gagal dikirim",
     "error": "Ada yang tidak beres"
+  },
+  "gaming": {
+    "intro": "Modul ini akan mengubah rekaman gameplay menjadi klip 9:16 dengan facecam di atas dan gameplay di bawah. Modul ini sedang dibangun dan untuk sementara hanya terlihat oleh admin. Belum ada yang bisa digunakan di sini."
   }
 }

@@ -2,6 +2,7 @@
   "nav": {
     "create": "Erstellen",
     "live": "Live",
+    "gaming": "Gaming",
     "library": "Mediathek",
     "editor": "Editor",
     "social": "Social",
@@ -42,7 +43,8 @@
     "socialHint": "YouTube, TikTok und Instagram verbinden",
     "analyticsHint": "So laufen deine veröffentlichten Clips",
     "agentsHint": "API-Schlüssel & MCP",
-    "liveHint": "Livestreams aufnehmen und direkt KI-Clips erhalten"
+    "liveHint": "Livestreams aufnehmen und direkt KI-Clips erhalten",
+    "gamingHint": "Facecam über dem Gameplay in 9:16 · in Entwicklung"
   },
   "usage": {
     "pickPlan": "Wähl einen Tarif, um loszulegen",
@@ -87,5 +89,8 @@
     "success": "Feedback gesendet — danke!",
     "failed": "Feedback konnte nicht gesendet werden",
     "error": "Etwas ist schiefgelaufen"
+  },
+  "gaming": {
+    "intro": "Dieses Modul macht aus Gameplay-Aufnahmen 9:16-Clips mit der Facecam oben und dem Gameplay unten. Es befindet sich im Aufbau und ist vorerst nur für Admins sichtbar. Hier gibt es noch nichts zu bedienen."
   }
 }

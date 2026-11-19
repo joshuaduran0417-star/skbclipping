@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import * as billingSummaryHook from "@/hooks/use-billing-summary";
+import { resetFeatureFlagsCache } from "@/hooks/use-feature-flags";
 import { AppShell } from "./app-shell";
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
@@ -35,9 +36,13 @@ vi.mock("@/lib/auth-client", () => ({
 }));
 
 let workflowsEnabled: boolean;
+let featureFlagsResponse: () => Promise<Response>;
+const flagsBody = (gaming: boolean) => ({ platform: "web", flags: { gaming } });
 
 beforeEach(() => {
   workflowsEnabled = true;
+  featureFlagsResponse = async () => Response.json(flagsBody(false));
+  resetFeatureFlagsCache();
   mockBillingSummary.plan = "self_host";
   mockBillingSummary.usage_minutes = 13;
   mockNavigation.pathname = "/library";
@@ -48,6 +53,7 @@ beforeEach(() => {
   router.push.mockReset();
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
+    if (url.includes("/api/feature-flags")) return featureFlagsResponse();
     if (url.includes("/api/tasks/workflows")) {
       return Response.json({
         enabled: workflowsEnabled,
@@ -480,4 +486,42 @@ it("stops the heartbeat on unmount", async () => {
   await advance(120_000);
 
   expect(presenceCalls()).toHaveLength(1);
+});
+
+const hrefsOf = (name: string) =>
+  within(screen.getByRole("navigation", { name })).getAllByRole("link").map((link) => link.getAttribute("href"));
+
+it.each([
+  ["the flag is off", () => Response.json(flagsBody(false))],
+  ["the request fails", () => Response.json({ error: "boom" }, { status: 500 })],
+  ["the request rejects", () => { throw new TypeError("network down"); }],
+  ["the request has not resolved", () => new Promise<Response>(() => {})],
+])("hides Gaming when flags are off, failing or loading (%s)", async (_label, respond) => {
+  featureFlagsResponse = async () => respond();
+  await renderShellWithoutLiveNotice();
+  await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input).includes("/api/feature-flags"))).toBe(true));
+  await act(async () => {});
+  expect(screen.queryByRole("link", { name: "Gaming" })).not.toBeInTheDocument();
+  expect(hrefsOf("Mobile navigation")).not.toContain("/gaming");
+  fireEvent.keyDown(window, { key: "k", metaKey: true });
+  await screen.findByRole("option", { name: /New generation/ });
+  expect(screen.queryByRole("option", { name: /Gaming/ })).toBeNull();
+});
+
+it("shows Gaming right below Live when the flag is on", async () => {
+  featureFlagsResponse = async () => Response.json(flagsBody(true));
+  await renderShellWithoutLiveNotice();
+  await waitFor(() => expect(hrefsOf("Main navigation")).toContain("/gaming"));
+  expect(hrefsOf("Main navigation")).toEqual(["/create", "/live", "/gaming", "/library", "/editor", "/settings/api-keys", "/settings"]);
+  const mobile = hrefsOf("Mobile navigation");
+  expect(mobile[mobile.indexOf("/live") + 1]).toBe("/gaming");
+});
+
+it("offers Gaming in the command palette only when the flag is on", async () => {
+  featureFlagsResponse = async () => Response.json(flagsBody(true));
+  await openPalette();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Gaming" } });
+  await screen.findByRole("option", { name: /Gaming/ });
+  fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+  expect(router.push).toHaveBeenCalledWith("/gaming");
 });

@@ -2,6 +2,7 @@
   "nav": {
     "create": "Criar",
     "live": "Ao vivo",
+    "gaming": "Gaming",
     "library": "Biblioteca",
     "editor": "Editor",
     "social": "Redes",
@@ -42,7 +43,8 @@
     "socialHint": "Conecte YouTube, TikTok e Instagram",
     "analyticsHint": "Como os seus clipes publicados performam",
     "agentsHint": "Chaves de API e MCP",
-    "liveHint": "Grave lives e receba clipes com IA durante a transmissão"
+    "liveHint": "Grave lives e receba clipes com IA durante a transmissão",
+    "gamingHint": "Facecam acima do gameplay em 9:16 · em desenvolvimento"
   },
   "usage": {
     "pickPlan": "Escolha um plano para começar a criar clipes",
@@ -87,5 +89,8 @@
     "success": "Feedback enviado — obrigado!",
     "failed": "Não foi possível enviar o feedback",
     "error": "Algo deu errado"
+  },
+  "gaming": {
+    "intro": "Este módulo vai transformar gravações de gameplay em clipes 9:16 com a facecam em cima e o gameplay embaixo. Ele está em construção e, por enquanto, só administradores o veem. Ainda não há nada para usar aqui."
   }
 }

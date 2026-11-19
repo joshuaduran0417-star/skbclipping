@@ -2,6 +2,7 @@
   "nav": {
     "create": "Crear",
     "live": "En vivo",
+    "gaming": "Gaming",
     "library": "Biblioteca",
     "editor": "Editor",
     "social": "Redes",
@@ -42,7 +43,8 @@
     "socialHint": "Conecta YouTube, TikTok e Instagram",
     "analyticsHint": "Cómo rinden tus clips publicados",
     "agentsHint": "Claves de API y MCP",
-    "liveHint": "Graba directos y obtén clips con IA mientras transmites"
+    "liveHint": "Graba directos y obtén clips con IA mientras transmites",
+    "gamingHint": "Cámara arriba y gameplay abajo en 9:16 · en desarrollo"
   },
   "usage": {
     "pickPlan": "Elige un plan para empezar a recortar",
@@ -87,5 +89,8 @@
     "success": "Comentario enviado — ¡gracias!",
     "failed": "No se pudo enviar el comentario",
     "error": "Algo salió mal"
+  },
+  "gaming": {
+    "intro": "Este módulo convertirá grabaciones de juego en clips 9:16 con la cámara arriba y el gameplay abajo. Está en construcción y por ahora solo lo ven los administradores. Aún no hay nada que usar aquí."
   }
 }

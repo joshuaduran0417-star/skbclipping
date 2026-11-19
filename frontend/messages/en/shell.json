@@ -2,6 +2,7 @@
   "nav": {
     "create": "Create",
     "live": "Live",
+    "gaming": "Gaming",
     "library": "Library",
     "editor": "Editor",
     "social": "Social",
@@ -42,7 +43,8 @@
     "socialHint": "Connect YouTube, TikTok & Instagram",
     "analyticsHint": "How your published clips perform",
     "agentsHint": "API keys & MCP",
-    "liveHint": "Record live streams and get AI clips as you go"
+    "liveHint": "Record live streams and get AI clips as you go",
+    "gamingHint": "Facecam above gameplay in 9:16 · in development"
   },
   "usage": {
     "pickPlan": "Pick a plan to start clipping",
@@ -87,5 +89,8 @@
     "success": "Feedback submitted — thank you!",
     "failed": "Failed to submit feedback",
     "error": "Something went wrong"
+  },
+  "gaming": {
+    "intro": "This module will turn gameplay recordings into 9:16 clips with the facecam on top and the gameplay below. It is being built, and only admins can see it for now. There is nothing to use here yet."
   }
 }

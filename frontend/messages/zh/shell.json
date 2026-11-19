@@ -2,6 +2,7 @@
   "nav": {
     "create": "创建",
     "live": "直播",
+    "gaming": "游戏",
     "library": "素材库",
     "editor": "编辑器",
     "social": "社交",
@@ -42,7 +43,8 @@
     "socialHint": "连接 YouTube、TikTok 和 Instagram",
     "analyticsHint": "已发布短片的表现",
     "agentsHint": "API 密钥与 MCP",
-    "liveHint": "录制直播并在直播期间获取 AI 片段"
+    "liveHint": "录制直播并在直播期间获取 AI 片段",
+    "gamingHint": "摄像头在上、游戏画面在下的 9:16 · 开发中"
   },
   "usage": {
     "pickPlan": "选择套餐，开始剪辑",
@@ -87,5 +89,8 @@
     "success": "反馈已提交 — 谢谢！",
     "failed": "反馈提交失败",
     "error": "出了点问题"
+  },
+  "gaming": {
+    "intro": "该模块将把游戏录像制作成摄像头在上、游戏画面在下的 9:16 片段。它正在开发中，目前仅管理员可见。这里暂时还没有可用的功能。"
   }
 }

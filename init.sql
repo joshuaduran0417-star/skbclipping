@@ -400,6 +400,15 @@ VALUES (
     false,
     false
 );
+-- Gaming module is under construction: admins only until it opens to users.
+INSERT INTO feature_flags (key, description, web_enabled, ios_enabled, admins_bypass)
+VALUES (
+    'gaming',
+    'Gaming module at /gaming: facecam on top, gameplay below, 9:16. Admins only while it is built. Turn on per platform when it opens to users.',
+    false,
+    false,
+    true
+);
 
 -- Global and per-area web maintenance switches controlled from /admin.
 CREATE TABLE site_maintenance (
