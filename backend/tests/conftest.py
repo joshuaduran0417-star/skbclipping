@@ -18,6 +18,7 @@ from src.config import Config, set_config_override
 from src.database import configure_database, init_db, reset_database_state
 from src.main import create_app
 from src import feature_flags as feature_flags_module
+from tests.db_guard import production_database_reason
 
 
 class _FakeRedisPool:
@@ -57,13 +58,19 @@ class FakeQueueAdapter:
 
 @pytest.fixture(scope="session")
 def test_database_url():
-    return os.getenv("TEST_DATABASE_URL") or os.getenv("DATABASE_URL")
+    # Only TEST_DATABASE_URL: DATABASE_URL is the app's own (production) database.
+    url = os.getenv("TEST_DATABASE_URL")
+    if url:
+        reason = production_database_reason(url, os.environ)
+        if reason:
+            pytest.exit(f"Refusing to run database tests: {reason}", returncode=4)
+    return url
 
 
 @pytest.fixture(scope="session")
 async def initialized_database(test_database_url):
     if not test_database_url:
-        pytest.skip("DATABASE_URL or TEST_DATABASE_URL must be set for backend tests")
+        pytest.skip("TEST_DATABASE_URL must be set for database-backed tests")
 
     engine = create_async_engine(test_database_url, poolclass=NullPool)
     configure_database(engine=engine)
