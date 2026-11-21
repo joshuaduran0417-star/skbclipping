@@ -911,7 +911,7 @@ async def test_task_applies_the_same_length_to_selection_cache_and_render(preset
         task_id="task-1", url="upload://source.mp4", source_type="upload", clip_length=preset,
     )
     assert service.video_service.process_video_complete.await_args.kwargs["clip_length"] == preset
-    assert service.video_service.process_video_complete.await_args.kwargs["gaming_mode"] is False
+    assert "gaming_mode" not in service.video_service.process_video_complete.await_args.kwargs
     assert service.video_service.create_single_clip.await_args.kwargs["max_clip_seconds"] == cap
     assert service.video_service.create_single_clip.await_args.kwargs["gaming_layout"] is None
     source_key = TaskService._build_cache_key("upload://source.mp4", "upload", "fast")

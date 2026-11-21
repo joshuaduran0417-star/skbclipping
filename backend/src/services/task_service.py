@@ -702,7 +702,7 @@ class TaskService(ClipEditingMixin):
                     else {}
                 ),
                 **workflow_kwargs,
-                gaming_mode=gaming_layout is not None,
+                **({"gaming_mode": True} if gaming_layout is not None else {}),
             )
             stage_timings["pipeline_seconds"] = round(
                 perf_counter() - pipeline_start, 3
