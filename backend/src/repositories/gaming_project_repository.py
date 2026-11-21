@@ -25,6 +25,7 @@ _PROJECT_COLUMNS = """
 # Columns PATCH /gaming/projects/{id} may write. ``status`` is owned by the
 # detection pipeline and is deliberately not editable here.
 _UPDATABLE_FIELDS = {"config", "game_title", "game_confidence"}
+_DETECTION_STATUSES = {"detected", "needs_manual", "error"}
 
 
 def _json_value(value: Any) -> Any:
@@ -150,6 +151,66 @@ class GamingProjectRepository:
                 """
             ),
             params,
+        )
+        row = result.fetchone()
+        await db.commit()
+        return GamingProjectRepository._serialize(row) if row else None
+
+    @staticmethod
+    async def begin_detection(
+        db: AsyncSession, project_id: str, user_id: str
+    ) -> Optional[Dict[str, Any]]:
+        """Claim a project for detection without replacing a running job."""
+        result = await db.execute(
+            text(
+                f"""
+                UPDATE gaming_projects
+                SET status = 'detecting',
+                    detection = CAST(:detection AS JSONB),
+                    updated_at = NOW()
+                WHERE id = :id AND user_id = :user_id AND status <> 'detecting'
+                RETURNING {_PROJECT_COLUMNS}
+                """
+            ),
+            {
+                "id": project_id,
+                "user_id": user_id,
+                "detection": json.dumps({"schema_version": 1, "state": "detecting"}),
+            },
+        )
+        row = result.fetchone()
+        await db.commit()
+        return GamingProjectRepository._serialize(row) if row else None
+
+    @staticmethod
+    async def update_detection(
+        db: AsyncSession,
+        project_id: str,
+        user_id: str,
+        *,
+        status: str,
+        detection: Dict[str, Any],
+    ) -> Optional[Dict[str, Any]]:
+        """Persist a worker-owned detection result."""
+        if status not in _DETECTION_STATUSES:
+            raise ValueError(f"Invalid Gaming detection status: {status}")
+        result = await db.execute(
+            text(
+                f"""
+                UPDATE gaming_projects
+                SET status = :status,
+                    detection = CAST(:detection AS JSONB),
+                    updated_at = NOW()
+                WHERE id = :id AND user_id = :user_id
+                RETURNING {_PROJECT_COLUMNS}
+                """
+            ),
+            {
+                "id": project_id,
+                "user_id": user_id,
+                "status": status,
+                "detection": json.dumps(detection),
+            },
         )
         row = result.fetchone()
         await db.commit()

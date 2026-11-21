@@ -44,6 +44,7 @@ from ..clip_cleanup import normalize_clip_cleanup_settings
 from ..clip_duration import clip_duration, validate_clip_length
 from ..ai import AIQuotaExhausted, TRANSCRIPT_ANALYSIS_CACHE_VERSION
 from ..clip_source_map import load_clip_caption_settings, normalize_source_ranges, source_range_bounds
+from ..gaming.layout import GamingLayoutConfig
 from ..media.timeline import seconds_to_mmss
 from ..workflows.boundaries import cleanup_key
 from ..workflows.contracts import OUTLINE_VERSION, WorkflowSpec, workflow_spec_from_task
@@ -516,6 +517,16 @@ class TaskService(ClipEditingMixin):
             # honour it with the ARQ job arguments unchanged.
             task_row = await self.task_repo.get_task_by_id(self.db, task_id) or {}
             source_metadata = await self.task_repo.load_source_metadata(self.db, task_id) or {}
+            gaming_layout = None
+            if "gaming_layout" in source_metadata:
+                try:
+                    gaming_layout = GamingLayoutConfig.model_validate(
+                        source_metadata["gaming_layout"]
+                    )
+                except ValueError as exc:
+                    raise ValueError(
+                        "The saved Gaming layout is invalid. Reopen Gaming and save it again."
+                    ) from exc
             subtitle_language = source_metadata.get("subtitle_language")
             transcription_language = (
                 "" if subtitle_language == "auto" else subtitle_language
@@ -691,6 +702,7 @@ class TaskService(ClipEditingMixin):
                     else {}
                 ),
                 **workflow_kwargs,
+                gaming_mode=gaming_layout is not None,
             )
             stage_timings["pipeline_seconds"] = round(
                 perf_counter() - pipeline_start, 3
@@ -729,11 +741,19 @@ class TaskService(ClipEditingMixin):
                 transcript_text=result.get("transcript"),
                 analysis_json=(
                     result.get("analysis_json")
-                    if not performance_context and analysis_cache_key == cache_key
+                    if (
+                        not performance_context
+                        and gaming_layout is None
+                        and analysis_cache_key == cache_key
+                    )
                     else None
                 ),
             )
-            if not performance_context and analysis_cache_key != cache_key:
+            if (
+                not performance_context
+                and gaming_layout is None
+                and analysis_cache_key != cache_key
+            ):
                 await self.cache_repo.upsert_cache(
                     self.db,
                     cache_key=analysis_cache_key,
@@ -827,6 +847,7 @@ class TaskService(ClipEditingMixin):
                         include_broll=include_broll,
                         broll_session=broll_session,
                         hook_style=hook_style,
+                        gaming_layout=gaming_layout,
                     )
 
                 clip_info = await render_clip()

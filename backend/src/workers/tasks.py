@@ -10,6 +10,7 @@ from arq.worker import func
 from .media_cleanup import cleanup_media, sweep_orphaned_media
 from .media_replication import check_media_storage, replicate_pending_media
 from ..repositories.task_run_guard import TaskRunBusy
+from ..media_storage import media_work
 
 from ..observability import configure_logging, set_trace_id, set_user_id
 
@@ -162,6 +163,92 @@ async def process_video_task(
             raise
 
 
+@media_work
+async def detect_gaming_regions(
+    ctx: Dict[str, Any], project_id: str, user_id: str
+) -> Dict[str, Any]:
+    """Analyze an owned Gaming upload and persist conservative region suggestions."""
+    from ..database import AsyncSessionLocal
+    from ..gaming.detection import detect_gaming_regions as detect_regions
+    from ..media.upload_ingest import local_upload_path
+    from ..media_storage import MediaStorage, owner_key
+    from ..repositories.gaming_project_repository import GamingProjectRepository
+    from ..repositories.task_repository import TaskRepository
+    from ..repositories.upload_repository import get_stored_upload
+    from ..utils.async_helpers import run_in_thread
+
+    set_trace_id(f"gaming-detection-{project_id}")
+    set_user_id(user_id)
+
+    async with AsyncSessionLocal() as db:
+        project = await GamingProjectRepository.get(db, project_id, user_id)
+        if project is None:
+            return {"project_id": project_id, "status": "missing"}
+
+        try:
+            task = await TaskRepository.get_task_by_id(db, project.get("task_id") or "")
+            source_url = task.get("source_url") if task else None
+            if (
+                not task
+                or task.get("user_id") != user_id
+                or not isinstance(source_url, str)
+                or not source_url.startswith("upload://")
+            ):
+                raise ValueError("Gaming upload is unavailable")
+
+            upload = await get_stored_upload(db, source_url)
+            if upload is None or upload.user_id != user_id:
+                raise ValueError("Gaming upload is unavailable")
+
+            storage = MediaStorage()
+            reference = upload.storage_reference
+            if source_url.startswith("upload://s3/"):
+                reference = await run_in_thread(
+                    storage.validate_source, source_url, user_id
+                )
+            elif reference:
+                key = storage.parse(reference)
+                if not key.startswith(storage.key("sources", owner_key(user_id)) + "/"):
+                    raise ValueError("Gaming upload is unavailable")
+
+            path = (
+                await run_in_thread(storage.local_path, reference)
+                if reference
+                else local_upload_path(source_url)
+            )
+            if not path.is_file():
+                raise ValueError("Gaming upload is unavailable")
+
+            result = await run_in_thread(detect_regions, path)
+            await GamingProjectRepository.update_detection(
+                db,
+                project_id,
+                user_id,
+                status=result["status"],
+                detection=result["detection"],
+            )
+            logger.info(
+                "Gaming detection finished for project %s with status %s",
+                project_id,
+                result["status"],
+            )
+            return {"project_id": project_id, "status": result["status"]}
+        except Exception:
+            logger.exception("Gaming detection failed for project %s", project_id)
+            await GamingProjectRepository.update_detection(
+                db,
+                project_id,
+                user_id,
+                status="error",
+                detection={
+                    "schema_version": 1,
+                    "reason": "analysis_failed",
+                    "review_required": True,
+                },
+            )
+            return {"project_id": project_id, "status": "error"}
+
+
 async def _social_service(db):
     from ..runtime_settings import load_runtime_settings_cache
     from ..services.social_service import SocialService
@@ -247,6 +334,7 @@ class WorkerSettings:
     # Functions to run
     functions = [
         process_video_task,
+        func(detect_gaming_regions, timeout=600, max_tries=1, keep_result=0),
         prepare_editor,
         export_editor,
         combine_editor,

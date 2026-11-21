@@ -6,10 +6,14 @@ is off for the caller's platform.
 """
 
 import logging
+import mimetypes
+from pathlib import Path
 from typing import Optional, Type
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError, model_validator
+from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ... import feature_flags
@@ -17,7 +21,13 @@ from ...auth_headers import get_authenticated_user_id
 from ...config import get_config
 from ...database import get_db
 from ...gaming.layout import GamingLayoutConfig
+from ...media.upload_ingest import local_upload_path
+from ...media_storage import MediaStorage, STORAGE_ERRORS
 from ...repositories.gaming_project_repository import GamingProjectRepository
+from ...repositories.task_repository import TaskRepository
+from ...repositories.upload_repository import get_stored_upload
+from ...utils.async_helpers import run_in_thread
+from ...workers.job_queue import JobQueue
 
 logger = logging.getLogger(__name__)
 
@@ -122,6 +132,134 @@ async def get_gaming_project(
     if project is None:
         raise HTTPException(status_code=404, detail="Gaming project not found")
     return project
+
+
+@router.post("/projects/{project_id}/detect", status_code=202)
+async def detect_gaming_project_regions(
+    project_id: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """Queue facecam analysis for an owned upload; gameplay remains manual."""
+    user_id = get_authenticated_user_id(request, get_config())
+    await _require_gaming(db, request, user_id)
+    project = await GamingProjectRepository.get(db, project_id, user_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Gaming project not found")
+    if not project.get("task_id"):
+        raise HTTPException(
+            status_code=422, detail="Automatic detection requires an uploaded video"
+        )
+
+    task = await TaskRepository.get_task_by_id(db, project["task_id"])
+    source_url = task.get("source_url") if task else None
+    if (
+        not task
+        or task.get("user_id") != user_id
+        or not isinstance(source_url, str)
+        or not source_url.startswith("upload://")
+    ):
+        raise HTTPException(status_code=404, detail="Gaming source not found")
+
+    claimed = await GamingProjectRepository.begin_detection(db, project_id, user_id)
+    if claimed is None:
+        current = await GamingProjectRepository.get(db, project_id, user_id)
+        if current is None:
+            raise HTTPException(status_code=404, detail="Gaming project not found")
+        if current.get("status") == "detecting":
+            return current
+        raise HTTPException(status_code=409, detail="Could not start Gaming detection")
+
+    queue_adapter = getattr(request.app.state, "queue_adapter", JobQueue)
+    try:
+        await queue_adapter.enqueue_job(
+            "detect_gaming_regions",
+            project_id,
+            user_id,
+            _job_id=f"gaming-detection:{project_id}:{uuid4().hex}",
+        )
+    except Exception as exc:
+        logger.exception("Could not enqueue Gaming detection for project %s", project_id)
+        await GamingProjectRepository.update_detection(
+            db,
+            project_id,
+            user_id,
+            status="error",
+            detection={
+                "schema_version": 1,
+                "reason": "worker_unavailable",
+                "review_required": True,
+            },
+        )
+        raise HTTPException(
+            status_code=503,
+            detail="Gaming detection is temporarily unavailable",
+        ) from exc
+    return claimed
+
+
+@router.get("/projects/{project_id}/media")
+async def get_gaming_project_media(
+    project_id: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db, scope="function"),
+):
+    """Stream an owned uploaded source for the in-app video preview."""
+    user_id = get_authenticated_user_id(request, get_config())
+    await _require_gaming(db, request, user_id)
+    project = await GamingProjectRepository.get(db, project_id, user_id)
+    if project is None or not project.get("task_id"):
+        raise HTTPException(status_code=404, detail="Gaming source not found")
+
+    task = await TaskRepository.get_task_by_id(db, project["task_id"])
+    source_url = task.get("source_url") if task else None
+    if (
+        not task
+        or task.get("user_id") != user_id
+        or not isinstance(source_url, str)
+        or not source_url.startswith("upload://")
+    ):
+        raise HTTPException(status_code=404, detail="Gaming source not found")
+
+    storage = MediaStorage()
+    try:
+        if source_url.startswith("upload://s3/"):
+            reference = await run_in_thread(
+                storage.validate_source, source_url, user_id
+            )
+        else:
+            upload = await get_stored_upload(db, source_url)
+            if upload is None or upload.user_id != user_id:
+                raise HTTPException(status_code=404, detail="Gaming source not found")
+            reference = upload.storage_reference
+
+        if reference:
+            if not source_url.startswith("upload://s3/"):
+                storage.parse(reference)
+            filename = Path(source_url.removeprefix("upload://")).name or "gameplay.mp4"
+            url = await run_in_thread(storage.signed_url, reference, filename)
+            await db.close()
+            return RedirectResponse(
+                url, status_code=307, headers={"Cache-Control": "private, no-store"}
+            )
+
+        path = local_upload_path(source_url)
+        if not path.is_file():
+            raise HTTPException(status_code=404, detail="Gaming source not found")
+        return FileResponse(
+            path,
+            media_type=mimetypes.guess_type(path.name)[0] or "application/octet-stream",
+            headers={"Cache-Control": "private, no-store"},
+        )
+    except HTTPException:
+        raise
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Gaming source not found") from None
+    except STORAGE_ERRORS as exc:
+        logger.error("Gaming source storage is unavailable: %s", exc)
+        raise HTTPException(
+            status_code=503, detail="Gaming source is temporarily unavailable"
+        ) from None
 
 
 @router.patch("/projects/{project_id}")

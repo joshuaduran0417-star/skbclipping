@@ -27,6 +27,7 @@ from ... import clip_archive
 from ...repositories.generation_allowance_guard import generation_allowance_guard, GenerationAllowanceBusy
 from ...repositories.task_run_guard import task_run_guard, TaskRunBusy
 from ...repositories.task_repository import TaskRepository
+from ...repositories.gaming_project_repository import GamingProjectRepository
 from ...database import get_db
 from ...rate_limit import limit_user
 from ..errors import internal_error
@@ -37,7 +38,9 @@ from ...media.upload_ingest import foreign_upload
 from ...repositories.upload_repository import get_stored_upload
 from ...services.billing_service import BillingService, BillingLimitExceeded
 from ...auth_headers import resolve_authenticated_user_id
+from ... import feature_flags
 from ...feature_flags import client_platform
+from ...gaming.layout import GamingLayoutConfig
 from ...workers.job_queue import JobQueue
 from ...workers.progress import ProgressTracker
 from ...config import get_config
@@ -534,6 +537,53 @@ def _queued_upload_task(task_id: str, job_id: str | None) -> Dict[str, Any]:
     }
 
 
+async def _gaming_layout_for_generation(
+    db: AsyncSession,
+    request: Request,
+    user_id: str,
+    project_id: Any,
+    source_url: str,
+) -> Dict[str, Any] | None:
+    if project_id is None:
+        return None
+    if not isinstance(project_id, str) or not project_id.strip():
+        raise HTTPException(status_code=422, detail="Invalid Gaming project")
+    if not await feature_flags.is_enabled(
+        db,
+        feature_flags.GAMING,
+        platform=client_platform(request),
+        user_id=user_id,
+    ):
+        raise HTTPException(status_code=403, detail="Gaming module is not available")
+
+    project = await GamingProjectRepository.get(db, project_id, user_id)
+    if project is None or not project.get("task_id"):
+        raise HTTPException(status_code=404, detail="Gaming project not found")
+    source_task = await TaskRepository.get_task_by_id(db, project["task_id"])
+    if (
+        source_task is None
+        or source_task.get("user_id") != user_id
+        or not isinstance(source_task.get("source_url"), str)
+        or not source_task["source_url"].startswith("upload://")
+        or source_task["source_url"] != source_url
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Gaming generation must use the project's uploaded source.",
+        )
+    try:
+        config = GamingLayoutConfig.model_validate(project.get("config"))
+    except ValueError:
+        raise HTTPException(
+            status_code=422,
+            detail="Save a valid camera and gameplay layout in Gaming before exporting.",
+        ) from None
+    return {
+        "project_id": project_id,
+        "config": config.model_dump(mode="json"),
+    }
+
+
 @router.post("/", dependencies=[Depends(limit_user("tasks"))])
 async def create_task(request: Request, db: AsyncSession = Depends(get_db)):
     """
@@ -601,6 +651,15 @@ async def _create_task(request: Request, db: AsyncSession, attempt: SourceAttemp
         raise HTTPException(status_code=error.status, detail=error.to_detail())
     workflow_options = workflow_spec.options.to_json()
     cleanup_settings = new_task_cleanup_settings(data)
+    gaming_layout = await _gaming_layout_for_generation(
+        db,
+        request,
+        user_id,
+        data.get("gaming_project_id"),
+        raw_source["url"],
+    )
+    if gaming_layout is not None:
+        output_format = "vertical"
     if not raw_source or not raw_source.get("url"):
         raise HTTPException(status_code=400, detail="Source URL is required")
 
@@ -617,6 +676,7 @@ async def _create_task(request: Request, db: AsyncSession, attempt: SourceAttemp
         "add_subtitles": add_subtitles,
         "clip_length": clip_length,
         "cleanup_settings": cleanup_settings,
+        "gaming_layout": gaming_layout,
     }
     if not workflow_spec.legacy:
         # Plain highlights keep their existing key. The key is a hash, so topic
@@ -705,6 +765,14 @@ async def _create_task(request: Request, db: AsyncSession, attempt: SourceAttemp
                         {
                             "processing_job_id": processing_job_id,
                             "clip_length": clip_length,
+                            **(
+                                {
+                                    "gaming_project_id": gaming_layout["project_id"],
+                                    "gaming_layout": gaming_layout["config"],
+                                }
+                                if gaming_layout
+                                else {}
+                            ),
                             **_stream_resolution_metadata(stream_metadata),
                         },
                         source_url=raw_source["url"],

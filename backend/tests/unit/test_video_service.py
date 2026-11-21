@@ -217,6 +217,22 @@ def test_gaming_activity_segments_helper_is_kept():
     ]
 
 
+def test_gaming_activity_candidates_only_fill_non_overlapping_reserve_slots():
+    ai_segment = {"start_time": "00:00", "end_time": "00:30", "reasoning": "AI"}
+    ai_reserve = {"start_time": "02:00", "end_time": "02:30", "reasoning": "AI reserve"}
+    activity_segments = [
+        {"start_time": "00:10", "end_time": "00:35", "reasoning": "overlap"},
+        {"start_time": "00:40", "end_time": "01:05", "reasoning": "activity"},
+        {"start_time": "01:10", "end_time": "01:30", "reasoning": "duplicate"},
+    ]
+
+    merged = VideoService._append_gaming_activity_candidates(
+        [ai_segment, ai_reserve], activity_segments, clip_limit=1
+    )
+
+    assert merged == [ai_segment, ai_reserve, activity_segments[1]]
+
+
 def test_fallback_segment_caps_to_video_duration():
     segment = VideoService._build_fallback_segment(
         video_duration=12.0,
