@@ -23,8 +23,10 @@ from .config import Config, get_config, set_config_override
 from .database import AsyncSessionLocal, close_db, configure_database, get_db, init_db
 from .runtime_settings import load_runtime_settings_cache
 from .workers.job_queue import JobQueue
+from .api.errors import INTERNAL_ERROR_DETAIL
 from .api.routes import tasks
 from .api.routes import live
+from .api.routes import gaming
 from .api.routes.admin import router as admin_router
 from .observability import (
     TRACE_HEADER,
@@ -84,6 +86,9 @@ def create_app(
         description="SKUBI CLIPPING backend with async job processing",
         version="0.2.0",
         lifespan=lifespan,
+        docs_url="/docs" if runtime_config.enable_api_docs else None,
+        redoc_url="/redoc" if runtime_config.enable_api_docs else None,
+        openapi_url="/openapi.json" if runtime_config.enable_api_docs else None,
     )
     app.state.queue_adapter = queue_adapter
     app.state.config = runtime_config
@@ -148,7 +153,7 @@ def create_app(
         return JSONResponse(
             status_code=exc.status_code,
             content=jsonable_encoder({"detail": exc.detail, "trace_id": trace_id}),
-            headers={TRACE_HEADER: trace_id},
+            headers={**(exc.headers or {}), TRACE_HEADER: trace_id},
         )
 
     @app.exception_handler(RequestValidationError)
@@ -174,7 +179,7 @@ def create_app(
         return JSONResponse(
             status_code=500,
             content={
-                "detail": "An internal server error occurred. Contact support with the trace ID.",
+                "detail": INTERNAL_ERROR_DETAIL,
                 "trace_id": trace_id,
             },
             headers={TRACE_HEADER: trace_id},
@@ -182,6 +187,7 @@ def create_app(
 
     app.include_router(tasks.router)
     app.include_router(live.router)
+    app.include_router(gaming.router)
     from .api.routes.clip_exports import router as clip_export_router
     from .api.routes.editor import router as editor_router
     app.include_router(clip_export_router)
@@ -209,13 +215,16 @@ def create_app(
     @app.get("/")
     def read_root():
         """Root endpoint."""
-        return {
+        payload = {
             "name": "SKUBI CLIPPING API",
             "version": "0.2.0",
             "status": "running",
             "docs": "/docs",
             "architecture": "job queue",
         }
+        if not runtime_config.enable_api_docs:
+            del payload["docs"]
+        return payload
 
     @app.get("/health")
     async def health_check():
@@ -245,11 +254,8 @@ def create_app(
             await pool.ping()
             return {"status": "healthy", "redis": "connected"}
         except Exception as e:
-            return {
-                "status": "unhealthy",
-                "redis": "disconnected",
-                "error": str(e),
-            }
+            logger.error("Redis health check failed: %s", e)
+            return {"status": "unhealthy", "redis": "disconnected"}
 
     @app.get("/health/worker")
     async def check_worker_health():

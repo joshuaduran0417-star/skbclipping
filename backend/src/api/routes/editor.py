@@ -5,15 +5,17 @@ import logging
 import math
 import json
 import re
+import shutil
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse
 from ...media_storage import MediaStorage, STORAGE_ERRORS, is_s3, media_work
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...database import get_db
+from ...rate_limit import charge, limit_user
 from ...editor_document import (
     EditDocument,
     RevisionConflict,
@@ -23,6 +25,7 @@ from ...editor_document import (
     save_document,
 )
 from ...services.editor_service import caption_looks, read_state, upgrade_document
+from ...editor_watermark import MAX_WATERMARK_BYTES, sanitize_watermark
 from ...services.task_service import TaskService
 from ...services.ai_edit_allowance_service import (
     AIEditAllowanceService, AIEditLimitExceeded, refund_ai_edit_usage,
@@ -75,7 +78,19 @@ async def get_editor(
     task_id: str, clip_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
     task, clip, directory = await owned_context(request, db, task_id, clip_id)
+    storage = MediaStorage()
+    user_watermark = await run_in_thread(
+        storage.restore_user_watermark, task["user_id"]
+    )
+    watermark_path = directory / "watermark.png"
+    if user_watermark.is_file() and (
+        not watermark_path.is_file()
+        or user_watermark.read_bytes() != watermark_path.read_bytes()
+    ):
+        shutil.copy2(user_watermark, watermark_path)
+        await run_in_thread(storage.save_editor, directory, blocking=False)
     state = await run_in_thread(read_state, directory)
+    state["hasWatermark"] = watermark_path.is_file()
     if state.get("status") == "ready":
         draft = state["draft"]
         placements = []
@@ -183,7 +198,14 @@ async def media(
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     _, directory = await context(request, db, task_id, clip_id)
-    if asset not in {"clean.mp4", "layout.mp4", "thumbnails.jpg"}:
+    if asset not in {
+        "clean.mp4",
+        "layout.mp4",
+        "speaker-pan.mp4",
+        "split-screen.mp4",
+        "thumbnails.jpg",
+        "watermark.png",
+    }:
         raise HTTPException(404, "Preview not ready")
     storage = MediaStorage()
     try:
@@ -197,12 +219,99 @@ async def media(
         raise HTTPException(404, "Preview not ready")
     return FileResponse(
         directory / asset,
-        media_type="video/mp4" if asset.endswith("mp4") else "image/jpeg",
+        media_type=(
+            "video/mp4"
+            if asset.endswith("mp4")
+            else "image/png"
+            if asset == "watermark.png"
+            else "image/jpeg"
+        ),
         headers={"Cache-Control": "private, no-cache"},
     )
 
 
-@router.post("/{task_id}/clips/{clip_id}/editor/exports", status_code=202)
+@router.post("/{task_id}/clips/{clip_id}/editor/watermark")
+async def upload_watermark(
+    task_id: str,
+    clip_id: str,
+    request: Request,
+    uploaded_file: UploadFile = File(..., alias="file"),
+    db: AsyncSession = Depends(get_db),
+):
+    task, _, directory = await owned_context(request, db, task_id, clip_id)
+    if not uploaded_file.filename:
+        raise HTTPException(400, "Choose a PNG logo to upload")
+    contents = await uploaded_file.read(MAX_WATERMARK_BYTES + 1)
+    try:
+        image = sanitize_watermark(contents)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+    storage = MediaStorage()
+    user_path = storage.user_watermark_path(task["user_id"])
+    clip_path = directory / "watermark.png"
+    for path in (user_path, clip_path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}")
+        try:
+            temporary.write_bytes(image)
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+    try:
+        await run_in_thread(storage.save_user_watermark, task["user_id"])
+        await run_in_thread(storage.save_editor, directory)
+    except STORAGE_ERRORS as exc:
+        logging.getLogger(__name__).exception("Could not save editor watermark")
+        raise HTTPException(503, "Logo storage is temporarily unavailable") from exc
+
+    asset_path = directory / "asset.json"
+    if asset_path.is_file():
+        metadata = json.loads(asset_path.read_text())
+        metadata["hasWatermark"] = True
+        atomic_json(asset_path, metadata)
+        try:
+            await run_in_thread(storage.save_editor, directory, metadata_only=True)
+        except STORAGE_ERRORS as exc:
+            logging.getLogger(__name__).exception(
+                "Could not sync editor watermark metadata"
+            )
+            raise HTTPException(
+                503, "Logo metadata could not be saved"
+            ) from exc
+    return {"hasWatermark": True}
+
+
+@router.delete("/{task_id}/clips/{clip_id}/editor/watermark")
+async def delete_watermark(
+    task_id: str, clip_id: str, request: Request, db: AsyncSession = Depends(get_db)
+):
+    task, _, directory = await owned_context(request, db, task_id, clip_id)
+    storage = MediaStorage()
+    try:
+        await run_in_thread(storage.delete_user_watermark, task["user_id"])
+        await run_in_thread(storage.delete_editor_file, directory, "watermark.png")
+    except STORAGE_ERRORS as exc:
+        logging.getLogger(__name__).exception("Could not remove editor watermark")
+        raise HTTPException(503, "Logo storage is temporarily unavailable") from exc
+    asset_path = directory / "asset.json"
+    if asset_path.is_file():
+        metadata = json.loads(asset_path.read_text())
+        metadata["hasWatermark"] = False
+        atomic_json(asset_path, metadata)
+        try:
+            await run_in_thread(storage.save_editor, directory, metadata_only=True)
+        except STORAGE_ERRORS as exc:
+            logging.getLogger(__name__).exception(
+                "Could not sync editor watermark metadata"
+            )
+            raise HTTPException(
+                503, "Logo metadata could not be saved"
+            ) from exc
+    return {"hasWatermark": False}
+
+
+@router.post("/{task_id}/clips/{clip_id}/editor/exports", status_code=202, dependencies=[Depends(limit_user("tasks"))])
 async def start_export(
     task_id: str, clip_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
@@ -323,7 +432,7 @@ async def export_file(
     )
 
 
-@router.post("/{task_id}/editor/combine", status_code=202)
+@router.post("/{task_id}/editor/combine", status_code=202, dependencies=[Depends(limit_user("tasks"))])
 @media_work
 async def combine(task_id: str, request: Request, db: AsyncSession = Depends(get_db)):
     service = TaskService(db)
@@ -423,7 +532,7 @@ def _require_broll():
         raise HTTPException(503, "Stock footage isn't configured on this server.")
 
 
-@router.get("/{task_id}/clips/{clip_id}/editor/broll/search")
+@router.get("/{task_id}/clips/{clip_id}/editor/broll/search", dependencies=[Depends(limit_user("ai"))])
 async def broll_search(
     task_id: str,
     clip_id: str,
@@ -448,7 +557,7 @@ async def broll_search(
     return {"results": results, "provider": "pexels"}
 
 
-@router.post("/{task_id}/clips/{clip_id}/editor/broll/suggest")
+@router.post("/{task_id}/clips/{clip_id}/editor/broll/suggest", dependencies=[Depends(limit_user("ai"))])
 async def broll_suggest(
     task_id: str, clip_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
@@ -491,7 +600,7 @@ async def broll_suggest(
     return {"broll": suggestions}
 
 
-@router.get("/{task_id}/clips/{clip_id}/editor/broll/footage/{video_id}/{size}")
+@router.get("/{task_id}/clips/{clip_id}/editor/broll/footage/{video_id}/{size}", dependencies=[Depends(limit_user("footage"))])
 async def broll_footage(
     task_id: str,
     clip_id: str,
@@ -513,7 +622,8 @@ async def broll_footage(
         raise HTTPException(404, "Clip not found")
     await db.close()
     path = await ensure_footage_file(
-        {"id": video_id, "width": int(match[1]), "height": int(match[2]), "fileUrl": None}
+        {"id": video_id, "width": int(match[1]), "height": int(match[2]), "fileUrl": None},
+        before_fetch=lambda: charge(request, "footage_fetch"),
     )
     if path is None:
         raise HTTPException(404, "Footage not found")
@@ -537,7 +647,7 @@ async def ai_edit_usage(
     return await AIEditAllowanceService(db).summary(task["user_id"])
 
 
-@router.post("/{task_id}/clips/{clip_id}/editor/ai", status_code=202)
+@router.post("/{task_id}/clips/{clip_id}/editor/ai", status_code=202, dependencies=[Depends(limit_user("ai"))])
 async def start_ai_edit(
     task_id: str, clip_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):

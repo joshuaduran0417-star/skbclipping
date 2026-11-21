@@ -1,4 +1,4 @@
-import { createProxyResponse, fetchBackend } from "./backend-api";
+import { buildBackendUrl, createProxyResponse, fetchBackend } from "./backend-api";
 
 const incomingHeaders = vi.hoisted(() => ({ current: new Headers() }));
 vi.mock("next/headers", () => ({ headers: async () => incomingHeaders.current }));
@@ -60,5 +60,30 @@ describe("client platform", () => {
     vi.stubGlobal("fetch", fetchMock);
     await fetchBackend("/tasks/workflows", { userId: "owner" });
     expect(fetchMock.mock.calls[0][1].headers["x-supoclip-client"]).toBe(forwarded);
+  });
+});
+
+describe("backend path safety", () => {
+  it.each(["/tasks/../x", "/tasks/%2e%2e/x", "/tasks/a%2Fb", "/tasks/a%5Cb", "/tasks/%zz"])(
+    "rejects unsafe paths %s",
+    (p) => {
+      expect(() => buildBackendUrl(p)).toThrow();
+    },
+  );
+
+  it.each(["/tasks/.\t./account", "/tasks/.\n./account", "/tasks/%2e\r%2e/account"])(
+    "rejects raw control characters inside a segment %j",
+    (p) => {
+      expect(() => buildBackendUrl(p)).toThrow("Unsafe backend path");
+    },
+  );
+
+  it.each([
+    "/tasks/",
+    "/tasks/abc/clips/zip",
+    "/tasks/x/editor/media/clean.mp4?range=1",
+    "/tasks/x?next=..%2Fa",
+  ])("accepts safe paths %s", (p) => {
+    expect(buildBackendUrl(p).endsWith(p)).toBe(true);
   });
 });

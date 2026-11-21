@@ -65,6 +65,7 @@ from .media.source_captions import (
 from .media.speaker_framing import (
     build_clip_speaker_turns,
 )
+from .gaming.layout import GamingLayoutConfig
 from .media.ffmpeg import (
     build_audio_output_args,
     NO_CHAPTERS,
@@ -280,6 +281,7 @@ def create_optimized_clip(
     output_offsets: Optional[List[float]] = None,
     point_labels: Optional[List[Dict[str, Any]]] = None,
     hook_style: str = "clean",
+    gaming_layout: Optional[GamingLayoutConfig] = None,
 ) -> bool:
     """Create clip with optional subtitles. output_format: 'vertical' (9:16) or 'original' (keep source size).
 
@@ -390,6 +392,8 @@ def create_optimized_clip(
             reframe_format = (
                 output_format if output_format in VALID_OUTPUT_FORMATS else "vertical"
             )
+            if gaming_layout is not None:
+                reframe_format = "vertical"
 
             # Output dimensions are known ahead of the render: vertical modes are
             # always 1080x1920, "original" keeps the (even) source size. Knowing
@@ -415,7 +419,14 @@ def create_optimized_clip(
             speaker_words: List[Dict[str, Any]] = []
             vertical_plan = None
             caption_y = None
-            if reframe_format == "vertical":
+            if gaming_layout is not None:
+                from .gaming.render import build_gaming_vertical_plan
+
+                video_filter, mode, caption_y = build_gaming_vertical_plan(
+                    source_clip_path, gaming_layout
+                )
+                vertical_plan = (video_filter, mode)
+            elif reframe_format == "vertical":
                 if get_config().speaker_framing:
                     try:
                         speaker_turns, speaker_words = build_clip_speaker_turns(

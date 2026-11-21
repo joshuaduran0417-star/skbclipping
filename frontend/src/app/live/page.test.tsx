@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import deLive from "../../../messages/de/live.json";
@@ -36,6 +36,7 @@ const session = {
   source_url: "https://www.twitch.tv/example",
   source_type: "twitch",
   source_title: "Example stream",
+  game_title: null,
   status: "recording",
   interval_seconds: 300,
   clips_per_interval: 2,
@@ -50,6 +51,8 @@ const session = {
 beforeEach(() => {
   navigation.params = {};
   navigation.push.mockReset();
+  session.output_format = "vertical";
+  session.game_title = null;
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url === "/api/caption-templates") {
@@ -76,9 +79,14 @@ afterEach(() => {
 it("has a stop label for every supported language", () => {
   for (const messages of [deLive, enLive, esLive, idLive, ptLive, zhLive]) {
     expect(messages.stop).toBeTruthy();
+    expect(messages.stoppingHint).toBeTruthy();
+    expect(messages.sessionErrorTitle).toBeTruthy();
     expect(messages.styleOptions).toBeTruthy();
     expect(messages.settingsMenuLabel).toBeTruthy();
     expect(messages.captionStyleLabel).toBeTruthy();
+    expect(messages.subtitleLanguageLabel).toBeTruthy();
+    expect(messages.subtitleLanguageHint).toBeTruthy();
+    expect(messages.subtitleLanguages.auto).toBeTruthy();
     expect(messages.hookStyleLabel).toBeTruthy();
     expect(messages.hookStyles.boxed).toBeTruthy();
     expect(messages.clipLengthChoices.long).toBeTruthy();
@@ -128,6 +136,7 @@ it("starts a live capture with the selected clip cadence", async () => {
         clip_length: "auto",
         output_format: "vertical",
         caption_template: "default",
+        subtitle_language: "auto",
         hook_style: "clean",
       }),
     }),
@@ -161,6 +170,41 @@ it("sends selected caption and hook styles when starting a live capture", async 
   });
 });
 
+it("selects a subtitle language in the subtitles category and sends it to Live", async () => {
+  render(<LivePage />);
+  fireEvent.click(await screen.findByRole("button", { name: "Live settings" }));
+  fireEvent.click(screen.getByRole("tab", { name: /^Subtitle style/ }));
+  const scrollIntoViewDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+    configurable: true,
+    value: vi.fn(),
+  });
+  try {
+    fireEvent.click(screen.getByRole("combobox", { name: "Subtitle language" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Español" }));
+  } finally {
+    if (scrollIntoViewDescriptor) {
+      Object.defineProperty(HTMLElement.prototype, "scrollIntoView", scrollIntoViewDescriptor);
+    } else {
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+    }
+  }
+  fireEvent.change(screen.getByRole("textbox", { name: "Live stream link" }), {
+    target: { value: "https://www.twitch.tv/example" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Start" }));
+
+  await waitFor(() => {
+    const request = vi.mocked(fetch).mock.calls.find(
+      ([input, init]) => String(input) === "/api/live/sessions" && init?.method === "POST",
+    );
+    expect(request).toBeDefined();
+    expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({
+      subtitle_language: "es",
+    });
+  });
+});
+
 it("previews and sends the selected framing format in Live", async () => {
   render(<LivePage />);
   fireEvent.click(await screen.findByRole("button", { name: "Live settings" }));
@@ -185,6 +229,38 @@ it("previews and sends the selected framing format in Live", async () => {
       output_format: "vertical_split",
     });
   });
+});
+
+it("offers exactly the five framing modes in Live", async () => {
+  render(<LivePage />);
+  fireEvent.click(await screen.findByRole("button", { name: "Live settings" }));
+  fireEvent.click(screen.getByRole("tab", { name: /^Framing/ }));
+
+  const radios = within(screen.getByRole("radiogroup", { name: "Framing" })).getAllByRole("radio");
+  expect(radios).toHaveLength(5);
+  ["Auto 9:16", "Full frame 9:16", "Speaker pan", "Split-screen", "Original"].forEach((label, index) => {
+    expect(radios[index].textContent?.startsWith(label)).toBe(true);
+  });
+  expect(screen.queryByRole("radio", { name: /Gaming/ })).toBeNull();
+});
+
+it("shows a legacy gaming session as Auto 9:16", async () => {
+  renderDetail({ ...session, output_format: "gaming", game_title: "Apex Legends" });
+
+  expect(await screen.findByText("Encuadre: Auto 9:16")).toBeInTheDocument();
+  expect(screen.queryByText(/Apex Legends/)).toBeNull();
+});
+
+it.each([
+  ["vertical", "Auto 9:16"],
+  ["vertical_fit", "Imagen completa 9:16"],
+  ["vertical_pan", "Paneo del hablante"],
+  ["vertical_split", "Pantalla dividida"],
+  ["original", "Original"],
+])("shows a saved %s session as %s", async (format, label) => {
+  renderDetail({ ...session, output_format: format });
+
+  expect(await screen.findByText("Encuadre: " + label)).toBeInTheDocument();
 });
 
 it("previews the selected hook title and subtitle styles in Live settings", async () => {
@@ -358,4 +434,78 @@ it("shows when recording started and updates elapsed time in real time", async (
   });
   expect(screen.getByTestId("live-player-timer")).toHaveTextContent("00:01:06");
   expect(screen.getByText("00:01:06", { selector: ".text-2xl" })).toBeInTheDocument();
+});
+
+const STARTED_AT = new Date("2026-11-11T11:00:00.000Z");
+
+function renderDetail(detail: Record<string, unknown>) {
+  navigation.params = { sessionId: "session-1" };
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    if (String(input) === "/api/live/sessions") {
+      return Response.json({ sessions: [detail] });
+    }
+    return Response.json(detail);
+  }));
+  render(
+    <NextIntlClientProvider locale="es" messages={{ live: esLive, home: esHome }}>
+      <LiveDashboard sessionId="session-1" />
+    </NextIntlClientProvider>,
+  );
+}
+
+async function flush() {
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
+it("freezes the recorded time while a live is stopping", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(STARTED_AT.getTime() + 101 * 3600 * 1000));
+  renderDetail({ ...session, status: "stopping", started_at: STARTED_AT.toISOString(), ended_at: null, captured_seconds: 1800 });
+  await flush();
+
+  expect(screen.getByTestId("live-player-timer")).toHaveTextContent("00:30:00");
+  expect(screen.getByText("00:30:00", { selector: ".text-2xl" })).toBeInTheDocument();
+  act(() => {
+    vi.advanceTimersByTime(5000);
+  });
+  expect(screen.getByTestId("live-player-timer")).toHaveTextContent("00:30:00");
+  expect(screen.getByText("00:30:00", { selector: ".text-2xl" })).toBeInTheDocument();
+});
+
+it("uses ended_at for a stopping live when present", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(STARTED_AT.getTime() + 101 * 3600 * 1000));
+  renderDetail({
+    ...session,
+    status: "stopping",
+    started_at: STARTED_AT.toISOString(),
+    ended_at: new Date(STARTED_AT.getTime() + 3600 * 1000).toISOString(),
+    captured_seconds: 1800,
+  });
+  await flush();
+
+  expect(screen.getByTestId("live-player-timer")).toHaveTextContent("01:00:00");
+  expect(screen.getByText("01:00:00", { selector: ".text-2xl" })).toBeInTheDocument();
+});
+
+it("shows a disabled stopping state with an explanation", async () => {
+  renderDetail({ ...session, status: "stopping", started_at: STARTED_AT.toISOString(), ended_at: null });
+
+  const button = await screen.findByRole("button", { name: "Deteniendo…" });
+  expect(button).toBeDisabled();
+  expect(screen.getByTestId("live-stopping-hint")).toHaveTextContent(esLive.stoppingHint);
+});
+
+it("shows the session error message when a live closes with an error", async () => {
+  const message = "The live capture stopped unexpectedly and was closed automatically.";
+  renderDetail({ ...session, status: "error", started_at: STARTED_AT.toISOString(), error_message: message });
+
+  const alert = await screen.findByTestId("live-session-error");
+  expect(alert).toHaveTextContent(esLive.sessionErrorTitle);
+  expect(alert).toHaveTextContent(message);
+  expect(screen.queryByRole("button", { name: "Detener" })).toBeNull();
 });

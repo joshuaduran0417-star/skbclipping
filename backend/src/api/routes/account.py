@@ -9,7 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...auth_headers import get_authenticated_user_id
 from ...config import get_config
+from ...rate_limit import limit_user
 from ...database import get_db
+from ..errors import EMAIL_UNAVAILABLE_DETAIL
 from ...models import User
 from ...services.affiliate_email_service import AffiliateEmailService
 from ...services.password_reset_email_service import PasswordResetEmailService
@@ -31,7 +33,7 @@ class EmailLinkRequest(BaseModel):
         return value
 
 
-@router.post("/password-reset-email")
+@router.post("/password-reset-email", dependencies=[Depends(limit_user("password_reset"))])
 async def send_password_reset_email(
     body: EmailLinkRequest,
     request: Request,
@@ -55,7 +57,10 @@ async def send_password_reset_email(
     try:
         email_result = await service.send_reset_email(user, body.url)
     except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        logger.exception("Email delivery unavailable")
+        raise HTTPException(
+            status_code=503, detail=EMAIL_UNAVAILABLE_DETAIL
+        ) from exc
     except Exception as exc:
         logger.exception("Failed to send password reset email for user %s", user_id)
         raise HTTPException(
@@ -65,7 +70,7 @@ async def send_password_reset_email(
     return {"status": "ok", "provider": "ses", "email": email_result}
 
 
-@router.post("/verification-email")
+@router.post("/verification-email", dependencies=[Depends(limit_user("verification"))])
 async def send_verification_email(
     body: EmailLinkRequest,
     request: Request,
@@ -84,7 +89,10 @@ async def send_verification_email(
     try:
         await VerificationEmailService(config).send_verification_email(user, body.url)
     except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        logger.exception("Email delivery unavailable")
+        raise HTTPException(
+            status_code=503, detail=EMAIL_UNAVAILABLE_DETAIL
+        ) from exc
     except Exception as exc:
         logger.exception("Failed to send verification email for user %s", user_id)
         raise HTTPException(status_code=502, detail="Failed to send verification email") from exc
@@ -102,7 +110,7 @@ class AffiliateEmailRequest(BaseModel):
     decline_reason: Optional[str] = Field(default=None, max_length=1000)
 
 
-@router.post("/affiliate-email")
+@router.post("/affiliate-email", dependencies=[Depends(limit_user("email"))])
 async def send_affiliate_email(
     body: AffiliateEmailRequest,
     request: Request,
@@ -137,7 +145,10 @@ async def send_affiliate_email(
     except HTTPException:
         raise
     except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        logger.exception("Email delivery unavailable")
+        raise HTTPException(
+            status_code=503, detail=EMAIL_UNAVAILABLE_DETAIL
+        ) from exc
     except Exception as exc:
         logger.exception("Failed to send affiliate %s email for user %s", body.event, user_id)
         raise HTTPException(status_code=502, detail="Failed to send affiliate email") from exc

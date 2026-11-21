@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AdminUserToggle } from "@/components/admin/admin-user-toggle";
+import { AdminDeleteUserButton } from "@/components/admin/admin-delete-user-button";
 import { LegacyHdToggle } from "@/components/admin/legacy-hd-toggle";
 import { useAdminUserPresence } from "@/components/admin/admin-presence-provider";
 import { notifyBillingSummaryChanged } from "@/hooks/use-billing-summary";
@@ -211,6 +212,7 @@ export function AdminUserCard({
             <Button className="w-full" variant="outline" onClick={saveChanges} disabled={isSaving || !hasChanges}>
               {isSaving ? t("savingDots") : t("users.saveChanges")}
             </Button>
+            {!isCurrentUser && <AdminDeleteUserButton userId={user.id} email={user.email} />}
           </div>
           {error && <p role="alert" className="mt-2 break-words text-xs text-red-600">{error}</p>}
         </section>

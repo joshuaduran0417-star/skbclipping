@@ -125,3 +125,45 @@ it("keeps a changed email pending until the new address is verified", async () =
   ) as { email: string } | undefined;
   expect(updatedUser?.email).toBe(email);
 });
+
+it("treats a backend 429 as a silent success without logging the address", async () => {
+  state.send.mockResolvedValue(new Response("{}", { status: 429 }));
+  const spy = vi.spyOn(console, "warn").mockImplementation(() => {});
+  await expect(auth.options.emailVerification!.sendVerificationEmail!({
+    user: { id: "user-1", email: "limited@example.com", name: "Grace", emailVerified: false, createdAt: new Date(), updatedAt: new Date() },
+    url: "https://example.com/api/auth/verify-email?token=secret-token",
+    token: "secret-token",
+  })).resolves.toBeUndefined();
+  expect(spy).toHaveBeenCalledTimes(1);
+  const logged = JSON.stringify(spy.mock.calls);
+  expect(logged).not.toContain("limited@example.com");
+  expect(logged).not.toContain("secret-token");
+  expect(logged).not.toContain("https://");
+  spy.mockRestore();
+});
+
+it("caps password reset and verification email requests per IP", () => {
+  expect(auth.options.rateLimit?.customRules).toEqual({
+    "/request-password-reset": { window: 900, max: 3 },
+    "/send-verification-email": { window: 900, max: 3 },
+  });
+});
+
+it("treats the backend rate limiter 503 as a silent success without logging the address", async () => {
+  const send = () => auth.options.emailVerification!.sendVerificationEmail!({
+    user: { id: "user-1", email: "limited@example.com", name: "Grace", emailVerified: false, createdAt: new Date(), updatedAt: new Date() },
+    url: "https://example.com/api/auth/verify-email?token=secret-token",
+    token: "secret-token",
+  });
+  state.send.mockResolvedValue(new Response(JSON.stringify({ detail: "This action is temporarily unavailable. Try again in a minute.", trace_id: "t" }), { status: 503 }));
+  const spy = vi.spyOn(console, "warn").mockImplementation(() => {});
+  await expect(send()).resolves.toBeUndefined();
+  expect(spy).toHaveBeenCalledTimes(1);
+  const logged = JSON.stringify(spy.mock.calls);
+  expect(logged).not.toContain("limited@example.com");
+  expect(logged).not.toContain("secret-token");
+  expect(logged).not.toContain("https://");
+  spy.mockRestore();
+  state.send.mockResolvedValue(new Response(JSON.stringify({ detail: "Email delivery is temporarily unavailable. Contact support with the trace ID." }), { status: 503 }));
+  await expect(send()).rejects.toThrow("Verification email delivery failed (503)");
+});

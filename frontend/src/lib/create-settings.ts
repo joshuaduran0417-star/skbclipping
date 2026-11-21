@@ -31,6 +31,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isCreateOutputFormat(value: unknown): value is (typeof OUTPUT_FORMATS)[number] {
+  return typeof value === "string" && (OUTPUT_FORMATS as readonly string[]).includes(value);
+}
+
+/** Reads a stored or received framing mode; anything that is not one of the current modes reads as Auto 9:16. */
+export function normalizeOutputFormat(value: unknown): OutputFormat {
+  return isCreateOutputFormat(value) ? value : "vertical";
+}
+
 /** Keeps only what is well formed: stored data can be older than this code, and the body of a request can be anything. */
 export function parseCreateSettings(value: unknown): CreateSettings {
   if (!isRecord(value)) return {};
@@ -39,7 +48,7 @@ export function parseCreateSettings(value: unknown): CreateSettings {
   if (typeof value.captionTemplate === "string" && value.captionTemplate && value.captionTemplate.length <= 64) parsed.captionTemplate = value.captionTemplate;
   if (HOOK_TITLE_STYLES.includes(value.hookStyle as HookTitleStyle)) parsed.hookStyle = value.hookStyle as HookTitleStyle;
   if (typeof value.addSubtitles === "boolean") parsed.addSubtitles = value.addSubtitles;
-  if (OUTPUT_FORMATS.includes(value.outputFormat as OutputFormat)) parsed.outputFormat = value.outputFormat as OutputFormat;
+  if (isCreateOutputFormat(value.outputFormat)) parsed.outputFormat = value.outputFormat;
   if (typeof value.includeBroll === "boolean") parsed.includeBroll = value.includeBroll;
   if (typeof value.cutLongPauses === "boolean") parsed.cutLongPauses = value.cutLongPauses;
   if (typeof value.pauseThresholdMs === "number" && Number.isInteger(value.pauseThresholdMs) && value.pauseThresholdMs >= 250 && value.pauseThresholdMs <= 3000) parsed.pauseThresholdMs = value.pauseThresholdMs;

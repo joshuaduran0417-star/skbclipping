@@ -8,7 +8,8 @@ from unittest.mock import AsyncMock
 import pytest
 
 from src.config import Config
-from src.ai import TRANSCRIPT_ANALYSIS_CACHE_VERSION
+from src.ai import AIQuotaExhausted, TRANSCRIPT_ANALYSIS_CACHE_VERSION
+from src.gaming.layout import GamingLayoutConfig, Rect
 from src.services import task_service as task_service_module
 from src.services.task_service import TaskService
 
@@ -75,6 +76,7 @@ def build_task_service() -> TaskService:
     service._processing_transaction = lambda _task_id: nullcontext()
     service._task_run_guard = lambda _task_id: nullcontext()
     service.task_repo.get_task_by_id = AsyncMock(return_value={"status": "queued"})
+    service.task_repo.load_source_metadata = AsyncMock(return_value={})
     service.cache_repo.get_cache = AsyncMock(return_value=None)
     service.cache_repo.upsert_cache = AsyncMock()
     service.checkpoint_repo.get = AsyncMock(return_value={})
@@ -262,6 +264,104 @@ async def test_process_task_uses_scale_youtube_duration_allowance(monkeypatch):
         ]
         == 10800
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("subtitle_language", "expected_language"), [("es", "es"), ("auto", "")])
+async def test_process_task_passes_live_subtitle_language_to_pipeline(
+    subtitle_language, expected_language
+):
+    service = build_task_service()
+    service.task_repo.load_source_metadata = AsyncMock(
+        return_value={"subtitle_language": subtitle_language}
+    )
+
+    await service.process_task(
+        task_id="task-1",
+        url="upload://live-segment.mp4",
+        source_type="video_url",
+    )
+
+    assert (
+        service.video_service.process_video_complete.await_args.kwargs[
+            "transcription_language"
+        ]
+        == expected_language
+    )
+
+
+@pytest.mark.asyncio
+async def test_process_task_passes_saved_gaming_layout_only_to_gaming_clips():
+    service = build_task_service()
+    config = GamingLayoutConfig(
+        camera_rect=Rect(x=0.1, y=0.05, width=0.3, height=0.25),
+        gameplay_rect=Rect(x=0.05, y=0.4, width=0.9, height=0.55),
+    )
+    service.task_repo.load_source_metadata = AsyncMock(
+        return_value={"gaming_layout": config.model_dump(mode="json")}
+    )
+
+    await service.process_task(
+        task_id="task-1",
+        url="upload://gameplay.mp4",
+        source_type="upload",
+    )
+
+    assert service.video_service.create_single_clip.await_args.kwargs["gaming_layout"] == config
+    assert service.video_service.process_video_complete.await_args.kwargs["output_format"] == "vertical"
+    assert service.video_service.process_video_complete.await_args.kwargs["gaming_mode"] is True
+    assert all(
+        call.kwargs.get("analysis_json") is None
+        for call in service.cache_repo.upsert_cache.await_args_list
+    )
+
+
+@pytest.mark.asyncio
+async def test_process_task_fails_loudly_on_invalid_saved_gaming_layout():
+    service = build_task_service()
+    service.task_repo.load_source_metadata = AsyncMock(
+        return_value={"gaming_layout": {"camera_rect": "invalid"}}
+    )
+
+    with pytest.raises(ValueError, match="saved Gaming layout is invalid"):
+        await service.process_task(
+            task_id="task-1",
+            url="upload://gameplay.mp4",
+            source_type="upload",
+        )
+
+    service.video_service.process_video_complete.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("saved", "job_arg", "expected"),
+    [
+        ("vertical_split", "original", "vertical_split"),
+        ("gaming", "gaming", "vertical"),
+    ],
+)
+async def test_process_task_uses_saved_live_format_for_rendering(
+    saved, job_arg, expected
+):
+    service = build_task_service()
+    service.task_repo.load_source_metadata = AsyncMock(
+        return_value={
+            "live_session_id": "live-1",
+            "output_format": saved,
+        }
+    )
+
+    await service.process_task(
+        task_id="task-1",
+        url="upload://live-segment.mp4",
+        source_type="video_url",
+        output_format=job_arg,
+    )
+
+    assert service.video_service.process_video_complete.await_args.kwargs[
+        "output_format"
+    ] == expected
 
 
 @pytest.mark.asyncio
@@ -811,7 +911,9 @@ async def test_task_applies_the_same_length_to_selection_cache_and_render(preset
         task_id="task-1", url="upload://source.mp4", source_type="upload", clip_length=preset,
     )
     assert service.video_service.process_video_complete.await_args.kwargs["clip_length"] == preset
+    assert "gaming_mode" not in service.video_service.process_video_complete.await_args.kwargs
     assert service.video_service.create_single_clip.await_args.kwargs["max_clip_seconds"] == cap
+    assert service.video_service.create_single_clip.await_args.kwargs["gaming_layout"] is None
     source_key = TaskService._build_cache_key("upload://source.mp4", "upload", "fast")
     analysis_key = TaskService._build_analysis_cache_key(source_key, preset)
     assert [call.args[1] for call in service.cache_repo.get_cache.await_args_list] == [
@@ -887,6 +989,28 @@ async def test_geo_restriction_has_specific_task_error_and_actionable_message(mo
     assert service.task_repo.update_task_runtime_metadata.await_args.kwargs["error_code"] == "youtube_geo_restricted"
     assert service.task_repo.update_task_status.await_args.kwargs["progress_message"] == str(YouTubeGeoRestrictedError())
     assert progress.await_args.args == (0, str(YouTubeGeoRestrictedError()), "error")
+
+
+@pytest.mark.asyncio
+async def test_task_service_records_ai_quota_exhausted():
+    service = build_task_service()
+    error = AIQuotaExhausted()
+    service.video_service.process_video_complete.side_effect = error
+
+    with pytest.raises(AIQuotaExhausted) as caught:
+        await service.process_task(
+            task_id="task-1",
+            url="upload://source.mp4",
+            source_type="upload",
+        )
+
+    assert caught.value is error
+    assert service.task_repo.update_task_runtime_metadata.await_args.kwargs[
+        "error_code"
+    ] == "ai_quota_exhausted"
+    assert service.task_repo.update_task_status.await_args.kwargs[
+        "progress_message"
+    ] == str(error)
 
 
 @pytest.mark.parametrize(

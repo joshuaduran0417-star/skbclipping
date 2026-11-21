@@ -1,6 +1,8 @@
 """Feature flag evaluation, platform detection and caching (no database)."""
 
+import re
 from contextlib import asynccontextmanager
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -147,12 +149,43 @@ async def test_missing_row_or_unreadable_table_uses_the_defaults():
 
 
 @pytest.mark.asyncio
+async def test_gaming_defaults_to_off_with_the_admin_bypass():
+    assert feature_flags.DEFAULT_FLAGS["gaming"] == FeatureFlag("gaming", False, False, True)
+    db = FakeDb(fail=True, admins={"boss"})
+    assert await feature_flags.is_enabled(db, "gaming", platform="web", user_id="u") is False
+    assert await feature_flags.is_enabled(db, "gaming", platform="web", user_id="boss") is True
+
+
+def test_migrations_survive_the_split_semicolon_runner():
+    # database.py applies each migration with sql.split(";") without quote awareness:
+    # a semicolon inside a literal would cut a statement in half and break startup.
+    migrations = Path(__file__).resolve().parents[3] / "backend/src/migrations/sql"
+    files = sorted(migrations.glob("*.sql"))
+    assert files
+    for path in files:
+        # Line comments may hold apostrophes ("Prisma's"); they never reach the runner's parser issue.
+        sql = re.sub(r"--[^\n]*", "", path.read_text())
+        for statement in sql.split(";"):
+            assert statement.count("'") % 2 == 0, f"{path.name}: odd quote count in {statement.strip()[:80]!r}"
+
+
+def test_gaming_seed_matches_in_migration_and_init_sql():
+    root = Path(__file__).resolve().parents[3]
+    seed = re.compile(r"VALUES\s*\(\s*'gaming',\s*'[^']+',\s*false,\s*false,\s*true\s*\)")
+    migration = (root / "backend/src/migrations/sql/20261119_0002_gaming_flag.sql").read_text()
+    init_sql = (root / "init.sql").read_text()
+    assert seed.search(migration)
+    assert seed.search(init_sql)
+    assert "ON CONFLICT (key) DO NOTHING" in migration
+
+
+@pytest.mark.asyncio
 async def test_evaluated_flags_looks_up_the_user_once():
     db = FakeDb(
         [workflows_row(), {"key": "other", "web_enabled": False, "ios_enabled": False, "admins_bypass": True, "description": ""}],
         admins={"boss"},
     )
-    assert await feature_flags.evaluated_flags(db, platform="web", user_id="boss") == {"other": True, "tiktok_publishing": False, "workflows": True}
+    assert await feature_flags.evaluated_flags(db, platform="web", user_id="boss") == {"gaming": True, "other": True, "tiktok_publishing": False, "workflows": True}
     assert db.user_reads == 1
 
 

@@ -1,3 +1,6 @@
+import logging
+import urllib.parse
+
 import pytest
 import requests
 
@@ -257,8 +260,9 @@ def test_fetch_video_info_with_youtube_data_api_normalizes_response(monkeypatch)
     config.youtube_data_api_key = "youtube-key"
     config.google_api_key = "google-key"
 
-    def fake_get(url, params=None, timeout=None):
-        assert params["key"] == "youtube-key"
+    def fake_get(url, params=None, headers=None, timeout=None):
+        assert headers["X-Goog-Api-Key"] == "youtube-key"
+        assert "key" not in params
         assert params["id"] == "abcdefghijk"
         assert params["part"] == "snippet,contentDetails,statistics"
         assert "fields" in params
@@ -319,8 +323,9 @@ def test_fetch_video_info_with_youtube_data_api_falls_back_to_google_key(monkeyp
 
     captured = {}
 
-    def fake_get(_url, params=None, timeout=None):
-        captured["key"] = params["key"]
+    def fake_get(_url, params=None, headers=None, timeout=None):
+        assert "key" not in params
+        captured["key"] = headers["X-Goog-Api-Key"]
         return FakeResponse(
             {
                 "items": [
@@ -441,7 +446,7 @@ def test_get_youtube_video_info_falls_back_when_data_api_returns_empty_items(mon
     config.youtube_metadata_provider = YOUTUBE_METADATA_PROVIDER_DATA_API
     config.youtube_data_api_key = "youtube-key"
 
-    def fake_get(_url, params=None, timeout=None):
+    def fake_get(_url, params=None, headers=None, timeout=None):
         return FakeResponse({"items": []})
 
     set_config_override(config)
@@ -464,7 +469,7 @@ def test_get_youtube_video_info_falls_back_when_data_api_http_errors(monkeypatch
     config.youtube_metadata_provider = YOUTUBE_METADATA_PROVIDER_DATA_API
     config.youtube_data_api_key = "youtube-key"
 
-    def fake_get(_url, params=None, timeout=None):
+    def fake_get(_url, params=None, headers=None, timeout=None):
         return FakeResponse({}, status_code=500)
 
     set_config_override(config)
@@ -725,5 +730,75 @@ def test_proxy_adoption_removes_owned_directory_and_keeps_sidecar(tmp_path, monk
         assert saved.read_bytes() == b"video"
         assert json.loads(saved.with_suffix(".transcript_cache.json").read_text()) == words
         assert not stage.exists()
+    finally:
+        set_config_override(None)
+
+
+def test_data_api_http_error_does_not_log_api_key(monkeypatch, caplog):
+    config = Config()
+    config.youtube_metadata_provider = YOUTUBE_METADATA_PROVIDER_DATA_API
+    config.youtube_data_api_key = "SECRET123"
+    seen = {}
+
+    def fake_get(_url, params=None, headers=None, timeout=None):
+        seen["params"] = params
+        seen["headers"] = headers
+        raise requests.HTTPError(
+            "500 Server Error: x for url: "
+            "https://www.googleapis.com/youtube/v3/videos?id=x&key=SECRET123"
+        )
+
+    set_config_override(config)
+    try:
+        monkeypatch.setattr("src.youtube_utils.requests.get", fake_get)
+        monkeypatch.setattr(
+            "src.youtube_utils._fetch_video_info_with_ytdlp",
+            lambda _url: {"title": "Fallback yt-dlp"},
+        )
+
+        with caplog.at_level(logging.DEBUG):
+            result = get_youtube_video_info(
+                "https://www.youtube.com/watch?v=abcdefghijk"
+            )
+
+        assert "SECRET123" not in caplog.text
+        assert seen["headers"]["X-Goog-Api-Key"] == "SECRET123"
+        assert "key" not in seen["params"]
+        assert result == {"title": "Fallback yt-dlp"}
+    finally:
+        set_config_override(None)
+
+
+def test_data_api_connection_error_does_not_log_api_key(monkeypatch, caplog):
+    config = Config()
+    config.youtube_metadata_provider = YOUTUBE_METADATA_PROVIDER_DATA_API
+    config.youtube_data_api_key = "SECRET123"
+    seen = {}
+
+    def fake_get(_url, params=None, headers=None, timeout=None):
+        seen["params"] = params
+        seen["headers"] = headers
+        raise requests.ConnectionError(
+            "HTTPSConnectionPool(host='www.googleapis.com', port=443): "
+            "Max retries exceeded with url: "
+            f"/youtube/v3/videos?{urllib.parse.urlencode(params)}"
+        )
+
+    def failing_ytdlp(*_args, **_kwargs):
+        raise ValueError("boom")
+
+    set_config_override(config)
+    try:
+        monkeypatch.setattr("src.youtube_utils.requests.get", fake_get)
+        monkeypatch.setattr(
+            "src.youtube_utils._fetch_video_info_with_ytdlp", failing_ytdlp
+        )
+
+        with caplog.at_level(logging.DEBUG):
+            get_youtube_video_info("https://www.youtube.com/watch?v=abcdefghijk")
+
+        assert "SECRET123" not in caplog.text
+        assert seen["headers"]["X-Goog-Api-Key"] == "SECRET123"
+        assert "key" not in seen["params"]
     finally:
         set_config_override(None)

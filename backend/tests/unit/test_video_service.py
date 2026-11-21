@@ -78,8 +78,35 @@ async def test_whisper_beam_size_tracks_processing_mode(
 
 
 @pytest.mark.asyncio
+async def test_generate_transcript_passes_an_explicit_live_language(monkeypatch, tmp_path):
+    config = SimpleNamespace(transcription_provider="whisper")
+    run_in_thread = AsyncMock(return_value="transcript")
+    monkeypatch.setattr(video_service_module, "get_config", lambda: config)
+    monkeypatch.setattr(video_service_module, "run_in_thread", run_in_thread)
+
+    await VideoService.generate_transcript(
+        tmp_path / "source.mp4",
+        processing_mode="balanced",
+        transcription_language="es",
+    )
+
+    run_in_thread.assert_awaited_once_with(
+        get_video_transcript,
+        tmp_path / "source.mp4",
+        "best",
+        None,
+        whisper_beam_size=3,
+        transcription_language="es",
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "output_format",
+    ["vertical", "vertical_fit", "vertical_pan", "vertical_split", "original", "gaming"],
+)
 async def test_process_video_complete_uses_fallback_when_ai_selects_no_segments(
-    monkeypatch, tmp_path
+    monkeypatch, tmp_path, output_format
 ):
     video_path = tmp_path / "source.mp4"
     video_path.write_bytes(b"placeholder")
@@ -143,6 +170,7 @@ async def test_process_video_complete_uses_fallback_when_ai_selects_no_segments(
         url="upload://source.mp4",
         source_type="video_url",
         processing_mode="fast",
+        output_format=output_format,
     )
 
     assert result["segments_to_render"] == [
@@ -166,6 +194,43 @@ async def test_process_video_complete_uses_fallback_when_ai_selects_no_segments(
     ]
     analysis = json.loads(result["analysis_json"])
     assert analysis["most_relevant_segments"] == result["segments_to_render"]
+
+
+def test_gaming_activity_segments_helper_is_kept():
+    assert VideoService._build_gaming_activity_segments(
+        42.0, ([0.5], [0.5]), "auto", 4
+    ) == [
+        {
+            "start_time": "00:00",
+            "end_time": "00:25",
+            "text": "",
+            "relevance_score": 0.4,
+            "reasoning": "Potential gameplay highlight near a audio and visual activity peak. This signal does not identify a specific in-game event.",
+            "virality_score": 0,
+            "hook_score": 0,
+            "engagement_score": 0,
+            "value_score": 0,
+            "shareability_score": 0,
+            "hook_type": "activity_peak",
+            "hook_title": None,
+        }
+    ]
+
+
+def test_gaming_activity_candidates_only_fill_non_overlapping_reserve_slots():
+    ai_segment = {"start_time": "00:00", "end_time": "00:30", "reasoning": "AI"}
+    ai_reserve = {"start_time": "02:00", "end_time": "02:30", "reasoning": "AI reserve"}
+    activity_segments = [
+        {"start_time": "00:10", "end_time": "00:35", "reasoning": "overlap"},
+        {"start_time": "00:40", "end_time": "01:05", "reasoning": "activity"},
+        {"start_time": "01:10", "end_time": "01:30", "reasoning": "duplicate"},
+    ]
+
+    merged = VideoService._append_gaming_activity_candidates(
+        [ai_segment, ai_reserve], activity_segments, clip_limit=1
+    )
+
+    assert merged == [ai_segment, ai_reserve, activity_segments[1]]
 
 
 def test_fallback_segment_caps_to_video_duration():

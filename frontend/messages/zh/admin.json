@@ -73,6 +73,7 @@
     "joined": "{email} · 加入于 {date}",
     "activeTime": "活跃会话：{duration}",
     "offline": "离线",
+    "presenceUnavailable": "会话时长暂时不可用，系统将在后台自动重试。",
     "minutesUsed": "本月已使用 {minutes} 分钟视频",
     "taskCount": "{count} 个任务",
     "viewTasks": "查看 {email} 的任务",
@@ -97,7 +98,27 @@
     "saveChanges": "保存更改",
     "planUpdateFailed": "无法更新方案",
     "externalSubscriptionActive": "有效的 Stripe 或 App Store 订阅必须由对应服务管理。",
-    "planExpires": "管理员方案有效至 {date}"
+    "planExpires": "管理员方案有效至 {date}",
+    "delete": {
+      "action": "删除账户",
+      "dialogTitle": "删除 {email}?",
+      "dialogBody": "这将永久删除该账户及其所有任务、剪辑和社交连接,取消其 Stripe 订阅,并停止其正在运行的作业和直播。此操作无法撤销。",
+      "appStoreNote": "如果该用户通过 App Store 付费,订阅将保持有效:只有用户本人可以在 Apple 设置中取消。",
+      "confirmLabel": "输入 {email} 以确认",
+      "confirm": "永久删除",
+      "deleting": "正在删除...",
+      "deleted": "{email} 已被删除",
+      "appStoreWarning": "{email} 已被删除,但其 App Store 订阅仍然有效。只有用户本人可以在 Apple 设置中取消。",
+      "errors": {
+        "CANNOT_DELETE_SELF": "你不能在此处删除自己的账户。",
+        "EMAIL_MISMATCH": "你输入的邮箱与此账户不匹配。",
+        "USER_NOT_FOUND": "该用户已不存在。请刷新页面。",
+        "LAST_ADMIN": "你不能删除最后一位管理员。",
+        "STRIPE_CANCEL_FAILED": "无法取消 Stripe 订阅,因此账户未被删除。请重试。",
+        "FORBIDDEN": "你没有删除账户的权限。",
+        "generic": "删除账户失败。"
+      }
+    }
   },
   "explorer": {
     "title": "用户任务",
@@ -177,5 +198,27 @@
     "empty": "暂无功能开关。",
     "toggle": "{platform} 上的 {flag}",
     "updateFailed": "无法更新开关"
+  },
+  "maintenance": {
+    "title": "维护管理",
+    "description": "可暂时对普通用户关闭单个区域或整个网站。管理员仍可访问。",
+    "global": "整个网站",
+    "globalDescription": "对非管理员关闭所有网站页面。",
+    "sectionDescription": "对用户暂时关闭{section}。",
+    "environmentOverride": "服务器环境中的 MAINTENANCE_MODE 已启用，无法在此关闭。",
+    "toggle": "{section}维护开关",
+    "updateFailed": "无法更新维护设置",
+    "loadFailed": "无法加载维护控制项。请应用 site_maintenance 数据库迁移，然后重新加载此页面。",
+    "sections": {
+      "create": "创建",
+      "live": "直播",
+      "library": "媒体库",
+      "social": "社交媒体",
+      "analytics": "分析",
+      "agents": "智能体",
+      "api": "API 设置",
+      "settings": "设置",
+      "editor": "编辑器"
+    }
   }
 }

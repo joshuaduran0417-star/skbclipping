@@ -1,5 +1,17 @@
 {
   "clipLabel": "Clip {order}",
+  "hub": {
+    "title": "Editor",
+    "description": "Pilih generasi yang selesai untuk mengedit klipnya.",
+    "signInDescription": "Masuk untuk membuka klip di editor.",
+    "signIn": "Masuk",
+    "readyTitle": "Generasi siap diedit",
+    "emptyTitle": "Belum ada klip yang siap",
+    "emptyDescription": "Setelah generasi selesai, pilih di sini untuk membuka klipnya di editor.",
+    "library": "Buka pustaka",
+    "open": "Buka editor",
+    "clipCount": "{count, plural, one {# klip} other {# klip}}"
+  },
   "editPage": {
     "processing": "Clip-mu masih diproses",
     "empty": "Belum ada clip untuk diedit",
@@ -42,6 +54,7 @@
   "tabs": {
     "captions": "Caption",
     "framing": "Framing",
+    "watermark": "Logo",
     "broll": "B-roll",
     "audio": "Audio",
     "effects": "Efek"
@@ -115,6 +128,15 @@
   "framing": {
     "title": "Framing",
     "description": "Seret video di pratinjau agar subjek tetap fokus.",
+    "preset": "Framing pilihan",
+    "presets": {
+      "auto9": "Auto 9:16",
+      "fullImage": "Gambar penuh",
+      "speakerPan": "Geser mengikuti pembicara",
+      "splitScreen": "Layar terbagi",
+      "original": "Asli"
+    },
+    "detectedOptions": "Geser pembicara dan layar terbagi tersedia jika pembicara yang sesuai terdeteksi.",
     "aspect": "Rasio aspek",
     "sourceRatio": "Sumber",
     "aspects": {
@@ -133,6 +155,33 @@
     "landscapeHint": "Klip ini berisi detail yang melebar. Versi lanskap menjaga detail tetap terbaca tanpa memotong konten.",
     "useLandscape": "Gunakan versi lanskap",
     "autoLayout": "Tata letak hasil pembuatan"
+  },
+  "watermark": {
+    "title": "Tanda air",
+    "description": "Logo kamu di atas video.",
+    "upload": "Unggah logo",
+    "change": "Ganti logo",
+    "remove": "Hapus logo",
+    "logoPreview": "Pratinjau logo",
+    "fileHint": "PNG transparan paling cocok. Maksimal 3 MB. Tersimpan untuk klip berikutnya.",
+    "invalidFile": "Unggah file PNG berukuran maksimal 3 MB.",
+    "uploadFailed": "Logo tidak dapat diunggah.",
+    "uploaded": "Logo tersimpan",
+    "removeFailed": "Logo tidak dapat dihapus.",
+    "removed": "Logo dihapus",
+    "useInClip": "Pasang logo di klip ini",
+    "positionTitle": "Posisi",
+    "positions": {
+      "top-left": "Kiri atas",
+      "top-center": "Atas",
+      "top-right": "Kanan atas",
+      "bottom-left": "Kiri bawah",
+      "center": "Tengah",
+      "bottom-right": "Kanan bawah"
+    },
+    "adjustments": "Penyesuaian",
+    "size": "Ukuran",
+    "transparency": "Transparansi"
   },
   "audioPanel": {
     "title": "Audio",

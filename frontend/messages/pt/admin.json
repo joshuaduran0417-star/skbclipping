@@ -73,6 +73,7 @@
     "joined": "{email} · entrou em {date}",
     "activeTime": "Sessão ativa: {duration}",
     "offline": "Offline",
+    "presenceUnavailable": "Os tempos das sessões estão temporariamente indisponíveis. Uma nova tentativa será feita automaticamente.",
     "minutesUsed": "{minutes} min de vídeo usados neste mês",
     "taskCount": "{count} tarefas",
     "viewTasks": "Ver tarefas de {email}",
@@ -97,7 +98,27 @@
     "saveChanges": "Salvar alterações",
     "planUpdateFailed": "Não foi possível atualizar o plano",
     "externalSubscriptionActive": "Uma assinatura ativa da Stripe ou da App Store deve ser gerenciada pelo respectivo provedor.",
-    "planExpires": "Plano de admin até {date}"
+    "planExpires": "Plano de admin até {date}",
+    "delete": {
+      "action": "Excluir conta",
+      "dialogTitle": "Excluir {email}?",
+      "dialogBody": "Isso exclui permanentemente a conta com todas as suas tarefas, clipes e conexões sociais, cancela a assinatura do Stripe e interrompe os trabalhos e Lives em andamento. Isso não pode ser desfeito.",
+      "appStoreNote": "Se este usuário paga pela App Store, a assinatura continua ativa: somente o usuário pode cancelá-la nos ajustes da Apple.",
+      "confirmLabel": "Digite {email} para confirmar",
+      "confirm": "Excluir permanentemente",
+      "deleting": "Excluindo...",
+      "deleted": "{email} foi excluído",
+      "appStoreWarning": "{email} foi excluído, mas a assinatura da App Store continua ativa. Somente o usuário pode cancelá-la nos ajustes da Apple.",
+      "errors": {
+        "CANNOT_DELETE_SELF": "Você não pode excluir sua própria conta por aqui.",
+        "EMAIL_MISMATCH": "O email que você digitou não corresponde a esta conta.",
+        "USER_NOT_FOUND": "Este usuário não existe mais. Atualize a página.",
+        "LAST_ADMIN": "Você não pode excluir o último administrador.",
+        "STRIPE_CANCEL_FAILED": "Não foi possível cancelar a assinatura do Stripe, então a conta não foi excluída. Tente novamente.",
+        "FORBIDDEN": "Você não tem permissão para excluir contas.",
+        "generic": "Falha ao excluir a conta."
+      }
+    }
   },
   "explorer": {
     "title": "Explorador de tarefas",
@@ -177,5 +198,27 @@
     "empty": "Nenhuma feature flag ainda.",
     "toggle": "{flag} em {platform}",
     "updateFailed": "Não foi possível atualizar a flag"
+  },
+  "maintenance": {
+    "title": "Manutenção",
+    "description": "Bloqueie temporariamente áreas individuais ou todo o site para usuários. Administradores mantêm o acesso.",
+    "global": "Todo o site",
+    "globalDescription": "Bloqueia todas as páginas para quem não é administrador.",
+    "sectionDescription": "Coloca {section} em manutenção para os usuários.",
+    "environmentOverride": "MAINTENANCE_MODE está ativado no ambiente do servidor e não pode ser desativado aqui.",
+    "toggle": "Manutenção de {section}",
+    "updateFailed": "Não foi possível atualizar a manutenção",
+    "loadFailed": "Não foi possível carregar os controles de manutenção. Aplique a migração de banco de dados site_maintenance e recarregue esta página.",
+    "sections": {
+      "create": "Criar",
+      "live": "Live",
+      "library": "Biblioteca",
+      "social": "Redes sociais",
+      "analytics": "Análises",
+      "agents": "Agentes",
+      "api": "Configurações da API",
+      "settings": "Configurações",
+      "editor": "Editor"
+    }
   }
 }

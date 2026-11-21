@@ -10,6 +10,7 @@ from ..config import get_config
 import httpx
 import json
 import os
+import random
 import re
 import threading
 import time
@@ -80,6 +81,60 @@ def _prepare_audio_for_transcription(video_path: Path) -> Path:
     return audio_path
 
 
+ASSEMBLYAI_UPLOAD_MAX_ATTEMPTS = 8
+ASSEMBLYAI_UPLOAD_BACKOFF_BASE_SECONDS = 2.0
+ASSEMBLYAI_UPLOAD_BACKOFF_MAX_SECONDS = 30.0
+ASSEMBLYAI_UPLOAD_JITTER_RATIO = 0.25
+ASSEMBLYAI_RETRYABLE_STATUS = frozenset({408, 429, 500, 502, 503, 504})
+
+
+def _is_retryable_assemblyai_upload_error(error: BaseException) -> bool:
+    if isinstance(error, httpx.TransportError):
+        return True
+    if isinstance(error, aai.AssemblyAIError):
+        status = getattr(error, "status_code", None)
+        if status is None:
+            return False
+        return status in ASSEMBLYAI_RETRYABLE_STATUS or 500 <= status <= 599
+    return False
+
+
+def _assemblyai_upload_retry_delay(failed_attempt: int) -> float:
+    base = min(
+        ASSEMBLYAI_UPLOAD_BACKOFF_MAX_SECONDS,
+        ASSEMBLYAI_UPLOAD_BACKOFF_BASE_SECONDS * 2 ** (failed_attempt - 1),
+    )
+    return base * random.uniform(1.0, 1.0 + ASSEMBLYAI_UPLOAD_JITTER_RATIO)
+
+
+def _upload_audio_with_retries(transcriber, media_path: Path) -> str:
+    """Upload audio, retrying transient network/server failures with backoff."""
+    max_attempts = ASSEMBLYAI_UPLOAD_MAX_ATTEMPTS
+    for attempt in range(1, max_attempts + 1):
+        try:
+            return transcriber.upload_file(str(media_path))
+        except (httpx.TransportError, aai.AssemblyAIError) as error:
+            if not _is_retryable_assemblyai_upload_error(error):
+                raise
+            status = getattr(error, "status_code", None)
+            if attempt == max_attempts:
+                raise RuntimeError(
+                    f"AssemblyAI audio upload unavailable after {max_attempts} attempts"
+                    + (f" (HTTP {status})." if status else ".")
+                ) from None
+            delay = _assemblyai_upload_retry_delay(attempt)
+            logger.warning(
+                "AssemblyAI audio upload failed (%s, HTTP %s); retrying in %.1fs (%s/%s)",
+                type(error).__name__,
+                status,
+                delay,
+                attempt,
+                max_attempts,
+            )
+            time.sleep(delay)
+    raise RuntimeError("AssemblyAI audio upload unavailable.")
+
+
 def _submit_and_wait_for_assemblyai_transcript(
     transcriber,
     media_path: Path,
@@ -88,23 +143,8 @@ def _submit_and_wait_for_assemblyai_transcript(
 ):
     """Submit a transcript job and poll with a total timeout."""
     # Uploads are safe to retry: they do not create a paid transcript. Keep the
-    # transcript POST outside this loop because a timeout may hide its success.
-    for attempt in range(1, 4):
-        try:
-            audio_url = transcriber.upload_file(str(media_path))
-            break
-        except (httpx.TransportError, aai.AssemblyAIError) as error:
-            status = getattr(error, "status_code", None)
-            retryable = isinstance(error, httpx.TransportError) or status in {408, 429, 500, 502, 503, 504}
-            if not retryable:
-                raise
-            if attempt == 3:
-                raise RuntimeError(
-                    "AssemblyAI audio upload unavailable after 3 attempts"
-                    + (f" (HTTP {status})." if status else ".")
-                ) from None
-            logger.warning("AssemblyAI audio upload failed (HTTP %s); retrying upload (%s/3)", status, attempt)
-            time.sleep(2.0 ** attempt)
+    # transcript POST outside the retry helper because a timeout may hide its success.
+    audio_url = _upload_audio_with_retries(transcriber, media_path)
     submitted = transcriber.submit(audio_url, config=config_obj)
     if not submitted.id:
         raise RuntimeError("AssemblyAI did not return a transcript ID")
@@ -386,6 +426,7 @@ def get_video_transcript(
     speech_model: str = "universal",
     source_url: Optional[str] = None,
     whisper_beam_size: int = 5,
+    transcription_language: Optional[str] = None,
 ) -> str:
     """Get a video transcript using the configured provider.
 
@@ -399,7 +440,10 @@ def get_video_transcript(
 
     if provider == "whisper":
         return _get_transcript_with_whisper(
-            video_path, runtime_config, beam_size=whisper_beam_size
+            video_path,
+            runtime_config,
+            beam_size=whisper_beam_size,
+            transcription_language=transcription_language,
         )
     if provider == "youtube_captions":
         if not source_url:
@@ -408,11 +452,19 @@ def get_video_transcript(
                 "Pass source_url to get_video_transcript()."
             )
         return _get_transcript_with_youtube_captions(source_url)
-    return _get_transcript_with_assemblyai(video_path, speech_model, runtime_config)
+    return _get_transcript_with_assemblyai(
+        video_path,
+        speech_model,
+        runtime_config,
+        transcription_language=transcription_language,
+    )
 
 
 def _get_transcript_with_assemblyai(
-    video_path: Path, speech_model: str, runtime_config
+    video_path: Path,
+    speech_model: str,
+    runtime_config,
+    transcription_language: Optional[str] = None,
 ) -> str:
     """Get transcript using AssemblyAI with word-level timing for precise subtitles."""
     # A job owns its client: concurrent jobs must not mutate shared SDK settings.
@@ -430,7 +482,11 @@ def _get_transcript_with_assemblyai(
 
     # Without a language, AssemblyAI assumes US English and garbles everything
     # else; detection also routes to the first listed model that supports it.
-    language = runtime_config.transcription_language
+    language = (
+        runtime_config.transcription_language
+        if transcription_language is None
+        else transcription_language
+    )
     config_obj = aai.TranscriptionConfig(
         speaker_labels=True,
         punctuate=True,
@@ -483,15 +539,23 @@ def _get_transcript_with_assemblyai(
 
 
 def _get_transcript_with_whisper(
-    video_path: Path, runtime_config, beam_size: int = 5
+    video_path: Path,
+    runtime_config,
+    beam_size: int = 5,
+    transcription_language: Optional[str] = None,
 ) -> str:
     """Get transcript using local Whisper with word-level timestamps."""
     model_name = runtime_config.whisper_model
     logger.info("Starting Whisper transcription with model: %s", model_name)
+    language = (
+        runtime_config.transcription_language
+        if transcription_language is None
+        else transcription_language
+    )
     whisper_result = transcribe_with_whisper(
         video_path,
         model_name,
-        runtime_config.transcription_language or None,
+        language or None,
         beam_size=beam_size,
     )
 

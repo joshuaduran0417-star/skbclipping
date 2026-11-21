@@ -4,13 +4,19 @@ import {
   editDuration,
   footageKey,
   footageUrl,
+  framingMediaName,
   mappedBroll,
   outputSize,
   renderSegments,
   type EditDocument,
   type EditorState,
 } from "./document";
-import { drawEditorFrame, loadEditorFont, type BRollLayer } from "./render";
+import {
+  drawEditorFrame,
+  loadEditorFont,
+  type BRollLayer,
+  type WatermarkLayer,
+} from "./render";
 
 export async function exportDraft(
   url: string,
@@ -38,7 +44,10 @@ export async function exportDraft(
       "This browser cannot encode this video. Choose background export to render it on the server.",
     );
   await loadEditorFont(doc.captions.font);
-  const mediaUrl = asset.hasLayout && doc.framing.fit === "auto" && doc.framing.aspect === "vertical" ? url.replace(/clean\.mp4$/, "layout.mp4") : url;
+  const mediaUrl = url.replace(
+    /clean\.mp4$/,
+    framingMediaName(doc.framing, !!asset.hasLayout),
+  );
   const response = await fetch(mediaUrl, { signal });
   if (!response.ok) throw new Error("Could not load the source video.");
   const input = new m.Input({
@@ -62,6 +71,7 @@ export async function exportDraft(
   const pieces = mappedBroll(doc);
   const footage = new Map<string, { input: InstanceType<typeof m.Input>; sink: InstanceType<typeof m.VideoSampleSink> }>();
   const endpoint = url.replace(/\/media\/clean\.mp4$/, "");
+  let watermarkImage: ImageBitmap | null = null;
   try {
     for (const piece of pieces) {
       const key = footageKey(piece.clip.footage);
@@ -79,6 +89,21 @@ export async function exportDraft(
       }
       footage.set(key, { input: footageInput, sink: new m.VideoSampleSink(track) });
     }
+    if (doc.watermark.enabled) {
+      const response = await fetch(`${endpoint}/media/watermark.png`, { signal });
+      if (!response.ok)
+        throw new Error("Could not load the watermark logo. Upload it again.");
+      watermarkImage = await createImageBitmap(await response.blob());
+    }
+    const watermarkBitmap = watermarkImage;
+    const watermarkLayer: WatermarkLayer | null = watermarkBitmap
+      ? {
+          width: watermarkBitmap.width,
+          height: watermarkBitmap.height,
+          draw: (x, y, width, height) =>
+            ctx.drawImage(watermarkBitmap, x, y, width, height),
+        }
+      : null;
     const video = await input.getPrimaryVideoTrack(),
       audio = await input.getPrimaryAudioTrack();
     if (
@@ -146,6 +171,8 @@ export async function exportDraft(
                   sample.draw(ctx, rect.x, rect.y, rect.width, rect.height),
                 asset.captionLooks,
                 layer,
+                "all",
+                watermarkLayer,
               );
             } finally {
               brollSample?.close();
@@ -233,5 +260,6 @@ export async function exportDraft(
     if (!finalized) await output.cancel().catch(() => {});
     input.dispose();
     for (const { input: footageInput } of footage.values()) footageInput.dispose();
+    watermarkImage?.close();
   }
 }

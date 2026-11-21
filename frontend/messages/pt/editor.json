@@ -1,5 +1,17 @@
 {
   "clipLabel": "Clipe {order}",
+  "hub": {
+    "title": "Editor",
+    "description": "Escolha uma geração concluída para editar qualquer um dos clipes.",
+    "signInDescription": "Entre para abrir seus clipes no editor.",
+    "signIn": "Entrar",
+    "readyTitle": "Gerações prontas para editar",
+    "emptyTitle": "Ainda não há clipes prontos",
+    "emptyDescription": "Quando uma geração terminar, escolha-a aqui para abrir os clipes no editor.",
+    "library": "Ir para a biblioteca",
+    "open": "Abrir editor",
+    "clipCount": "{count, plural, one {# clipe} other {# clipes}}"
+  },
   "editPage": {
     "processing": "Seus clipes ainda estão sendo processados",
     "empty": "Ainda não há clipes para editar",
@@ -42,6 +54,7 @@
   "tabs": {
     "captions": "Legendas",
     "framing": "Enquadramento",
+    "watermark": "Marca",
     "broll": "B-roll",
     "audio": "Áudio",
     "effects": "Efeitos"
@@ -115,6 +128,15 @@
   "framing": {
     "title": "Enquadramento",
     "description": "Arraste o vídeo na prévia para manter o assunto em foco.",
+    "preset": "Enquadramento preferido",
+    "presets": {
+      "auto9": "Auto 9:16",
+      "fullImage": "Imagem completa",
+      "speakerPan": "Panorâmica do falante",
+      "splitScreen": "Tela dividida",
+      "original": "Original"
+    },
+    "detectedOptions": "Panorâmica do falante e tela dividida ficam disponíveis quando há falantes adequados detectados.",
     "aspect": "Proporção",
     "sourceRatio": "Orig",
     "aspects": {
@@ -133,6 +155,33 @@
     "landscapeHint": "Este clipe contém detalhes em toda a largura. A versão horizontal mantém a leitura sem cortar conteúdo.",
     "useLandscape": "Usar versão horizontal",
     "autoLayout": "Layout gerado"
+  },
+  "watermark": {
+    "title": "Marca-d'água",
+    "description": "Seu logo sobre o vídeo.",
+    "upload": "Enviar logo",
+    "change": "Trocar logo",
+    "remove": "Remover logo",
+    "logoPreview": "Prévia do logo",
+    "fileHint": "PNG com fundo transparente funciona melhor. Máximo 3 MB. Salvo para os próximos clipes.",
+    "invalidFile": "Envie um arquivo PNG de até 3 MB.",
+    "uploadFailed": "Não foi possível enviar o logo.",
+    "uploaded": "Logo salvo",
+    "removeFailed": "Não foi possível remover o logo.",
+    "removed": "Logo removido",
+    "useInClip": "Colocar o logo neste clipe",
+    "positionTitle": "Posição",
+    "positions": {
+      "top-left": "Superior esq.",
+      "top-center": "Superior",
+      "top-right": "Superior dir.",
+      "bottom-left": "Inferior esq.",
+      "center": "Centro",
+      "bottom-right": "Inferior dir."
+    },
+    "adjustments": "Ajustes",
+    "size": "Tamanho",
+    "transparency": "Transparência"
   },
   "audioPanel": {
     "title": "Áudio",

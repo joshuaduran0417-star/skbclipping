@@ -19,6 +19,12 @@
   "settingsMenuLabel": "直播设置",
   "supportNoticeTitle": "关于直播录制",
   "captionStyleLabel": "字幕样式",
+  "subtitleLanguageLabel": "字幕语言",
+  "subtitleLanguageShort": "语言",
+  "subtitleLanguageHint": "自动检测口语语言。手动选择会指定转录语言，但不会翻译音频。",
+  "subtitleLanguages": {
+    "auto": "自动检测"
+  },
   "hookStyleLabel": "钩子标题样式",
   "captionStyleShort": "字幕",
   "hookStyleShort": "钩子",
@@ -82,5 +88,7 @@
   "loadError": "无法加载直播会话。",
   "startError": "无法开始录制。",
   "stopError": "无法停止录制。",
-  "stopping": "正在停止…"
+  "stopping": "正在停止…",
+  "stoppingHint": "正在完成最后一个时间段。这可能需要几分钟；如果直播已无法访问，录制将自动关闭。",
+  "sessionErrorTitle": "录制停止的原因"
 }

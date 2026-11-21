@@ -27,6 +27,17 @@ model ServiceStatus {
   @@map("service_statuses")
 }
 
+// Global and per-area web maintenance switches controlled from /admin.
+model SiteMaintenance {
+  key        String   @id @db.VarChar(64)
+  enabled    Boolean  @default(false)
+  updated_by String?  @db.VarChar(36)
+  updated_at DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  @@index([updated_by], map: "idx_site_maintenance_updated_by")
+  @@map("site_maintenance")
+}
+
 // Announcements managed by admins without a frontend deployment.
 model Announcement {
   id          String   @id @default(uuid())

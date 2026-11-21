@@ -1,7 +1,12 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiRequestError, parseApiError } from "@/lib/api-error";
-import { remapCaptionTransforms, type EditDocument, type EditorState } from "@/lib/editor/document";
+import {
+  remapCaptionTransforms,
+  upgradeEditorDocument,
+  type EditDocument,
+  type EditorState,
+} from "@/lib/editor/document";
 
 export async function editorRequest<T>(
   url: string,
@@ -31,20 +36,26 @@ interface History {
 }
 
 function upgradeCachedHistory(history: History, server: EditDocument): History {
-  const upgrade = (document: EditDocument): EditDocument => ({
-    ...server,
-    ...document,
-    // Missing means this cache predates editable B-roll; [] is an intentional removal.
-    broll: structuredClone(document.broll ?? server.broll ?? []),
-    ...(document.hookTiming !== undefined || server.hookTiming !== undefined
-      ? { hookTiming: structuredClone(document.hookTiming ?? null) } : {}),
-    // Missing placement fields mean the original layout, including in old undo
-    // snapshots. Inheriting today's server placement would corrupt undo.
-    ...(document.textTransforms !== undefined || server.textTransforms !== undefined
-      ? { textTransforms: structuredClone(document.textTransforms ?? {}) } : {}),
-    ...(document.captionTransforms !== undefined || server.captionTransforms !== undefined
-      ? { captionTransforms: Object.fromEntries(Object.entries(document.captionTransforms ?? {}).map(([key, value]) => [key, { ...value, size: value.size ?? null }])) } : {}),
-  });
+  const serverDocument = upgradeEditorDocument(server);
+  const upgrade = (document: EditDocument): EditDocument => {
+    const localDocument = upgradeEditorDocument(document);
+    return {
+      ...serverDocument,
+      ...localDocument,
+      framing: { ...serverDocument.framing, ...localDocument.framing },
+      watermark: { ...serverDocument.watermark, ...localDocument.watermark },
+      // Missing means this cache predates editable B-roll; [] is an intentional removal.
+      broll: structuredClone(document.broll ?? server.broll ?? []),
+      ...(document.hookTiming !== undefined || server.hookTiming !== undefined
+        ? { hookTiming: structuredClone(document.hookTiming ?? null) } : {}),
+      // Missing placement fields mean the original layout, including in old undo
+      // snapshots. Inheriting today's server placement would corrupt undo.
+      ...(document.textTransforms !== undefined || server.textTransforms !== undefined
+        ? { textTransforms: structuredClone(document.textTransforms ?? {}) } : {}),
+      ...(document.captionTransforms !== undefined || server.captionTransforms !== undefined
+        ? { captionTransforms: Object.fromEntries(Object.entries(document.captionTransforms ?? {}).map(([key, value]) => [key, { ...value, size: value.size ?? null }])) } : {}),
+    };
+  };
   return {
     past: history.past.map(upgrade),
     present: upgrade(history.present),
@@ -187,8 +198,19 @@ export function useEditor(endpoint: string) {
     let timer: ReturnType<typeof setTimeout>;
     async function load() {
       try {
-        const state = await editorRequest<EditorState>(endpoint);
+        const response = await editorRequest<EditorState>(endpoint);
         if (stopped) return;
+        const state =
+          response.status === "ready"
+            ? {
+                ...response,
+                draft: {
+                  ...response.draft,
+                  document: upgradeEditorDocument(response.draft.document),
+                },
+                original: upgradeEditorDocument(response.original),
+              }
+            : response;
         setAsset(state);
         if (state.status === "unprepared") {
           await editorRequest(`${endpoint}/prepare`, "POST");
@@ -271,8 +293,16 @@ export function useEditor(endpoint: string) {
   }, []);
   const reload = async () => {
     if (inFlight.current) await inFlight.current.catch(() => {});
-    const state = await editorRequest<EditorState>(endpoint);
-    if (state.status !== "ready") throw new Error("Preview is not ready");
+    const response = await editorRequest<EditorState>(endpoint);
+    if (response.status !== "ready") throw new Error("Preview is not ready");
+    const state = {
+      ...response,
+      draft: {
+        ...response.draft,
+        document: upgradeEditorDocument(response.draft.document),
+      },
+      original: upgradeEditorDocument(response.original),
+    };
     revision.current = state.draft.revision;
     saved.current = JSON.stringify(state.draft.document);
     assetRef.current = state;

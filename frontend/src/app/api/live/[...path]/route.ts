@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { createProxyResponse, fetchBackend } from "@/server/backend-api";
 import { getServerSession } from "@/server/session";
 
+const SAFE_PATH_SEGMENT = /^[A-Za-z0-9_-]+$/;
+
 async function proxyLiveRequest(
   request: Request,
   { params }: { params: Promise<{ path: string[] }> },
@@ -13,6 +15,9 @@ async function proxyLiveRequest(
   }
 
   const { path } = await params;
+  if (path.length === 0 || !path.every((segment) => SAFE_PATH_SEGMENT.test(segment))) {
+    return NextResponse.json({ detail: "Not found" }, { status: 404 });
+  }
   const incomingUrl = new URL(request.url);
   const body =
     request.method === "GET" || request.method === "HEAD"

@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight, BadgeCheck, Bot, ChartColumn, Clock3, CornerDownLeft, Film, ListChecks, ListOrdered, LogOut, Play, Plus, Radio, Search, Settings, Share2, Shield, Sparkles, Target, UserRound,
+  ArrowRight, BadgeCheck, Bot, ChartColumn, Clock3, CornerDownLeft, Film, Gamepad2, ListChecks, ListOrdered, LogOut, Play, Plus, Radio, Scissors, Search, Settings, Share2, Shield, Sparkles, Target, UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import { signOut, useSession } from "@/lib/auth-client";
@@ -14,6 +14,8 @@ import { resetAnalytics } from "@/lib/posthog";
 import { useBillingSummary } from "@/hooks/use-billing-summary";
 import type { BillingSummary } from "@/hooks/use-billing-summary";
 import { useSocialAccess } from "@/hooks/use-social-access";
+import { useFeatureFlags } from "@/hooks/use-feature-flags";
+import { isFeatureOn } from "@/lib/feature-flags";
 import { billingPlanMessageKey } from "@/lib/billing-plans";
 import { getUpgradeState } from "@/components/billing/upgrade-prompt";
 import { fetchGenerations, timeAgo, type GenerationSummary } from "@/lib/generations";
@@ -27,16 +29,19 @@ import { Kbd } from "@/components/ui/kbd";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { PRESENCE_HEARTBEAT_MS } from "@/lib/user-presence";
+import { getPresenceRetryDelay, PRESENCE_HEARTBEAT_MS } from "@/lib/user-presence";
 
 // `mobile: false` keeps an item out of the bottom mobile tab bar.
 // `social: true` items only show when social publishing is enabled for the user.
-type NavItem = { href: string; labelKey: "create" | "live" | "library" | "social" | "analytics" | "agents" | "settings"; icon: typeof Film; match: (path: string) => boolean; mobile?: boolean; social?: boolean };
+// `flag` items only show when that feature flag is on for the user.
+type NavItem = { href: string; labelKey: "create" | "live" | "gaming" | "library" | "editor" | "social" | "analytics" | "agents" | "settings"; icon: typeof Film; match: (path: string) => boolean; mobile?: boolean; social?: boolean; flag?: "gaming" };
 
 const NAV: NavItem[] = [
   { href: "/create", labelKey: "create", icon: Sparkles, match: (p) => p === "/create" },
   { href: "/live", labelKey: "live", icon: Radio, match: (p) => p.startsWith("/live") },
+  { href: "/gaming", labelKey: "gaming", icon: Gamepad2, match: (p) => p.startsWith("/gaming"), flag: "gaming" },
   { href: "/library", labelKey: "library", icon: Film, match: (p) => p.startsWith("/library") || p.startsWith("/list") || p.startsWith("/tasks") },
+  { href: "/editor", labelKey: "editor", icon: Scissors, match: (p) => p.startsWith("/editor"), mobile: false },
   { href: "/settings/social", labelKey: "social", icon: Share2, match: (p) => p.startsWith("/settings/social"), social: true },
   { href: "/analytics", labelKey: "analytics", icon: ChartColumn, match: (p) => p.startsWith("/analytics"), social: true },
   { href: "/settings/api-keys", labelKey: "agents", icon: Bot, match: (p) => p.startsWith("/settings/api-keys"), mobile: false },
@@ -86,33 +91,62 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const admin = Boolean((user as { is_admin?: boolean } | undefined)?.is_admin);
   useEffect(() => {
     if (!userId) return;
+    let disposed = false;
+    let stopped = false;
+    let pending = false;
+    let consecutiveFailures = 0;
+    let warned = false;
+    let timer: number | undefined;
+    const schedule = (delay: number) => {
+      if (!disposed && !stopped) timer = window.setTimeout(() => void heartbeat(), delay);
+    };
     const heartbeat = async () => {
+      if (disposed || stopped || pending) return;
       if (document.visibilityState === "hidden") return;
+      pending = true;
+      let nextDelay = PRESENCE_HEARTBEAT_MS;
       try {
         const response = await fetch("/api/presence", { method: "POST", cache: "no-store" });
-        if (!response.ok && response.status !== 401) {
-          console.error("User presence heartbeat failed", response.status);
+        if (response.status === 401) {
+          stopped = true;
+          return;
         }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        consecutiveFailures = 0;
+        warned = false;
       } catch (error) {
-        console.error("User presence heartbeat failed", error);
+        consecutiveFailures += 1;
+        nextDelay = getPresenceRetryDelay(PRESENCE_HEARTBEAT_MS, consecutiveFailures);
+        if (!warned) {
+          console.warn("User presence tracking is unavailable; retrying", error);
+          warned = true;
+        }
+      } finally {
+        pending = false;
+        schedule(nextDelay);
       }
     };
     const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") void heartbeat();
+      if (stopped) return;
+      if (document.visibilityState === "visible") {
+        if (timer !== undefined) window.clearTimeout(timer);
+        void heartbeat();
+      }
     };
     void heartbeat();
-    const timer = window.setInterval(() => void heartbeat(), PRESENCE_HEARTBEAT_MS);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
-      window.clearInterval(timer);
+      disposed = true;
+      if (timer !== undefined) window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [userId]);
   const socialAccess = useSocialAccess(Boolean(user));
+  const flags = useFeatureFlags(Boolean(user));
   const [liveNoticeState, setLiveNoticeState] = useState<{ userId: string; visible: boolean } | null>(null);
   const previousLiveNoticeUserId = useRef<string | null>(null);
   const labeled = NAV.map((item) => ({ ...item, label: t(`nav.${item.labelKey}`) }));
-  const nav = labeled.filter((item) => !item.social || socialAccess === true);
+  const nav = labeled.filter((item) => (!item.social || socialAccess === true) && (!item.flag || isFeatureOn(flags, item.flag)));
   const adminItem = admin
     ? { href: "/admin", label: t("nav.admin"), mobileLabel: t("nav.adminShort"), icon: Shield, match: (p: string) => p.startsWith("/admin"), mobile: true }
     : null;
@@ -541,6 +575,7 @@ function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (
   }, [open]);
 
   const socialAccess = useSocialAccess(open);
+  const flags = useFeatureFlags(open);
   const workflowsInfo = useWorkflowsInfo(open);
   const entries = useMemo<PaletteEntry[]>(() => {
     const q = query.trim().toLowerCase();
@@ -551,7 +586,9 @@ function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (
         id: `new-${shortcut.id}`, label: tHome(`palette.${shortcut.id}`), href: `/create?workflow=${shortcut.id}`, icon: shortcut.icon,
       })),
       { id: "library", label: t("palette.library"), href: "/library", icon: Film },
+      { id: "editor", label: t("nav.editor"), hint: t("palette.editorHint"), href: "/editor", icon: Scissors },
       { id: "live", label: t("nav.live"), hint: t("palette.liveHint"), href: "/live", icon: Radio },
+      ...(isFeatureOn(flags, "gaming") ? [{ id: "gaming", label: t("nav.gaming"), hint: t("palette.gamingHint"), href: "/gaming", icon: Gamepad2 }] : []),
       ...(socialAccess === true ? [{ id: "social", label: t("palette.social"), hint: t("palette.socialHint"), href: "/settings/social", icon: Share2 },
       { id: "analytics", label: t("nav.analytics"), hint: t("palette.analyticsHint"), href: "/analytics", icon: ChartColumn }] : []),
       { id: "keys", label: t("nav.agents"), hint: t("palette.agentsHint"), href: "/settings/api-keys", icon: Bot },
@@ -565,7 +602,7 @@ function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (
         href: `/tasks/${generation.id}`, icon: Film, generation,
       }));
     return [...actions, ...matches];
-  }, [generations, query, socialAccess, workflowsInfo, t, tHome, locale]);
+  }, [generations, query, socialAccess, flags, workflowsInfo, t, tHome, locale]);
 
   const go = useCallback((entry: PaletteEntry | undefined) => {
     if (!entry) return;

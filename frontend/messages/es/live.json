@@ -19,6 +19,12 @@
   "settingsMenuLabel": "Ajustes de Live",
   "supportNoticeTitle": "Acerca de la captura Live",
   "captionStyleLabel": "Estilo de subtítulos",
+  "subtitleLanguageLabel": "Idioma de subtítulos",
+  "subtitleLanguageShort": "Idioma",
+  "subtitleLanguageHint": "Automático detecta el idioma hablado. Elegir uno guía la transcripción; no traduce el audio.",
+  "subtitleLanguages": {
+    "auto": "Detectar automáticamente"
+  },
   "hookStyleLabel": "Estilo del título de enganche",
   "captionStyleShort": "Subtítulos",
   "hookStyleShort": "Enganche",
@@ -82,5 +88,7 @@
   "loadError": "No se pudieron cargar las sesiones de Live.",
   "startError": "No se pudo iniciar la captura.",
   "stopError": "No se pudo detener la captura.",
-  "stopping": "Deteniendo…"
+  "stopping": "Deteniendo…",
+  "stoppingHint": "Terminando el último intervalo. Puede tardar unos minutos; si el directo ya no está disponible, la captura se cerrará automáticamente.",
+  "sessionErrorTitle": "Por qué se detuvo esta captura"
 }

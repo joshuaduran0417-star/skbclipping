@@ -19,6 +19,12 @@
   "settingsMenuLabel": "Live settings",
   "supportNoticeTitle": "About Live capture",
   "captionStyleLabel": "Subtitle style",
+  "subtitleLanguageLabel": "Subtitle language",
+  "subtitleLanguageShort": "Language",
+  "subtitleLanguageHint": "Automatic detects the spoken language. Choosing one guides transcription; it does not translate the audio.",
+  "subtitleLanguages": {
+    "auto": "Detect automatically"
+  },
   "hookStyleLabel": "Hook title style",
   "captionStyleShort": "Subtitles",
   "hookStyleShort": "Hook",
@@ -82,5 +88,7 @@
   "loadError": "Couldn't load Live sessions.",
   "startError": "Couldn't start the capture.",
   "stopError": "Couldn't stop the capture.",
-  "stopping": "Stopping…"
+  "stopping": "Stopping…",
+  "stoppingHint": "Finishing the last interval. This can take a few minutes; if the stream is no longer reachable, the capture will be closed automatically.",
+  "sessionErrorTitle": "Why this capture stopped"
 }

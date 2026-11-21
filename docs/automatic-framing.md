@@ -3,7 +3,9 @@
 `vertical` now chooses between a tracked subject crop and the complete source
 frame on a blurred 9:16 canvas. `vertical_fit` always preserves the complete
 source on that canvas; it is available in the generation UI, REST settings and
-MCP. `original` still keeps the source aspect ratio.
+MCP. Live offers the same five formats; the retired `gaming` value, sent by
+older clients or stored on older sessions, is read as `vertical`. `original`
+still keeps the source aspect ratio.
 
 ## Decision policy
 

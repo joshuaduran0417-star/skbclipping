@@ -28,6 +28,9 @@ async function sendPasswordResetEmail(userId: string, url: string) {
   }
 }
 
+const RATE_LIMITER_UNAVAILABLE_DETAIL =
+  "This action is temporarily unavailable. Try again in a minute.";
+
 async function sendVerificationEmail(userId: string, url: string) {
   const response = await fetchBackend("/account/verification-email", {
     method: "POST",
@@ -36,6 +39,24 @@ async function sendVerificationEmail(userId: string, url: string) {
     body: JSON.stringify({ url }),
     cache: "no-store",
   });
+
+  if (response.status === 429) {
+    console.warn("Verification email skipped: backend rate limit reached");
+    return;
+  }
+
+  if (response.status === 503) {
+    let detail: unknown;
+    try {
+      detail = (JSON.parse(await response.text()) as { detail?: unknown }).detail;
+    } catch {
+      detail = undefined;
+    }
+    if (detail === RATE_LIMITER_UNAVAILABLE_DETAIL) {
+      console.warn("Verification email skipped: backend rate limiter unavailable");
+      return;
+    }
+  }
 
   if (!response.ok) {
     throw new Error(`Verification email delivery failed (${response.status})`);
@@ -75,6 +96,12 @@ export const auth = betterAuth({
     },
   },
   trustedOrigins,
+  rateLimit: {
+    customRules: {
+      "/request-password-reset": { window: 900, max: 3 },
+      "/send-verification-email": { window: 900, max: 3 },
+    },
+  },
   emailVerification: {
     sendOnSignUp: false,
     sendOnSignIn: false,

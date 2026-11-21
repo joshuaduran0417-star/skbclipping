@@ -49,6 +49,19 @@ export const FEATURE_TOURS: readonly FeatureTour[] = [
     steps: [{ target: "live-source-form", message: "source", side: "bottom" }],
   },
   {
+    id: "editor-hub",
+    releasedAt: "2026-11-13T00:00:00Z",
+    steps: [{ target: "editor-hub-list", message: "choose", side: "top" }],
+  },
+  {
+    id: "editor-branding",
+    releasedAt: "2026-11-18T00:00:00Z",
+    steps: [
+      { target: "editor-framing-tab", message: "framing", side: "bottom" },
+      { target: "editor-watermark-tab", message: "watermark", side: "bottom" },
+    ],
+  },
+  {
     id: "workflows",
     // Update to the day workflows open to everyone: accounts created until then should see this too.
     releasedAt: "2026-11-06T00:00:00Z",

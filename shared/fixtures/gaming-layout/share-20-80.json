@@ -1,0 +1,79 @@
+{
+  "name": "share-20-80",
+  "source": {
+    "width": 1920,
+    "height": 1080
+  },
+  "config": {
+    "schema_version": 1,
+    "camera_rect": {
+      "x": 0.6,
+      "y": 0.05,
+      "width": 0.35,
+      "height": 0.25
+    },
+    "gameplay_rect": {
+      "x": 0,
+      "y": 0.3,
+      "width": 1,
+      "height": 0.7
+    },
+    "camera_share": 0.2,
+    "camera_zoom": 1.0,
+    "gameplay_mode": "full",
+    "fill": "blur",
+    "hud_margin": 0.0,
+    "captions_y": 0.8,
+    "locked": false
+  },
+  "expect": {
+    "schema_version": 1,
+    "canvas": {
+      "width": 1080,
+      "height": 1920
+    },
+    "camera": {
+      "area": {
+        "x": 0,
+        "y": 0,
+        "width": 1080,
+        "height": 384
+      },
+      "crop": {
+        "x": 1152,
+        "y": 68,
+        "width": 672,
+        "height": 238
+      },
+      "image": {
+        "x": 0,
+        "y": 0,
+        "width": 1080,
+        "height": 384
+      }
+    },
+    "gameplay": {
+      "area": {
+        "x": 0,
+        "y": 384,
+        "width": 1080,
+        "height": 1536
+      },
+      "crop": {
+        "x": 0,
+        "y": 324,
+        "width": 1920,
+        "height": 756
+      },
+      "image": {
+        "x": 0,
+        "y": 940,
+        "width": 1080,
+        "height": 424
+      }
+    },
+    "fill": "blur",
+    "caption_y": 1536,
+    "overlap": false
+  }
+}

@@ -40,7 +40,9 @@ En la comprobación realizada el 10 de noviembre de 2026, la especificación
 pública de `https://api.supoclip.com/openapi.json` no incluía rutas Live y
 `https://api.supoclip.com/live/sessions` devolvía 404. El código de Live de este
 checkout aún no se había publicado. Por eso el sitio no puede iniciar capturas
-hasta terminar estos pasos.
+hasta terminar estos pasos. Desde el spec 010 `openapi.json` puede estar
+apagado (`ENABLE_API_DOCS=false`), así que la verificación usa `/health` y el
+código de `/live/sessions`.
 
 ## 1. Preparar y publicar los cambios
 
@@ -202,15 +204,13 @@ resolver un error del worker.
 
 ## 6. Confirmar que la API Live está disponible en Internet
 
-En una terminal con conexión a Internet (puede ser la local), verifica la
-especificación:
+En una terminal con conexión a Internet (puede ser la local), verifica que la API responde:
 
 ```sh
-curl -fsS https://api.supoclip.com/openapi.json | python3 -c \
-  'import json,sys; p=json.load(sys.stdin)["paths"]; print("\n".join(sorted(x for x in p if x.startswith("/live")))); assert "/live/sessions" in p'
+curl -fsS https://api.supoclip.com/health
 ```
 
-El comando debe terminar sin errores e imprimir `/live/sessions` y rutas Live.
+Debe imprimir `{"status":"healthy"}`.
 Luego comprueba el código de respuesta sin iniciar sesión:
 
 ```sh
@@ -252,7 +252,7 @@ prueba grabando. Una sesión Live no publica el contenido automáticamente.
 
 | Resultado | Qué revisar |
 |---|---|
-| `404 Not Found` | `openapi.json`, URL de `NEXT_PUBLIC_API_URL`/`BACKEND_INTERNAL_URL` y despliegue del backend. La ruta debe existir en la API pública. |
+| `404 Not Found` | `/health`, URL de `NEXT_PUBLIC_API_URL`/`BACKEND_INTERNAL_URL` y despliegue del backend. La ruta debe existir en la API pública. |
 | `401 Unauthorized` al probar sin sesión | Esperado para la API; inicia sesión en la web para probar la lista y crear sesiones. |
 | `503` al iniciar | Estado y logs de `live-worker`, Redis y la cola `supoclip_live`. |
 | `409` al iniciar | Ya existe una sesión activa para la cuenta; abre esa fila y detén o espera esa sesión. |

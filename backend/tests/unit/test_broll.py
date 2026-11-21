@@ -1,3 +1,4 @@
+import asyncio
 import shutil
 import subprocess
 from pathlib import Path
@@ -467,6 +468,50 @@ async def test_failed_download_leaves_nothing_behind(pexels_config, monkeypatch)
     assert not any((Path(pexels_config.temp_dir) / "broll_cache").iterdir())
 
 
+@pytest.mark.asyncio
+async def test_download_locks_are_released(pexels_config, monkeypatch):
+    monkeypatch.setattr(broll, "_download_locks", {})
+    monkeypatch.setattr(broll, "_download_lock_users", {})
+    monkeypatch.setattr(broll, "_is_playable_video", lambda path: True)
+    calls = []
+
+    async def fake_download(url, dest):
+        calls.append(url)
+        await asyncio.sleep(0.01)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(b"x")
+        return True
+
+    monkeypatch.setattr(broll, "_download", fake_download)
+    placement = {"pexels_id": 7, "width": 1080, "height": 1920, "file_url": "https://videos.example/c.mp4"}
+
+    first, second = await asyncio.gather(
+        broll.ensure_broll_file(placement), broll.ensure_broll_file(placement)
+    )
+
+    assert len(calls) == 1
+    assert first is not None and first == second
+    assert broll._download_locks == {}
+    assert broll._download_lock_users == {}
+
+
+@pytest.mark.asyncio
+async def test_failed_download_releases_lock(pexels_config, monkeypatch):
+    monkeypatch.setattr(broll, "_download_locks", {})
+    monkeypatch.setattr(broll, "_download_lock_users", {})
+    monkeypatch.setattr(broll, "_is_playable_video", lambda path: True)
+
+    async def failing_download(url, dest):
+        return False
+
+    monkeypatch.setattr(broll, "_download", failing_download)
+    placement = {"pexels_id": 7, "width": 1080, "height": 1920, "file_url": "https://videos.example/c.mp4"}
+
+    assert await broll.ensure_broll_file(placement) is None
+    assert broll._download_locks == {}
+    assert broll._download_lock_users == {}
+
+
 # --- persistence -------------------------------------------------------------
 
 
@@ -775,3 +820,82 @@ def test_cutaway_from_coarse_timebase_footage_covers_its_whole_window(tmp_path):
     covered = [_pixel(output, 1.0 + i / 24) for i in range(29)]
     assert all(c[2] > 200 and c[0] < 60 for c in covered)
     assert _pixel(output, 2.30)[0] > 200
+
+
+_FOOTAGE_7 = {"id": 7, "width": 1080, "height": 1920, "fileUrl": None}
+
+
+def _cache_footage_7():
+    path = broll.broll_file_path({"pexels_id": 7, "width": 1080, "height": 1920})
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"x")
+    return path
+
+
+@pytest.mark.asyncio
+async def test_footage_cache_hit_skips_fetch_hook(pexels_config, monkeypatch):
+    calls = []
+    hooks = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, json=_video(7))
+
+    async def hook():
+        hooks.append(1)
+
+    _mock_pexels(monkeypatch, handler)
+    cached = _cache_footage_7()
+
+    assert await broll.ensure_footage_file(_FOOTAGE_7, before_fetch=hook) == cached
+    assert hooks == [] and calls == []
+
+
+@pytest.mark.asyncio
+async def test_footage_fetch_hook_order(pexels_config, monkeypatch):
+    from fastapi import HTTPException
+
+    events = []
+
+    def handler(request):
+        events.append("request")
+        return httpx.Response(200, json=_video(7))
+
+    async def hook():
+        events.append("hook")
+
+    async def refusing_hook():
+        events.append("refused")
+        raise HTTPException(429)
+
+    _mock_pexels(monkeypatch, handler)
+
+    await broll.ensure_footage_file(_FOOTAGE_7, before_fetch=hook)
+    assert events == ["hook", "request"]
+
+    events.clear()
+    with pytest.raises(HTTPException) as exc:
+        await broll.ensure_footage_file(_FOOTAGE_7, before_fetch=refusing_hook)
+    assert exc.value.status_code == 429
+    assert events == ["refused"]
+
+    events.clear()
+    monkeypatch.setattr(broll, "_rate_limited_until", 9999999999.0)
+    await broll.ensure_footage_file(_FOOTAGE_7, before_fetch=hook)
+    assert events == []
+
+
+@pytest.mark.asyncio
+async def test_video_lookup_rate_limit_pauses(pexels_config, monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(429, headers={"X-Ratelimit-Reset": "9999999999"})
+
+    _mock_pexels(monkeypatch, handler)
+
+    assert await broll.fetch_pexels_video(7) is None
+    assert broll._rate_limited_until == 9999999999.0
+    assert await broll.fetch_pexels_video(7) is None
+    assert len(calls) == 1

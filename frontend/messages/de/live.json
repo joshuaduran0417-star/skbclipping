@@ -19,6 +19,12 @@
   "settingsMenuLabel": "Live-Einstellungen",
   "supportNoticeTitle": "Über die Live-Aufnahme",
   "captionStyleLabel": "Untertitelstil",
+  "subtitleLanguageLabel": "Untertitelsprache",
+  "subtitleLanguageShort": "Sprache",
+  "subtitleLanguageHint": "Automatisch erkennt die gesprochene Sprache. Eine Auswahl steuert die Transkription, übersetzt den Ton aber nicht.",
+  "subtitleLanguages": {
+    "auto": "Automatisch erkennen"
+  },
   "hookStyleLabel": "Stil des Hook-Titels",
   "captionStyleShort": "Untertitel",
   "hookStyleShort": "Hook",
@@ -82,5 +88,7 @@
   "loadError": "Live-Sitzungen konnten nicht geladen werden.",
   "startError": "Die Aufnahme konnte nicht gestartet werden.",
   "stopError": "Die Aufnahme konnte nicht beendet werden.",
-  "stopping": "Wird beendet…"
+  "stopping": "Wird beendet…",
+  "stoppingHint": "Das letzte Intervall wird abgeschlossen. Das kann einige Minuten dauern; ist der Stream nicht mehr erreichbar, wird die Aufnahme automatisch geschlossen.",
+  "sessionErrorTitle": "Warum diese Aufnahme gestoppt wurde"
 }

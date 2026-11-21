@@ -173,7 +173,7 @@ async def test_editor_prepares_stream_source_and_cleans_only_its_download(stream
     calls = []
     monkeypatch.setattr(editor_service, "download_stream_sections", _edit_download(stream_config, calls))
     clip = {"id": "clip", "task_id": "task", "filename": "clip.mp4", "file_path": str(tmp_path / "clip.mp4"), "text": ""}
-    task = {"source_url": TWITCH_URL, "source_type": "twitch", "processing_mode": "fast", "source_duration_seconds": 600}
+    task = {"user_id": "user", "source_url": TWITCH_URL, "source_type": "twitch", "processing_mode": "fast", "source_duration_seconds": 600}
     service = SimpleNamespace(
         clip_repo=SimpleNamespace(get_clip_by_id=AsyncMock(return_value=clip)),
         task_repo=SimpleNamespace(get_task_by_id=AsyncMock(return_value=task)),

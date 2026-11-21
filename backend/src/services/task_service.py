@@ -36,13 +36,15 @@ from .task_completion_email_service import (
     TaskCompletionRecipient,
 )
 from ..config import Config, get_config
+from ..media.common import VALID_OUTPUT_FORMATS
 from ..youtube_utils import cleanup_downloaded_files, extract_video_id
 from ..youtube_proxy import YouTubeGeoRestrictedError
 from ..youtube_source import load_time_map, localize_segment, restore_clip_timeline, transcript_source_for
 from ..clip_cleanup import normalize_clip_cleanup_settings
 from ..clip_duration import clip_duration, validate_clip_length
-from ..ai import TRANSCRIPT_ANALYSIS_CACHE_VERSION
+from ..ai import AIQuotaExhausted, TRANSCRIPT_ANALYSIS_CACHE_VERSION
 from ..clip_source_map import load_clip_caption_settings, normalize_source_ranges, source_range_bounds
+from ..gaming.layout import GamingLayoutConfig
 from ..media.timeline import seconds_to_mmss
 from ..workflows.boundaries import cleanup_key
 from ..workflows.contracts import OUTLINE_VERSION, WorkflowSpec, workflow_spec_from_task
@@ -514,6 +516,30 @@ class TaskService(ClipEditingMixin):
             # What to make is read from the task, so queued jobs and resumes
             # honour it with the ARQ job arguments unchanged.
             task_row = await self.task_repo.get_task_by_id(self.db, task_id) or {}
+            source_metadata = await self.task_repo.load_source_metadata(self.db, task_id) or {}
+            gaming_layout = None
+            if "gaming_layout" in source_metadata:
+                try:
+                    gaming_layout = GamingLayoutConfig.model_validate(
+                        source_metadata["gaming_layout"]
+                    )
+                except ValueError as exc:
+                    raise ValueError(
+                        "The saved Gaming layout is invalid. Reopen Gaming and save it again."
+                    ) from exc
+            subtitle_language = source_metadata.get("subtitle_language")
+            transcription_language = (
+                "" if subtitle_language == "auto" else subtitle_language
+            ) if isinstance(subtitle_language, str) else None
+            live_output_format = source_metadata.get("output_format")
+            if (
+                source_metadata.get("live_session_id")
+                and isinstance(live_output_format, str)
+                and live_output_format in VALID_OUTPUT_FORMATS
+            ):
+                output_format = live_output_format
+            if output_format not in VALID_OUTPUT_FORMATS:
+                output_format = "vertical"
             spec = workflow_spec_from_task(task_row, clip_length)
             prior_outputs = bool(await self.clip_repo.get_clips_by_task(self.db, task_id))
             billing_service = BillingService(self.db, self.config)
@@ -670,7 +696,13 @@ class TaskService(ClipEditingMixin):
                 **({"max_clips": max_clips} if max_clips is not None else {}),
                 checkpoint=checkpoint,
                 checkpoint_callback=save_checkpoint,
+                **(
+                    {"transcription_language": transcription_language}
+                    if transcription_language is not None
+                    else {}
+                ),
                 **workflow_kwargs,
+                **({"gaming_mode": True} if gaming_layout is not None else {}),
             )
             stage_timings["pipeline_seconds"] = round(
                 perf_counter() - pipeline_start, 3
@@ -709,11 +741,19 @@ class TaskService(ClipEditingMixin):
                 transcript_text=result.get("transcript"),
                 analysis_json=(
                     result.get("analysis_json")
-                    if not performance_context and analysis_cache_key == cache_key
+                    if (
+                        not performance_context
+                        and gaming_layout is None
+                        and analysis_cache_key == cache_key
+                    )
                     else None
                 ),
             )
-            if not performance_context and analysis_cache_key != cache_key:
+            if (
+                not performance_context
+                and gaming_layout is None
+                and analysis_cache_key != cache_key
+            ):
                 await self.cache_repo.upsert_cache(
                     self.db,
                     cache_key=analysis_cache_key,
@@ -807,6 +847,7 @@ class TaskService(ClipEditingMixin):
                         include_broll=include_broll,
                         broll_session=broll_session,
                         hook_style=hook_style,
+                        gaming_layout=gaming_layout,
                     )
 
                 clip_info = await render_clip()
@@ -1009,6 +1050,8 @@ class TaskService(ClipEditingMixin):
             message = str(e).lower()
             if is_workflow_error:
                 error_code = e.code
+            elif isinstance(e, AIQuotaExhausted):
+                error_code = "ai_quota_exhausted"
             elif isinstance(e, YouTubeGeoRestrictedError):
                 error_code = "youtube_geo_restricted"
             elif "download" in message or "youtube" in message:

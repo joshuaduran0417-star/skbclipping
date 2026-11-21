@@ -79,6 +79,7 @@ class Config:
         self.youtube_download_max_bytes = self._get_int_env("YOUTUBE_DOWNLOAD_MAX_BYTES", 2_000_000_000)
         self.youtube_section_padding_seconds = self._get_float_env("YOUTUBE_SECTION_PADDING_SECONDS", 10.0)
         self.youtube_max_height = self._get_int_env("YOUTUBE_MAX_HEIGHT", 1080)
+        self.enable_api_docs = self._get_bool_env("ENABLE_API_DOCS", True)
         self.youtube_source_cache = self._get_bool_env("YOUTUBE_SOURCE_CACHE", True)
         self.youtube_source_cache_ttl_seconds = self._get_int_env(
             "YOUTUBE_SOURCE_CACHE_TTL_SECONDS", 604800
@@ -181,6 +182,65 @@ class Config:
         )
         self.auth_signature_ttl_seconds = int(
             os.getenv("AUTH_SIGNATURE_TTL_SECONDS", "300")
+        )
+        self.rate_limit_enabled = self._get_bool_env("RATE_LIMIT_ENABLED", True)
+        self.rate_limit_email_per_hour = max(
+            1, self._get_int_env("RATE_LIMIT_EMAIL_PER_HOUR", 5)
+        )
+        self.rate_limit_password_reset_per_hour = max(
+            1, self._get_int_env("RATE_LIMIT_PASSWORD_RESET_PER_HOUR", 10)
+        )
+        self.rate_limit_verification_per_hour = max(
+            1, self._get_int_env("RATE_LIMIT_VERIFICATION_PER_HOUR", 10)
+        )
+        self.rate_limit_ai_per_minute = max(
+            1, self._get_int_env("RATE_LIMIT_AI_PER_MINUTE", 20)
+        )
+        self.rate_limit_publish_per_minute = max(
+            1, self._get_int_env("RATE_LIMIT_PUBLISH_PER_MINUTE", 10)
+        )
+        self.rate_limit_tasks_per_minute = max(
+            1, self._get_int_env("RATE_LIMIT_TASKS_PER_MINUTE", 10)
+        )
+        self.rate_limit_api_keys_per_hour = max(
+            1, self._get_int_env("RATE_LIMIT_API_KEYS_PER_HOUR", 5)
+        )
+        self.rate_limit_footage_per_minute = max(
+            1, self._get_int_env("RATE_LIMIT_FOOTAGE_PER_MINUTE", 300)
+        )
+        self.rate_limit_footage_fetch_per_hour = max(
+            1, self._get_int_env("RATE_LIMIT_FOOTAGE_FETCH_PER_HOUR", 20)
+        )
+        self.rate_limit_metrics_per_hour = max(
+            1, self._get_int_env("RATE_LIMIT_METRICS_PER_HOUR", 30)
+        )
+        self.provider_quotas_enabled = self._get_bool_env("PROVIDER_QUOTAS_ENABLED", True)
+        self.pexels_quota_per_hour = max(
+            1, self._get_int_env("PEXELS_QUOTA_PER_HOUR", 160)
+        )
+        self.pexels_quota_interactive_per_hour = max(
+            1, self._get_int_env("PEXELS_QUOTA_INTERACTIVE_PER_HOUR", 120)
+        )
+        self.pexels_quota_per_month = max(
+            1, self._get_int_env("PEXELS_QUOTA_PER_MONTH", 16000)
+        )
+        self.youtube_quota_units_per_day = max(
+            1, self._get_int_env("YOUTUBE_QUOTA_UNITS_PER_DAY", 8500)
+        )
+        self.youtube_quota_cron_metrics_units_per_day = max(
+            1, self._get_int_env("YOUTUBE_QUOTA_CRON_METRICS_UNITS_PER_DAY", 1000)
+        )
+        self.youtube_quota_manual_metrics_units_per_day = max(
+            1, self._get_int_env("YOUTUBE_QUOTA_MANUAL_METRICS_UNITS_PER_DAY", 500)
+        )
+        self.youtube_uploads_per_user_per_day_pro = max(
+            1, self._get_int_env("YOUTUBE_UPLOADS_PER_USER_PER_DAY_PRO", 3)
+        )
+        self.youtube_uploads_per_user_per_day_creator = max(
+            1, self._get_int_env("YOUTUBE_UPLOADS_PER_USER_PER_DAY_CREATOR", 6)
+        )
+        self.youtube_uploads_per_user_per_day_other = max(
+            1, self._get_int_env("YOUTUBE_UPLOADS_PER_USER_PER_DAY_OTHER", 1)
         )
         # Monthly allowance in minutes of source video; 0 or less means unlimited.
         self.pro_plan_minute_limit = int(os.getenv("PRO_PLAN_MINUTE_LIMIT", "600"))

@@ -1,5 +1,17 @@
 {
   "clipLabel": "Clip {order}",
+  "hub": {
+    "title": "Editor",
+    "description": "Wähle eine abgeschlossene Generierung, um ihre Clips zu bearbeiten.",
+    "signInDescription": "Melde dich an, um deine Clips im Editor zu öffnen.",
+    "signIn": "Anmelden",
+    "readyTitle": "Bearbeitungsbereite Generierungen",
+    "emptyTitle": "Noch keine Clips bereit",
+    "emptyDescription": "Sobald eine Generierung fertig ist, kannst du sie hier auswählen und ihre Clips im Editor öffnen.",
+    "library": "Mediathek öffnen",
+    "open": "Editor öffnen",
+    "clipCount": "{count, plural, one {# Clip} other {# Clips}}"
+  },
   "editPage": {
     "processing": "Deine Clips werden noch verarbeitet",
     "empty": "Noch keine Clips zum Bearbeiten",
@@ -42,6 +54,7 @@
   "tabs": {
     "captions": "Untertitel",
     "framing": "Bildausschnitt",
+    "watermark": "Logo",
     "broll": "B-Roll",
     "audio": "Audio",
     "effects": "Effekte"
@@ -115,6 +128,15 @@
   "framing": {
     "title": "Bildausschnitt",
     "description": "Zieh das Video in der Vorschau, damit deine Person im Fokus bleibt.",
+    "preset": "Bevorzugter Bildausschnitt",
+    "presets": {
+      "auto9": "Auto 9:16",
+      "fullImage": "Ganzes Bild",
+      "speakerPan": "Sprecher-Pan",
+      "splitScreen": "Geteilter Bildschirm",
+      "original": "Original"
+    },
+    "detectedOptions": "Sprecher-Pan und geteilter Bildschirm sind verfügbar, wenn passende Sprecher erkannt werden.",
     "aspect": "Seitenverhältnis",
     "sourceRatio": "Quell",
     "aspects": {
@@ -133,6 +155,33 @@
     "landscapeHint": "Dieser Clip enthält breite Bilddetails. Eine Querformatversion zeigt sie gut lesbar, ohne Inhalte abzuschneiden.",
     "useLandscape": "Querformat verwenden",
     "autoLayout": "Generiertes Layout"
+  },
+  "watermark": {
+    "title": "Wasserzeichen",
+    "description": "Dein Logo über dem Video.",
+    "upload": "Logo hochladen",
+    "change": "Logo ändern",
+    "remove": "Logo entfernen",
+    "logoPreview": "Logovorschau",
+    "fileHint": "Ein transparentes PNG funktioniert am besten. Maximal 3 MB. Für nächste Clips gespeichert.",
+    "invalidFile": "Lade eine PNG-Datei mit höchstens 3 MB hoch.",
+    "uploadFailed": "Das Logo konnte nicht hochgeladen werden.",
+    "uploaded": "Logo gespeichert",
+    "removeFailed": "Das Logo konnte nicht entfernt werden.",
+    "removed": "Logo entfernt",
+    "useInClip": "Logo in diesem Clip verwenden",
+    "positionTitle": "Position",
+    "positions": {
+      "top-left": "Oben links",
+      "top-center": "Oben",
+      "top-right": "Oben rechts",
+      "bottom-left": "Unten links",
+      "center": "Mitte",
+      "bottom-right": "Unten rechts"
+    },
+    "adjustments": "Anpassungen",
+    "size": "Größe",
+    "transparency": "Transparenz"
   },
   "audioPanel": {
     "title": "Audio",

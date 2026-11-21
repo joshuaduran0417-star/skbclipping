@@ -8,6 +8,7 @@ import { AffiliateReviewActions } from "@/components/admin/affiliate-review-acti
 import { AdminTaskCancelButton } from "@/components/admin/admin-task-cancel-button";
 import { AdminUserCard } from "@/components/admin/admin-user-card";
 import { AdminPresenceProvider } from "@/components/admin/admin-presence-provider";
+import { MaintenanceSettings } from "@/components/admin/maintenance-settings";
 import {
   RuntimeSettingsForm,
   type RuntimeSetting,
@@ -17,6 +18,11 @@ import { StatusBadge } from "@/components/app/status-badge";
 import { cn } from "@/lib/utils";
 import { intlLocale } from "@/i18n/config";
 import { APP_STORE_ID } from "@/lib/site";
+import {
+  MAINTENANCE_SETTING_KEYS,
+  isMaintenanceSettingKey,
+  type MaintenanceSettingKey,
+} from "@/lib/maintenance";
 import { fetchBackend } from "@/server/backend-api";
 
 const ACTIVE_TASK_STATUSES = ["queued", "processing", "pending"];
@@ -107,6 +113,22 @@ export default async function AdminPage({
     }
   }
 
+  async function loadMaintenanceRows(): Promise<{
+    rows: Array<{ key: string; enabled: boolean }>;
+    error: boolean;
+  }> {
+    try {
+      const rows = await prisma.siteMaintenance.findMany({
+        orderBy: { key: "asc" },
+        select: { key: true, enabled: true },
+      });
+      return { rows, error: false };
+    } catch (error) {
+      console.error("Failed to load site maintenance settings:", error);
+      return { rows: [], error: true };
+    }
+  }
+
   const [
     runtimeSettings,
     totalUsers,
@@ -122,6 +144,7 @@ export default async function AdminPage({
     selectedUserTasks,
     affiliates,
     featureFlags,
+    maintenanceResult,
   ] = await Promise.all([
     loadRuntimeSettings(),
     prisma.user.count(),
@@ -271,7 +294,17 @@ export default async function AdminPage({
         updated_by_user: { select: { email: true } },
       },
     }),
+    loadMaintenanceRows(),
   ]);
+  const maintenanceSettings = maintenanceResult.rows.filter(
+    (setting): setting is typeof setting & { key: MaintenanceSettingKey } =>
+      isMaintenanceSettingKey(setting.key),
+  );
+  const maintenanceUnavailable = maintenanceResult.error ||
+    maintenanceSettings.length !== maintenanceResult.rows.length ||
+    MAINTENANCE_SETTING_KEYS.some((key) =>
+      !maintenanceSettings.some((setting) => setting.key === key),
+    );
 
   // Pending applications first; each group newest first.
   const sortedAffiliates = [...affiliates].sort(
@@ -294,7 +327,10 @@ export default async function AdminPage({
       <div>
         <h1 className="font-display text-3xl font-bold tracking-tight">{t("title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
-        <Link href="/admin/announcements" className="mt-3 inline-block text-sm font-medium text-brand underline-offset-4 hover:underline">{t("manageAnnouncements")}</Link>
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium">
+          <Link href="#maintenance" className="text-brand underline-offset-4 hover:underline">{t("maintenance.title")}</Link>
+          <Link href="/admin/announcements" className="text-brand underline-offset-4 hover:underline">{t("manageAnnouncements")}</Link>
+        </div>
       </div>
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -305,6 +341,21 @@ export default async function AdminPage({
           </div>
         ))}
       </section>
+
+      <div id="maintenance" className="scroll-mt-6">
+        <Panel title={t("maintenance.title")} description={t("maintenance.description")}>
+          {maintenanceUnavailable ? (
+            <p role="alert" className="px-5 py-5 text-sm text-red-700 dark:text-red-400">
+              {t("maintenance.loadFailed")}
+            </p>
+          ) : (
+            <MaintenanceSettings
+              settings={maintenanceSettings}
+              environmentMaintenanceEnabled={process.env.MAINTENANCE_MODE === "true"}
+            />
+          )}
+        </Panel>
+      </div>
 
       <div id="feature-flags" className="scroll-mt-6">
         <Panel title={t("flags.title")} description={t("flags.description")}>

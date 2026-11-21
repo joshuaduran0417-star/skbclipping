@@ -58,5 +58,21 @@
       "body": "Cole um link público do YouTube Live, Twitch ou Kick e escolha o intervalo de análise e quantos destaques encontrar. A IA processa cada intervalo e os clipes aparecem aqui quando ficam prontos."
     }
   },
+  "editor-hub": {
+    "choose": {
+      "title": "Edite seus clipes por aqui",
+      "body": "Escolha uma geração concluída para abrir qualquer clipe no editor e ajustar cortes, legendas, enquadramento e áudio."
+    }
+  },
+  "editor-branding": {
+    "framing": {
+      "title": "Escolha o enquadramento",
+      "body": "Abra Enquadramento para escolher Auto 9:16, imagem completa, panorâmica do falante, tela dividida ou a visualização original. A panorâmica e a tela dividida aparecem quando um layout adequado é detectado."
+    },
+    "watermark": {
+      "title": "Adicione seu logo",
+      "body": "Envie um PNG uma vez e depois adicione-o aos clipes. Em Marca-d'água, ajuste a posição, o tamanho e a transparência."
+    }
+  },
   "skip": "Pular"
 }

@@ -709,3 +709,24 @@ def test_editor_restores_generated_layout_when_raw_media_is_already_local(storag
     storage.restore_editor(directory, media=True)
     assert (directory / "clean.mp4").read_bytes() == b"wide source"
     assert (directory / "layout.mp4").read_bytes() == b"full content composition"
+
+
+async def test_orphan_scan_reclaims_media_of_deleted_user(storage):
+    from src.workers.media_cleanup import orphan_candidates, referenced
+
+    old = datetime.now(timezone.utc) - timedelta(days=2)
+    clip = storage.key("clips", "task/render/clip.mp4")
+    video = storage.key("sources", "owner/upload/video.mp4")
+    keys = [clip, video]
+
+    def paginate(Bucket, Prefix):
+        yield {"Contents": [{"Key": key, "LastModified": old} for key in keys if key.startswith(Prefix)]}
+
+    storage.client.get_paginator = Mock(return_value=SimpleNamespace(paginate=paginate))
+    candidates = list(orphan_candidates(storage))
+    assert (storage.reference(clip), False) in candidates
+    assert (storage.reference(video), False) in candidates
+
+    empty_index = {"editors": set(), "videos": set(), "clips": set(), "sources": set(), "storage": set()}
+    for key in keys:
+        assert await referenced(None, storage.reference(key), storage, index=empty_index) is False

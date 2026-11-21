@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState, type ReactNode } from "react";
+import Image from "next/image";
 import { useTranslations } from "next-intl";
 import {
   AlignCenter,
@@ -7,8 +8,10 @@ import {
   Captions,
   Clapperboard,
   Crop,
+  Droplet,
   Highlighter,
   Info,
+  LoaderCircle,
   Palette,
   Play,
   Plus,
@@ -17,6 +20,7 @@ import {
   Volume2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ApiRequestError, parseApiError } from "@/lib/api-error";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,11 +55,18 @@ import {
 import { cn } from "@/lib/utils";
 import { editorMessage, Field, Panel, Range, Section } from "./studio-ui";
 import { BRollPanel } from "./broll-panel";
-export type InspectorTab = "captions" | "framing" | "broll" | "audio" | "effects";
+export type InspectorTab =
+  | "captions"
+  | "framing"
+  | "watermark"
+  | "broll"
+  | "audio"
+  | "effects";
 
 const TABS = [
   ["captions", Captions],
   ["framing", Crop],
+  ["watermark", Droplet],
   ["broll", Clapperboard],
   ["audio", Volume2],
   ["effects", Palette],
@@ -95,18 +106,25 @@ function SwitchRow({
   label,
   checked,
   onChange,
+  disabled = false,
 }: {
   id: string;
   label: ReactNode;
   checked: boolean;
   onChange: (checked: boolean) => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <Label htmlFor={id} className="text-sm font-normal">
         {label}
       </Label>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} />
+      <Switch
+        id={id}
+        checked={checked}
+        onCheckedChange={onChange}
+        disabled={disabled}
+      />
     </div>
   );
 }
@@ -122,6 +140,8 @@ interface Props {
   update: (change: (doc: EditDocument) => EditDocument, group?: string) => void;
   applyAll: (style: CaptionStyle) => Promise<void>;
   endpoint: string;
+  watermarkAvailable: boolean;
+  onWatermarkChange: (available: boolean) => void;
   brollId: string | null;
   selectBroll: (id: string | null) => void;
 }
@@ -136,6 +156,8 @@ export function Inspector({
   update,
   applyAll,
   endpoint,
+  watermarkAvailable,
+  onWatermarkChange,
   brollId,
   selectBroll,
 }: Props) {
@@ -146,7 +168,9 @@ export function Inspector({
   const captionSize = (placement.size ?? doc.captions.size) * placement.scale;
   const scriptWords = useRef(doc.words);
   const [script, setScript] = useState<string | null>(null),
-    [applying, setApplying] = useState(false);
+    [applying, setApplying] = useState(false),
+    [watermarkBusy, setWatermarkBusy] = useState(false);
+  const watermarkInput = useRef<HTMLInputElement>(null);
   const caption = (change: Partial<CaptionStyle>, group = "caption-style") =>
     update((d) => ({ ...d, captions: { ...d.captions, ...change } }), group);
   const hookWords = (doc.hookTitle ?? "").trim().split(/\s+/).filter(Boolean);
@@ -167,6 +191,86 @@ export function Inspector({
         ...change,
       },
     }), "hook-style");
+  const setFramingPreset = (preset: EditDocument["framing"]["preset"]) =>
+    update((d) => ({
+      ...d,
+      framing: {
+        ...d.framing,
+        preset,
+        aspect: preset === "original" ? "original" : "vertical",
+        fit:
+          preset === "full_image"
+            ? "contain"
+            : preset === "auto9" && asset.hasLayout
+              ? "auto"
+              : "cover",
+        zoom: 1,
+        x: 0.5,
+        y: 0.5,
+      },
+    }));
+  const uploadWatermark = async (file?: File) => {
+    if (!file) return;
+    if (file.type !== "image/png" || file.size > 3 * 1024 * 1024) {
+      toast.error(t("watermark.invalidFile"));
+      return;
+    }
+    setWatermarkBusy(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const response = await fetch(`${endpoint}/watermark`, {
+        method: "POST",
+        body: form,
+      });
+      if (!response.ok)
+        throw new ApiRequestError(
+          await parseApiError(response, t("watermark.uploadFailed")),
+        );
+      onWatermarkChange(true);
+      update(
+        (d) => ({
+          ...d,
+          watermark: { ...d.watermark, enabled: true },
+        }),
+        "watermark",
+      );
+      toast.success(t("watermark.uploaded"));
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : t("watermark.uploadFailed"),
+      );
+    } finally {
+      setWatermarkBusy(false);
+    }
+  };
+  const removeWatermark = async () => {
+    setWatermarkBusy(true);
+    try {
+      const response = await fetch(`${endpoint}/watermark`, {
+        method: "DELETE",
+      });
+      if (!response.ok)
+        throw new ApiRequestError(
+          await parseApiError(response, t("watermark.removeFailed")),
+        );
+      onWatermarkChange(false);
+      update(
+        (d) => ({
+          ...d,
+          watermark: { ...d.watermark, enabled: false },
+        }),
+        "watermark",
+      );
+      toast.success(t("watermark.removed"));
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : t("watermark.removeFailed"),
+      );
+    } finally {
+      setWatermarkBusy(false);
+    }
+  };
   return (
     <Panel
       aria-label={t("inspector.tools")}
@@ -178,11 +282,18 @@ export function Inspector({
         className="gap-0 lg:min-h-0 lg:flex-1"
       >
         <div className="p-2">
-          <TabsList className="grid w-full grid-cols-5 rounded-xl bg-stone-100 p-1 group-data-[orientation=horizontal]/tabs:h-auto dark:bg-stone-900">
+          <TabsList className="grid w-full grid-cols-6 rounded-xl bg-stone-100 p-1 group-data-[orientation=horizontal]/tabs:h-auto dark:bg-stone-900">
             {TABS.map(([id, Icon]) => (
               <TabsTrigger
                 key={id}
                 value={id}
+                data-tour={
+                  id === "framing"
+                    ? "editor-framing-tab"
+                    : id === "watermark"
+                      ? "editor-watermark-tab"
+                      : undefined
+                }
                 className="h-auto flex-col gap-1 rounded-lg py-1.5 text-[11px] text-muted-foreground data-[state=active]:text-foreground data-[state=active]:shadow-[0_1px_2px_rgb(0_0_0/0.08)]"
               >
                 <Icon />
@@ -743,6 +854,48 @@ export function Inspector({
               title={t("framing.title")}
               description={t("framing.description")}
             >
+              <Field label={t("framing.preset")}>
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  aria-label={t("framing.preset")}
+                  className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3"
+                  value={doc.framing.preset}
+                  onValueChange={(preset) =>
+                    preset &&
+                    setFramingPreset(
+                      preset as EditDocument["framing"]["preset"],
+                    )
+                  }
+                >
+                  {(
+                    [
+                      ["auto9", "auto9"],
+                      ["full_image", "fullImage"],
+                      ["speaker_pan", "speakerPan"],
+                      ["split_screen", "splitScreen"],
+                      ["original", "original"],
+                    ] as const
+                  ).map(([value, key]) => (
+                    <ToggleGroupItem
+                      key={value}
+                      value={value}
+                      disabled={
+                        (value === "speaker_pan" && !asset.hasSpeakerPan) ||
+                        (value === "split_screen" && !asset.hasSplitScreen)
+                      }
+                      className="h-auto min-h-10 justify-center whitespace-normal px-2 py-2 text-xs"
+                    >
+                      {t(`framing.presets.${key}`)}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </Field>
+              {(!asset.hasSpeakerPan || !asset.hasSplitScreen) && (
+                <p className="text-xs text-muted-foreground">
+                  {t("framing.detectedOptions")}
+                </p>
+              )}
               {asset.landscapeRecommended && doc.framing.aspect !== "original" && <Alert><Info /><AlertDescription>
                 {t("framing.landscapeHint")}
                 <Button variant="outline" size="sm" className="mt-2 w-full" onClick={() => update(current => ({ ...current, framing: { ...current.framing, aspect: "original", fit: "contain", zoom: 1, x: .5, y: .5 } }))}>{t("framing.useLandscape")}</Button>
@@ -760,6 +913,7 @@ export function Inspector({
                       ...d,
                       framing: {
                         ...d.framing,
+                        preset: "custom",
                         aspect: aspect as EditDocument["framing"]["aspect"],
                       },
                     }))
@@ -799,6 +953,7 @@ export function Inspector({
                       ...d,
                       framing: {
                         ...d.framing,
+                        preset: "custom",
                         fit: fit as EditDocument["framing"]["fit"],
                       },
                     }))
@@ -870,6 +1025,159 @@ export function Inspector({
                 {t("framing.center")}
               </Button>
             </Section>
+          </TabsContent>
+          <TabsContent value="watermark" className="space-y-6 p-4">
+            <Section
+              title={t("watermark.title")}
+              description={t("watermark.description")}
+            >
+              <input
+                ref={watermarkInput}
+                type="file"
+                accept="image/png"
+                className="hidden"
+                aria-label={t("watermark.upload")}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  void uploadWatermark(file);
+                }}
+              />
+              <div className="flex items-center gap-3">
+                {watermarkAvailable && (
+                  <Image
+                    src={`${endpoint}/media/watermark.png`}
+                    alt={t("watermark.logoPreview")}
+                    width={80}
+                    height={80}
+                    unoptimized
+                    className="size-20 rounded-xl border border-dashed bg-[linear-gradient(45deg,#27272a_25%,transparent_25%),linear-gradient(-45deg,#27272a_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#27272a_75%),linear-gradient(-45deg,transparent_75%,#27272a_75%)] bg-[length:16px_16px] bg-[position:0_0,0_8px,8px_-8px,-8px_0] object-contain p-2"
+                  />
+                )}
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={watermarkBusy}
+                    onClick={() => watermarkInput.current?.click()}
+                  >
+                    {watermarkBusy ? (
+                      <LoaderCircle className="animate-spin" />
+                    ) : (
+                      <Droplet />
+                    )}
+                    {watermarkAvailable
+                      ? t("watermark.change")
+                      : t("watermark.upload")}
+                  </Button>
+                  {watermarkAvailable && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={watermarkBusy}
+                      onClick={() => void removeWatermark()}
+                    >
+                      {t("watermark.remove")}
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {t("watermark.fileHint")}
+              </p>
+              <SwitchRow
+                id="editor-watermark-enabled"
+                label={t("watermark.useInClip")}
+                checked={doc.watermark.enabled}
+                disabled={!watermarkAvailable || watermarkBusy}
+                onChange={(enabled) =>
+                  update(
+                    (d) => ({
+                      ...d,
+                      watermark: { ...d.watermark, enabled },
+                    }),
+                    "watermark",
+                  )
+                }
+              />
+            </Section>
+            {watermarkAvailable && doc.watermark.enabled && (
+              <>
+                <Section title={t("watermark.positionTitle")}>
+                  <ToggleGroup
+                    type="single"
+                    variant="outline"
+                    aria-label={t("watermark.positionTitle")}
+                    className="grid w-full grid-cols-3 gap-2"
+                    value={doc.watermark.position}
+                    onValueChange={(position) =>
+                      position &&
+                      update((d) => ({
+                        ...d,
+                        watermark: {
+                          ...d.watermark,
+                          position:
+                            position as EditDocument["watermark"]["position"],
+                        },
+                      }))
+                    }
+                  >
+                    {(
+                      [
+                        "top-left",
+                        "top-center",
+                        "top-right",
+                        "bottom-left",
+                        "center",
+                        "bottom-right",
+                      ] as const
+                    ).map((position) => (
+                      <ToggleGroupItem
+                        key={position}
+                        value={position}
+                        className="h-9 px-1 text-[11px]"
+                      >
+                        {t(`watermark.positions.${position}`)}
+                      </ToggleGroupItem>
+                    ))}
+                  </ToggleGroup>
+                </Section>
+                <Section title={t("watermark.adjustments")}>
+                  <Range
+                    label={t("watermark.size")}
+                    min={10}
+                    max={50}
+                    value={doc.watermark.size}
+                    unit="%"
+                    onChange={(size) =>
+                      update(
+                        (d) => ({
+                          ...d,
+                          watermark: { ...d.watermark, size },
+                        }),
+                        "watermark-size",
+                      )
+                    }
+                  />
+                  <Range
+                    label={t("watermark.transparency")}
+                    min={0}
+                    max={80}
+                    value={doc.watermark.transparency}
+                    unit="%"
+                    onChange={(transparency) =>
+                      update(
+                        (d) => ({
+                          ...d,
+                          watermark: { ...d.watermark, transparency },
+                        }),
+                        "watermark-transparency",
+                      )
+                    }
+                  />
+                </Section>
+              </>
+            )}
           </TabsContent>
           <TabsContent value="broll" className="p-4">
             <BRollPanel

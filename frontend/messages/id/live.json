@@ -19,6 +19,12 @@
   "settingsMenuLabel": "Pengaturan Live",
   "supportNoticeTitle": "Tentang rekaman Live",
   "captionStyleLabel": "Gaya subtitle",
+  "subtitleLanguageLabel": "Bahasa subtitle",
+  "subtitleLanguageShort": "Bahasa",
+  "subtitleLanguageHint": "Otomatis mendeteksi bahasa yang diucapkan. Pilihan manual mengarahkan transkripsi, bukan menerjemahkan audio.",
+  "subtitleLanguages": {
+    "auto": "Deteksi otomatis"
+  },
   "hookStyleLabel": "Gaya judul hook",
   "captionStyleShort": "Subtitle",
   "hookStyleShort": "Hook",
@@ -82,5 +88,7 @@
   "loadError": "Sesi Live tidak dapat dimuat.",
   "startError": "Rekaman tidak dapat dimulai.",
   "stopError": "Rekaman tidak dapat dihentikan.",
-  "stopping": "Menghentikan…"
+  "stopping": "Menghentikan…",
+  "stoppingHint": "Menyelesaikan interval terakhir. Ini bisa memakan waktu beberapa menit; jika siaran tidak lagi dapat dijangkau, rekaman akan ditutup otomatis.",
+  "sessionErrorTitle": "Mengapa rekaman ini berhenti"
 }

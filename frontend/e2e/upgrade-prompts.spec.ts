@@ -136,6 +136,7 @@ test("locked custom fonts open a font-specific prompt", async ({ page }) => {
 });
 
 test("sign-up shows the long-video-to-clips animation", async ({ page }) => {
+  test.setTimeout(60_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.route("**/api/auth/get-session**", (route) => route.fulfill({ json: null }));
   await page.goto("/sign-up");

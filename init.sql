@@ -136,12 +136,14 @@ CREATE TABLE IF NOT EXISTS live_stream_sessions (
     source_url TEXT NOT NULL,
     source_type VARCHAR(20) NOT NULL CHECK (source_type IN ('youtube', 'twitch', 'kick')),
     source_title VARCHAR(200),
+    game_title VARCHAR(120),
     source_video_id VARCHAR(11),
     status VARCHAR(20) NOT NULL DEFAULT 'queued'
         CHECK (status IN ('queued', 'recording', 'stopping', 'completed', 'error', 'cancelled')),
     interval_seconds INTEGER NOT NULL CHECK (interval_seconds BETWEEN 60 AND 1800),
     clips_per_interval INTEGER NOT NULL CHECK (clips_per_interval BETWEEN 1 AND 5),
     clip_length VARCHAR(20) NOT NULL DEFAULT 'auto',
+    subtitle_language VARCHAR(12) NOT NULL DEFAULT 'auto',
     output_format VARCHAR(20) NOT NULL DEFAULT 'vertical'
         CHECK (output_format IN ('vertical', 'vertical_fit', 'vertical_pan', 'vertical_split', 'original')),
     stop_requested BOOLEAN NOT NULL DEFAULT false,
@@ -174,6 +176,25 @@ CREATE TABLE IF NOT EXISTS live_stream_segments (
 );
 CREATE INDEX IF NOT EXISTS ix_live_stream_segments_session
     ON live_stream_segments (session_id, segment_index);
+
+-- Gaming module projects: one row per uploaded video or LIVE segment (plan 021)
+CREATE TABLE IF NOT EXISTS gaming_projects (
+    id VARCHAR(36) PRIMARY KEY,
+    user_id VARCHAR(36) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    task_id VARCHAR(36) REFERENCES tasks(id) ON DELETE CASCADE,
+    live_session_id VARCHAR(32) REFERENCES live_stream_sessions(id) ON DELETE CASCADE,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'detecting', 'detected', 'needs_manual', 'error')),
+    config JSONB NOT NULL DEFAULT '{}'::jsonb,
+    detection JSONB NOT NULL DEFAULT '{}'::jsonb,
+    game_title VARCHAR(120),
+    game_confidence INTEGER CHECK (game_confidence BETWEEN 0 AND 100),
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CHECK (num_nonnulls(task_id, live_session_id) = 1)
+);
+CREATE INDEX IF NOT EXISTS ix_gaming_projects_user_created
+    ON gaming_projects (user_id, created_at DESC);
 
 CREATE TABLE processing_cache (
     cache_key VARCHAR(255) PRIMARY KEY,
@@ -398,6 +419,35 @@ VALUES (
     false,
     false
 );
+-- Gaming module is under construction: admins only until it opens to users.
+INSERT INTO feature_flags (key, description, web_enabled, ios_enabled, admins_bypass)
+VALUES (
+    'gaming',
+    'Gaming module at /gaming: facecam on top, gameplay below, 9:16. Admins only while it is built. Turn on per platform when it opens to users.',
+    false,
+    false,
+    true
+);
+
+-- Global and per-area web maintenance switches controlled from /admin.
+CREATE TABLE site_maintenance (
+    key VARCHAR(64) PRIMARY KEY,
+    enabled BOOLEAN NOT NULL DEFAULT false,
+    updated_by VARCHAR(36) REFERENCES users(id) ON DELETE SET NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_site_maintenance_updated_by ON site_maintenance (updated_by);
+INSERT INTO site_maintenance (key, enabled) VALUES
+    ('global', false),
+    ('create', false),
+    ('live', false),
+    ('library', false),
+    ('social', false),
+    ('analytics', false),
+    ('agents', false),
+    ('api', false),
+    ('settings', false),
+    ('editor', false);
 
 CREATE INDEX idx_api_keys_user_id ON api_keys(user_id);
 CREATE INDEX idx_api_keys_key_hash ON api_keys(key_hash);

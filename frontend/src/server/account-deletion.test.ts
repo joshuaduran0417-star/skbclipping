@@ -1,4 +1,9 @@
-import { ACTIVE_STRIPE_SUBSCRIPTION_MESSAGE, prepareAccountDeletion } from "./account-deletion";
+import {
+  ACTIVE_STRIPE_SUBSCRIPTION_MESSAGE,
+  StripeCancelError,
+  cancelActiveWork,
+  prepareAccountDeletion,
+} from "./account-deletion";
 import { getPrismaClient } from "@/server/prisma";
 import { getStripeClient } from "@/lib/stripe";
 import { fetchBackend } from "@/server/backend-api";
@@ -132,5 +137,88 @@ describe("prepareAccountDeletion", () => {
 
     await expect(prepareAccountDeletion("user-1")).rejects.toBeTruthy();
     expect(fetchBackend).not.toHaveBeenCalled();
+  });
+});
+
+describe("prepareAccountDeletion with cancelStripe", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(fetchBackend).mockResolvedValue(new Response(null, { status: 200 }));
+  });
+
+  it("B10: cancels a billable Stripe subscription and deletes sources", async () => {
+    const cancel = vi.fn().mockResolvedValue({});
+    vi.mocked(getStripeClient).mockReturnValue({ subscriptions: { cancel } } as never);
+    const { deleteMany } = mockPrisma(stripeUser);
+
+    await expect(prepareAccountDeletion("user-1", { cancelStripe: true })).resolves.toBeUndefined();
+    expect(cancel).toHaveBeenCalledWith("sub_123");
+    expect(deleteMany).toHaveBeenCalled();
+  });
+
+  it("continues when Stripe says the subscription is already gone", async () => {
+    const cancel = vi.fn().mockRejectedValue(Object.assign(new Error("gone"), { code: "resource_missing" }));
+    vi.mocked(getStripeClient).mockReturnValue({ subscriptions: { cancel } } as never);
+    const { deleteMany } = mockPrisma(stripeUser);
+
+    await expect(prepareAccountDeletion("user-1", { cancelStripe: true })).resolves.toBeUndefined();
+    expect(deleteMany).toHaveBeenCalled();
+  });
+
+  it("B11: throws StripeCancelError on other Stripe errors without touching sources", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const cancel = vi.fn().mockRejectedValue(Object.assign(new Error("boom"), { code: "api_error" }));
+    vi.mocked(getStripeClient).mockReturnValue({ subscriptions: { cancel } } as never);
+    const { deleteMany } = mockPrisma(stripeUser);
+
+    await expect(prepareAccountDeletion("user-1", { cancelStripe: true })).rejects.toBeInstanceOf(
+      StripeCancelError,
+    );
+    expect(deleteMany).not.toHaveBeenCalled();
+    expect(fetchBackend).not.toHaveBeenCalled();
+  });
+});
+
+describe("cancelActiveWork", () => {
+  const findMany = vi.fn();
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(getPrismaClient).mockReturnValue({ task: { findMany } } as never);
+  });
+
+  it("B12: cancels active tasks and stops active Live sessions as the user", async () => {
+    findMany.mockResolvedValue([{ id: "t1" }]);
+    vi.mocked(fetchBackend).mockImplementation(async (path: string) =>
+      path === "/live/sessions"
+        ? new Response(
+            JSON.stringify({
+              sessions: [
+                { id: "l1", status: "recording" },
+                { id: "l2", status: "completed" },
+              ],
+            }),
+          )
+        : new Response(null, { status: 200 }),
+    );
+
+    await cancelActiveWork("user-1");
+
+    expect(findMany).toHaveBeenCalledWith({
+      where: { user_id: "user-1", status: { in: ["pending", "queued", "processing"] } },
+      select: { id: true },
+    });
+    expect(fetchBackend).toHaveBeenCalledWith("/tasks/t1/cancel", { method: "POST", userId: "user-1" });
+    expect(fetchBackend).toHaveBeenCalledWith("/live/sessions", { userId: "user-1" });
+    expect(fetchBackend).toHaveBeenCalledWith("/live/sessions/l1/stop", { method: "POST", userId: "user-1" });
+    expect(fetchBackend).not.toHaveBeenCalledWith("/live/sessions/l2/stop", expect.anything());
+  });
+
+  it("B13: resolves even when the backend rejects", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    findMany.mockResolvedValue([{ id: "t1" }]);
+    vi.mocked(fetchBackend).mockRejectedValue(new Error("backend down"));
+
+    await expect(cancelActiveWork("user-1")).resolves.toBeUndefined();
   });
 });

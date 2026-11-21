@@ -73,6 +73,7 @@
     "joined": "{email} · bergabung {date}",
     "activeTime": "Sesi aktif: {duration}",
     "offline": "Luring",
+    "presenceUnavailable": "Waktu sesi sementara tidak tersedia. Sistem akan mencoba kembali secara otomatis.",
     "minutesUsed": "{minutes} mnt video digunakan bulan ini",
     "taskCount": "{count} tugas",
     "viewTasks": "Lihat tugas pengguna untuk {email}",
@@ -97,7 +98,27 @@
     "saveChanges": "Simpan perubahan",
     "planUpdateFailed": "Gagal memperbarui paket",
     "externalSubscriptionActive": "Langganan Stripe atau App Store yang aktif harus dikelola melalui penyedianya.",
-    "planExpires": "Paket admin berlaku sampai {date}"
+    "planExpires": "Paket admin berlaku sampai {date}",
+    "delete": {
+      "action": "Hapus akun",
+      "dialogTitle": "Hapus {email}?",
+      "dialogBody": "Ini menghapus akun secara permanen beserta semua tugas, klip, dan koneksi sosialnya, membatalkan langganan Stripe-nya, dan menghentikan job serta Live yang sedang berjalan. Tindakan ini tidak dapat dibatalkan.",
+      "appStoreNote": "Jika pengguna ini membayar lewat App Store, langganan tetap aktif: hanya pengguna yang dapat membatalkannya di pengaturan Apple.",
+      "confirmLabel": "Ketik {email} untuk mengonfirmasi",
+      "confirm": "Hapus permanen",
+      "deleting": "Menghapus...",
+      "deleted": "{email} telah dihapus",
+      "appStoreWarning": "{email} telah dihapus, tetapi langganan App Store-nya masih aktif. Hanya pengguna yang dapat membatalkannya di pengaturan Apple.",
+      "errors": {
+        "CANNOT_DELETE_SELF": "Anda tidak dapat menghapus akun Anda sendiri dari sini.",
+        "EMAIL_MISMATCH": "Email yang Anda ketik tidak cocok dengan akun ini.",
+        "USER_NOT_FOUND": "Pengguna ini sudah tidak ada. Muat ulang halaman.",
+        "LAST_ADMIN": "Anda tidak dapat menghapus admin terakhir.",
+        "STRIPE_CANCEL_FAILED": "Langganan Stripe tidak dapat dibatalkan, sehingga akun tidak dihapus. Coba lagi.",
+        "FORBIDDEN": "Anda tidak memiliki izin untuk menghapus akun.",
+        "generic": "Gagal menghapus akun."
+      }
+    }
   },
   "explorer": {
     "title": "Penjelajah tugas pengguna",
@@ -177,5 +198,27 @@
     "empty": "Belum ada feature flag.",
     "toggle": "{flag} di {platform}",
     "updateFailed": "Gagal memperbarui flag"
+  },
+  "maintenance": {
+    "title": "Pemeliharaan",
+    "description": "Blokir sementara area tertentu atau seluruh situs untuk pengguna. Admin tetap memiliki akses.",
+    "global": "Seluruh situs",
+    "globalDescription": "Blokir semua halaman untuk pengguna non-admin.",
+    "sectionDescription": "Masukkan {section} ke mode pemeliharaan untuk pengguna.",
+    "environmentOverride": "MAINTENANCE_MODE aktif di lingkungan server dan tidak dapat dinonaktifkan di sini.",
+    "toggle": "Pemeliharaan {section}",
+    "updateFailed": "Gagal memperbarui pemeliharaan",
+    "loadFailed": "Kontrol pemeliharaan tidak dapat dimuat. Terapkan migrasi database site_maintenance, lalu muat ulang halaman ini.",
+    "sections": {
+      "create": "Buat",
+      "live": "Live",
+      "library": "Pustaka",
+      "social": "Media sosial",
+      "analytics": "Analitik",
+      "agents": "Agen",
+      "api": "Pengaturan API",
+      "settings": "Pengaturan",
+      "editor": "Editor"
+    }
   }
 }

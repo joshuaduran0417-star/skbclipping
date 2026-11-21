@@ -87,6 +87,7 @@ async def test_live_segment_processing_preserves_selected_styles(monkeypatch, tm
         "clip_length": "auto",
         "clips_per_interval": 2,
         "output_format": "vertical_split",
+        "subtitle_language": "es",
     }
 
     @asynccontextmanager
@@ -138,9 +139,81 @@ async def test_live_segment_processing_preserves_selected_styles(monkeypatch, tm
     assert metadata["caption_template"] == "hormozi"
     assert metadata["hook_style"] == "boxed"
     assert metadata["output_format"] == "vertical_split"
+    assert metadata["subtitle_language"] == "es"
     assert enqueue.await_args.kwargs["hook_style"] == "boxed"
     assert enqueue.await_args.args[9] == "hormozi"
     assert enqueue.await_args.args[11] == "vertical_split"
+
+
+async def test_live_segment_maps_legacy_gaming_session_to_vertical(monkeypatch, tmp_path):
+    config = SimpleNamespace(
+        default_processing_mode="fast",
+        monetization_enabled=False,
+        temp_dir=str(tmp_path),
+    )
+    db = object()
+    session = {
+        "id": "session-1",
+        "user_id": "owner",
+        "clip_length": "auto",
+        "clips_per_interval": 2,
+        "output_format": "gaming",
+        "subtitle_language": "es",
+    }
+
+    @asynccontextmanager
+    async def no_op_allowance_guard(*_args, **_kwargs):
+        yield
+
+    class TaskServiceStub:
+        def __init__(self, *_args):
+            pass
+
+        async def create_task_with_source(self, **kwargs):
+            assert kwargs["caption_template"] == "hormozi"
+            return "task-1"
+
+    class BillingStub:
+        async def get_usage_summary(self, _user_id):
+            return {"monetization_enabled": False}
+
+        async def assert_can_create_task(self, *_args):
+            return None
+
+    monkeypatch.setattr(live_worker, "get_config", lambda: config)
+    monkeypatch.setattr(live_worker, "AsyncSessionLocal", lambda: _db_context(db))
+    monkeypatch.setattr(live_worker, "generation_allowance_guard", no_op_allowance_guard)
+    monkeypatch.setattr(live_worker, "TaskService", TaskServiceStub)
+    monkeypatch.setattr(live_worker, "BillingService", lambda *_args: BillingStub())
+    monkeypatch.setattr(live_worker.TaskRepository, "save_source_metadata", AsyncMock())
+    repository = live_worker.LiveSessionRepository()
+    monkeypatch.setattr(
+        repository, "create_segment", AsyncMock(return_value={"id": "segment-1"})
+    )
+    monkeypatch.setattr(repository, "update_segment", AsyncMock())
+    monkeypatch.setattr(live_worker, "LiveSessionRepository", lambda: repository)
+    enqueue = AsyncMock(return_value="job-1")
+    monkeypatch.setattr(live_worker.JobQueue, "enqueue_processing_job", enqueue)
+
+    await live_worker._enqueue_segment(
+        session,
+        0,
+        tmp_path / "segment.mp4",
+        300,
+        caption_template="hormozi",
+        hook_style="boxed",
+        output_format="gaming",
+    )
+
+    live_worker.TaskRepository.save_source_metadata.assert_awaited_once()
+    metadata = live_worker.TaskRepository.save_source_metadata.await_args.args[2]
+    assert metadata["caption_template"] == "hormozi"
+    assert metadata["hook_style"] == "boxed"
+    assert metadata["output_format"] == "vertical"
+    assert metadata["subtitle_language"] == "es"
+    assert enqueue.await_args.kwargs["hook_style"] == "boxed"
+    assert enqueue.await_args.args[9] == "hormozi"
+    assert enqueue.await_args.args[11] == "vertical"
 
 
 def _db_context(db):
@@ -171,6 +244,7 @@ def test_live_media_resolution_requires_an_active_broadcast(monkeypatch):
             return {
                 "is_live": True,
                 "title": "Public live",
+                "categories": ["Gaming", "Apex Legends"],
                 "url": "https://media.example/live.m3u8",
             }
 
@@ -241,6 +315,19 @@ def test_live_media_resolution_returns_video_id_for_youtube_channel(monkeypatch)
         "Public live",
         "DxgDeW-gIcU",
     )
+
+
+def test_game_title_reads_specific_platform_category():
+    assert live_capture._game_title_from_info(
+        {"categories": ["Gaming", "Apex Legends"]}
+    ) == "Apex Legends"
+
+
+def test_game_title_ignores_generic_live_categories():
+    assert live_capture._game_title_from_info({"category": "Gaming"}) is None
+    assert live_capture._game_title_from_info(
+        {"categories": ["Just Chatting", "Gaming"]}
+    ) is None
 
 
 def test_live_media_resolution_rejects_offline_channels(monkeypatch):

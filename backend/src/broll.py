@@ -20,7 +20,7 @@ import re
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Awaitable, Callable, Dict, Iterable, List, Optional, Sequence
 
 import httpx
 
@@ -61,6 +61,7 @@ HTTP_TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 _search_cache: Dict[tuple, tuple[float, List[Dict[str, Any]]]] = {}
 _rate_limited_until = 0.0
 _download_locks: Dict[str, asyncio.Lock] = {}
+_download_lock_users: Dict[str, int] = {}
 
 
 def broll_configured() -> bool:
@@ -76,6 +77,17 @@ def broll_cache_dir() -> Path:
 # --------------------------------------------------------------------------
 
 
+def _pause_on_rate_limit(response: httpx.Response) -> None:
+    """Stop every Pexels call until the quota resets (or for an hour)."""
+    global _rate_limited_until
+    reset = response.headers.get("X-Ratelimit-Reset")
+    try:
+        _rate_limited_until = float(reset) if reset else time.time() + 3600
+    except ValueError:
+        _rate_limited_until = time.time() + 3600
+    logger.warning("Pexels rate limit reached; B-roll paused until %s", int(_rate_limited_until))
+
+
 async def search_pexels_videos(
     query: str,
     orientation: str = "portrait",
@@ -87,7 +99,6 @@ async def search_pexels_videos(
     Results are cached in-process, and a 429 pauses every search until the
     quota resets instead of spending the rest of the job on failing requests.
     """
-    global _rate_limited_until
     api_key = get_config().pexels_api_key
     query = " ".join((query or "").split())[:80]
     if not api_key or not query:
@@ -112,12 +123,7 @@ async def search_pexels_videos(
         return []
 
     if response.status_code == 429:
-        reset = response.headers.get("X-Ratelimit-Reset")
-        try:
-            _rate_limited_until = float(reset) if reset else time.time() + 3600
-        except ValueError:
-            _rate_limited_until = time.time() + 3600
-        logger.warning("Pexels rate limit reached; B-roll paused until %s", int(_rate_limited_until))
+        _pause_on_rate_limit(response)
         return []
     if response.status_code != 200:
         logger.warning("Pexels search returned HTTP %s for %r", response.status_code, query)
@@ -431,20 +437,28 @@ async def ensure_broll_file(entry: Dict[str, Any]) -> Optional[Path]:
         path = broll_file_path(entry)
     except (KeyError, TypeError, ValueError):
         return None
-    lock = _download_locks.setdefault(str(path), asyncio.Lock())
-    async with lock:
-        if path.is_file() and path.stat().st_size > 0:
-            path.touch()
+    key = str(path)
+    lock = _download_locks.setdefault(key, asyncio.Lock())
+    _download_lock_users[key] = _download_lock_users.get(key, 0) + 1
+    try:
+        async with lock:
+            if path.is_file() and path.stat().st_size > 0:
+                path.touch()
+                return path
+            if not entry.get("file_url") or not await _download(entry["file_url"], path):
+                return None
+            # A 200 can still be an error page or a truncated file, and one bad
+            # input would fail the whole clip render.
+            if not await asyncio.to_thread(_is_playable_video, path):
+                logger.warning("B-roll download for %s is not a playable video", entry.get("pexels_id"))
+                path.unlink(missing_ok=True)
+                return None
             return path
-        if not entry.get("file_url") or not await _download(entry["file_url"], path):
-            return None
-        # A 200 can still be an error page or a truncated file, and one bad
-        # input would fail the whole clip render.
-        if not await asyncio.to_thread(_is_playable_video, path):
-            logger.warning("B-roll download for %s is not a playable video", entry.get("pexels_id"))
-            path.unlink(missing_ok=True)
-            return None
-        return path
+    finally:
+        _download_lock_users[key] -= 1
+        if _download_lock_users[key] <= 0:
+            _download_lock_users.pop(key, None)
+            _download_locks.pop(key, None)
 
 
 def _is_playable_video(path: Path) -> bool:
@@ -749,17 +763,24 @@ async def search_footage(
     return results
 
 
-async def fetch_pexels_video(video_id: int) -> Optional[Dict[str, Any]]:
+async def fetch_pexels_video(
+    video_id: int, before_request: Optional[Callable[[], Awaitable[None]]] = None
+) -> Optional[Dict[str, Any]]:
     """One Pexels video by id (to re-resolve a rendition's download link)."""
     api_key = get_config().pexels_api_key
     if not api_key or time.time() < _rate_limited_until:
         return None
+    if before_request is not None:
+        await before_request()
     try:
         async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
             response = await client.get(
                 PEXELS_VIDEO_URL.format(id=int(video_id)), headers={"Authorization": api_key}
             )
     except httpx.HTTPError:
+        return None
+    if response.status_code == 429:
+        _pause_on_rate_limit(response)
         return None
     if response.status_code != 200:
         return None
@@ -770,7 +791,9 @@ async def fetch_pexels_video(video_id: int) -> Optional[Dict[str, Any]]:
     return video if isinstance(video, dict) else None
 
 
-async def ensure_footage_file(footage: Dict[str, Any]) -> Optional[Path]:
+async def ensure_footage_file(
+    footage: Dict[str, Any], before_fetch: Optional[Callable[[], Awaitable[None]]] = None
+) -> Optional[Path]:
     """Local copy of editor footage; re-resolves the link if the stored one fails."""
     entry = {
         "pexels_id": footage["id"],
@@ -781,7 +804,7 @@ async def ensure_footage_file(footage: Dict[str, Any]) -> Optional[Path]:
     path = await ensure_broll_file(entry)
     if path is not None:
         return path
-    video = await fetch_pexels_video(int(footage["id"]))
+    video = await fetch_pexels_video(int(footage["id"]), before_request=before_fetch)
     for item in (video or {}).get("video_files") or []:
         link = str(item.get("link") or "")
         if (

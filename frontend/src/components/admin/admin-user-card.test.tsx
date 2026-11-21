@@ -16,6 +16,9 @@ vi.mock("@/components/admin/admin-user-toggle", () => ({
 vi.mock("@/components/admin/legacy-hd-toggle", () => ({
   LegacyHdToggle: () => <button type="button">Keep 1080p</button>,
 }));
+vi.mock("@/components/admin/admin-delete-user-button", () => ({
+  AdminDeleteUserButton: () => <button type="button">Delete account</button>,
+}));
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string, values?: { count?: number; email?: string; minutes?: number; duration?: string }) => {
     const messages: Record<string, string> = {
@@ -192,5 +195,14 @@ describe("AdminUserCard", () => {
     ));
     expect(refresh).toHaveBeenCalled();
     expect(refreshBillingSummary).toHaveBeenCalledOnce();
+  });
+
+  it("hides delete for the current user", () => {
+    const props = { user, taskCount: 0, selected: false, minutesUsed: 0, joinedLabel: "joined today" };
+    const { unmount } = render(<AdminUserCard {...props} isCurrentUser={false} />);
+    expect(screen.getByRole("button", { name: "Delete account" })).toBeInTheDocument();
+    unmount();
+    render(<AdminUserCard {...props} isCurrentUser />);
+    expect(screen.queryByRole("button", { name: "Delete account" })).not.toBeInTheDocument();
   });
 });

@@ -78,11 +78,28 @@ class CaptionStyle(Model):
 
 
 class Framing(Model):
+    preset: Literal[
+        "auto9", "full_image", "speaker_pan", "split_screen", "original", "custom"
+    ] = "auto9"
     aspect: Literal["vertical", "square", "original"] = "vertical"
     fit: Literal["contain", "cover", "auto"] = "cover"
     zoom: float = Field(default=1, ge=1, le=3)
     x: float = Field(default=0.5, ge=0, le=1)
     y: float = Field(default=0.5, ge=0, le=1)
+
+
+class Watermark(Model):
+    enabled: bool = False
+    position: Literal[
+        "top-left",
+        "top-center",
+        "top-right",
+        "bottom-left",
+        "center",
+        "bottom-right",
+    ] = "bottom-right"
+    size: float = Field(default=30, ge=10, le=50)
+    transparency: float = Field(default=20, ge=0, le=80)
 
 
 class Effects(Model):
@@ -171,6 +188,7 @@ class EditDocument(Model):
     words: list[Word] = Field(default_factory=list, max_length=5000)
     captions: CaptionStyle = Field(default_factory=CaptionStyle)
     framing: Framing = Field(default_factory=Framing)
+    watermark: Watermark = Field(default_factory=Watermark)
     effects: Effects = Field(default_factory=Effects)
     volume: float = Field(default=1, ge=0, le=2)
     muted: bool = False
@@ -253,6 +271,31 @@ def output_size(document: EditDocument, width: int, height: int):
         return 1080, 1920
     scale = min(1, 1920 / max(width, height))
     return max(2, int(width * scale) // 2 * 2), max(2, int(height * scale) // 2 * 2)
+
+
+def watermark_overlay_filter(
+    width: int, height: int, watermark: Watermark, input_index: int
+) -> str:
+    logo_width = max(2, round(width * watermark.size / 100 / 2) * 2)
+    logo_height = max(2, round(height * 0.18 / 2) * 2)
+    margin = max(8, round(min(width, height) * 0.035))
+    positions = {
+        "top-left": (str(margin), str(margin)),
+        "top-center": ("(W-w)/2", str(margin)),
+        "top-right": (f"W-w-{margin}", str(margin)),
+        "bottom-left": (str(margin), f"H-h-{margin}"),
+        "center": ("(W-w)/2", "(H-h)/2"),
+        "bottom-right": (f"W-w-{margin}", f"H-h-{margin}"),
+    }
+    x, y = positions[watermark.position]
+    opacity = 1 - watermark.transparency / 100
+    return (
+        f"[{input_index}:v]scale={logo_width}:{logo_height}:"
+        f"force_original_aspect_ratio=decrease,format=rgba,"
+        f"colorchannelmixer=aa={opacity:.3f}[watermark];"
+        f"[watermark-base][watermark]overlay=x={x}:y={y}:"
+        "eof_action=repeat:shortest=1[watermarked]"
+    )
 
 
 def mapped_words(document: EditDocument):
@@ -489,10 +532,27 @@ def render_document(
     # a sub-frame B-roll fragment. Keep the editable draft and its IDs intact.
     document = document.model_copy(update={"segments": continuous_segments(document.segments)})
 
-    source = directory / ("layout.mp4" if document.framing.fit == "auto" and document.framing.aspect == "vertical" and (directory / "layout.mp4").exists() else "clean.mp4")
+    framing = document.framing
+    source_name = "clean.mp4"
+    if framing.preset == "speaker_pan":
+        source_name = "speaker-pan.mp4"
+    elif framing.preset == "split_screen":
+        source_name = "split-screen.mp4"
+    elif (
+        framing.preset == "auto9"
+        or (
+            framing.preset == "custom"
+            and framing.fit == "auto"
+            and framing.aspect == "vertical"
+        )
+    ) and (directory / "layout.mp4").exists():
+        source_name = "layout.mp4"
+    source = directory / source_name
+    if not source.exists():
+        raise ValueError(f"The selected {framing.preset} framing is unavailable")
     sw, sh = _ffprobe_size(source)
     width, height = output_size(document, sw, sh)
-    framing, fx = document.framing, document.effects
+    fx = document.effects
     scale = (max if framing.fit == "cover" else min)(
         width / sw, height / sh
     ) * framing.zoom
@@ -554,15 +614,24 @@ def render_document(
         total,
         min_duration=BROLL_MIN_SECONDS,
     )
+    # Footage fills the output frame over the framed, graded picture and
+    # under the watermark and captions, as in the preview.
+    filters.append(f"[video]{geometry},{effects}[framed]")
+    base = "[framed]"
     if overlays:
-        # Footage fills the output frame over the framed, graded picture and
-        # under the captions, as in the preview.
-        filters.append(f"[video]{geometry},{effects}[framed]")
-        graph, label = broll_overlay_graph("[framed]", overlays, width, height)
+        graph, base = broll_overlay_graph(base, overlays, width, height)
         filters.append(graph)
-        filters.append(f"{label}{subtitles}[outv]")
-    else:
-        filters.append(f"[video]{geometry},{effects},{subtitles}[outv]")
+    watermark_path = directory / "watermark.png"
+    has_watermark = document.watermark.enabled and watermark_path.is_file()
+    if has_watermark:
+        watermark_input_index = 1 + len(overlays)
+        filters.append(
+            watermark_overlay_filter(
+                width, height, document.watermark, watermark_input_index
+            ).replace("[watermark-base]", base)
+        )
+        base = "[watermarked]"
+    filters.append(f"{base}{subtitles}[outv]")
     # Mixed source/stock frame rates must not make ffmpeg duplicate tail frames.
     filters.append("[outv]fps=30[finalv]")
     if audio:
@@ -577,6 +646,7 @@ def render_document(
         "-i",
         str(source),
         *broll_input_args(overlays),
+        *(["-loop", "1", "-i", str(watermark_path)] if has_watermark else []),
         "-filter_complex",
         ";".join(filters),
         "-map",

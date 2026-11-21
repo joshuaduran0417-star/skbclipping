@@ -9,9 +9,9 @@ from sqlalchemy import text
 
 _SESSION_FIELDS = (
     "id", "user_id", "source_url", "source_type", "source_title",
-    "source_video_id", "status",
+    "source_video_id", "game_title", "status",
     "interval_seconds", "clips_per_interval", "clip_length", "stop_requested",
-    "output_format",
+    "output_format", "subtitle_language",
     "captured_seconds", "error_message", "worker_job_id", "started_at",
     "ended_at", "created_at", "updated_at",
 )
@@ -39,20 +39,23 @@ class LiveSessionRepository:
         clips_per_interval,
         clip_length,
         output_format="vertical",
+        subtitle_language="auto",
     ):
         session_id = uuid4().hex
         result = await db.execute(text("""
             INSERT INTO live_stream_sessions (
                 id, user_id, source_url, source_type, interval_seconds,
-                clips_per_interval, clip_length, output_format
+                clips_per_interval, clip_length, output_format, subtitle_language
             ) VALUES (
-                :id, :user, :url, :source, :interval, :clips, :length, :format
+                :id, :user, :url, :source, :interval, :clips, :length, :format,
+                :subtitle_language
             )
             RETURNING *
         """), {
             "id": session_id, "user": user_id, "url": url, "source": source_type,
             "interval": interval_seconds, "clips": clips_per_interval,
             "length": clip_length, "format": output_format,
+            "subtitle_language": subtitle_language,
         })
         await db.commit()
         return _row_dict(result.mappings().first())
@@ -90,13 +93,16 @@ class LiveSessionRepository:
         """), {"id": session_id, "job": job_id})
         await db.commit()
 
-    async def start_capture(self, db, session_id: str, title: str) -> bool:
+    async def start_capture(
+        self, db, session_id: str, title: str, *, game_title: str | None = None
+    ) -> bool:
         result = await db.execute(text("""
             UPDATE live_stream_sessions
             SET status = 'recording', source_title = :title,
+                game_title = COALESCE(:game_title, game_title),
                 started_at = COALESCE(started_at, NOW()), updated_at = NOW()
             WHERE id = :id AND status IN ('queued', 'recording') AND stop_requested = false
-        """), {"id": session_id, "title": title})
+        """), {"id": session_id, "title": title, "game_title": game_title})
         await db.commit()
         return result.rowcount == 1
 
@@ -138,6 +144,56 @@ class LiveSessionRepository:
             WHERE id = :id
         """), {"id": session_id, "status": status, "error": error})
         await db.commit()
+
+    async def touch(self, db, session_id: str) -> None:
+        await db.execute(text("""
+            UPDATE live_stream_sessions SET updated_at = NOW()
+            WHERE id = :id AND status IN ('recording', 'stopping')
+        """), {"id": session_id})
+        await db.commit()
+
+    async def list_stale_sessions(
+        self, db, *, stale_seconds: int, queued_stale_seconds: int, limit: int
+    ) -> list[dict]:
+        result = await db.execute(text("""
+            SELECT id, user_id, status, stop_requested
+            FROM live_stream_sessions
+            WHERE (status IN ('recording', 'stopping')
+                   AND updated_at < NOW() - make_interval(secs => :stale_seconds))
+               OR (status = 'queued'
+                   AND updated_at < NOW() - make_interval(secs => :queued_stale_seconds))
+            ORDER BY updated_at
+            LIMIT :limit
+        """), {
+            "stale_seconds": stale_seconds,
+            "queued_stale_seconds": queued_stale_seconds,
+            "limit": limit,
+        })
+        return [dict(row) for row in result.mappings().all()]
+
+    async def close_orphaned(
+        self, db, session_id: str, *, statuses: tuple[str, ...],
+        stale_seconds: int, error: str,
+    ) -> str | None:
+        result = await db.execute(text("""
+            UPDATE live_stream_sessions
+            SET status = CASE
+                    WHEN stop_requested AND status = 'queued' THEN 'cancelled'
+                    WHEN stop_requested THEN 'completed'
+                    ELSE 'error'
+                END,
+                error_message = CASE WHEN stop_requested THEN NULL ELSE :error END,
+                ended_at = NOW(), updated_at = NOW()
+            WHERE id = :id AND status = ANY(:statuses)
+              AND updated_at < NOW() - make_interval(secs => :stale_seconds)
+            RETURNING status
+        """), {
+            "id": session_id, "statuses": list(statuses),
+            "stale_seconds": stale_seconds, "error": error,
+        })
+        final = result.scalar_one_or_none()
+        await db.commit()
+        return final
 
     async def add_captured_seconds(self, db, session_id: str, seconds: int) -> None:
         await db.execute(text("""

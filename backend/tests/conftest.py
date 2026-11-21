@@ -18,6 +18,7 @@ from src.config import Config, set_config_override
 from src.database import configure_database, init_db, reset_database_state
 from src.main import create_app
 from src import feature_flags as feature_flags_module
+from tests.db_guard import production_database_reason
 
 
 class _FakeRedisPool:
@@ -57,13 +58,19 @@ class FakeQueueAdapter:
 
 @pytest.fixture(scope="session")
 def test_database_url():
-    return os.getenv("TEST_DATABASE_URL") or os.getenv("DATABASE_URL")
+    # Only TEST_DATABASE_URL: DATABASE_URL is the app's own (production) database.
+    url = os.getenv("TEST_DATABASE_URL")
+    if url:
+        reason = production_database_reason(url, os.environ)
+        if reason:
+            pytest.exit(f"Refusing to run database tests: {reason}", returncode=4)
+    return url
 
 
 @pytest.fixture(scope="session")
 async def initialized_database(test_database_url):
     if not test_database_url:
-        pytest.skip("DATABASE_URL or TEST_DATABASE_URL must be set for backend tests")
+        pytest.skip("TEST_DATABASE_URL must be set for database-backed tests")
 
     engine = create_async_engine(test_database_url, poolclass=NullPool)
     configure_database(engine=engine)
@@ -87,6 +94,16 @@ async def db_session(initialized_database):
             await session.close()
 
 
+@pytest.fixture(autouse=True)
+def _rate_limit_off(monkeypatch):
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "false")
+
+
+@pytest.fixture(autouse=True)
+def _provider_quotas_off(monkeypatch):
+    monkeypatch.setenv("PROVIDER_QUOTAS_ENABLED", "false")
+
+
 @pytest.fixture()
 async def app(db_session):
     config = Config()
@@ -94,6 +111,7 @@ async def app(db_session):
     config.monetization_enabled = False
     config.backend_auth_secret = "test-backend-auth-secret"
     config.allow_unsigned_backend_auth = False
+    config.rate_limit_enabled = False
     config.redis_host = os.getenv("REDIS_HOST", "127.0.0.1")
     config.redis_port = int(os.getenv("REDIS_PORT", "6379"))
 

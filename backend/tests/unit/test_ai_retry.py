@@ -18,6 +18,42 @@ def retry_sleep(monkeypatch):
     return sleep
 
 
+@pytest.fixture(autouse=True)
+def isolate_primary_quota_blocks():
+    original = ai._primary_blocked_until.copy()
+    ai._primary_blocked_until.clear()
+    yield
+    ai._primary_blocked_until.clear()
+    ai._primary_blocked_until.update(original)
+
+
+def daily_quota_body(
+    retry_delay="41574s",
+    quota_id="GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+):
+    details = [
+        {
+            "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+            "violations": [
+                {
+                    "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                    "quotaId": quota_id,
+                    "quotaDimensions": {"location": "global", "model": "gemini-3-flash"},
+                    "quotaValue": "20",
+                }
+            ],
+        }
+    ]
+    if retry_delay is not None:
+        details.append(
+            {
+                "@type": "type.googleapis.com/google.rpc.RetryInfo",
+                "retryDelay": retry_delay,
+            }
+        )
+    return {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "details": details}}
+
+
 async def test_analysis_recovers_from_gemini_overload_without_changing_prompt(
     monkeypatch, retry_sleep
 ):
@@ -146,6 +182,176 @@ async def test_exhausted_overload_is_bounded_and_has_safe_error(monkeypatch, ret
     assert "sensitive transcript" not in str(caught.value)
     assert "sensitive transcript" not in caplog.text
     assert "sensitive transcript" not in "".join(traceback.format_exception(caught.value))
+
+
+async def test_daily_quota_fails_over_without_sleep(monkeypatch, retry_sleep, caplog):
+    model_name = "google-gla:gemini-3-flash-preview"
+    monkeypatch.setattr(ai, "get_config", lambda: SimpleNamespace(llm="configured-default"))
+    body = daily_quota_body()
+    body["privateTranscript"] = "sensitive transcript"
+    primary = SimpleNamespace(
+        run=AsyncMock(side_effect=ModelHTTPError(429, model_name, body))
+    )
+    primary.model = model_name
+    fallback = SimpleNamespace(run=AsyncMock(return_value="fallback result"))
+    fallback_factory = Mock(return_value=fallback)
+
+    result = await ai._run_transcript_analysis(
+        primary,
+        "prompt",
+        fallback_agent_factory=fallback_factory,
+    )
+
+    assert result == "fallback result"
+    primary.run.assert_awaited_once_with("prompt")
+    fallback.run.assert_awaited_once_with("prompt")
+    fallback_factory.assert_called_once_with()
+    retry_sleep.assert_not_awaited()
+    assert model_name in ai._primary_blocked_until
+    assert "configured-default" not in ai._primary_blocked_until
+    assert "quotaId=GenerateRequestsPerDayPerProjectPerModel-FreeTier" in caplog.text
+    assert "retryDelay=41574s" in caplog.text
+    assert "sensitive transcript" not in caplog.text
+
+
+async def test_blocked_primary_skips_to_fallback(monkeypatch, retry_sleep):
+    model_name = "google-gla:gemini-3-flash-preview"
+    monkeypatch.setattr(ai, "get_config", lambda: SimpleNamespace(llm=model_name))
+    monkeypatch.setattr(ai.time, "monotonic", lambda: 100.0)
+    ai._primary_blocked_until[model_name] = 200.0
+    primary = SimpleNamespace(run=AsyncMock(return_value="primary result"))
+    fallback = SimpleNamespace(run=AsyncMock(return_value="fallback result"))
+    fallback_factory = Mock(return_value=fallback)
+
+    result = await ai._run_transcript_analysis(
+        primary,
+        "prompt",
+        fallback_agent_factory=fallback_factory,
+    )
+
+    assert result == "fallback result"
+    primary.run.assert_not_awaited()
+    fallback.run.assert_awaited_once_with("prompt")
+    retry_sleep.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("retry_delay", "expected_seconds"),
+    [
+        ("50000s", 12 * 60 * 60),
+        ("41574s", 41574),
+        ("invalid", 12 * 60 * 60),
+        (None, 12 * 60 * 60),
+    ],
+)
+async def test_primary_block_expiry_and_cap(
+    monkeypatch, retry_sleep, retry_delay, expected_seconds
+):
+    model_name = "google-gla:gemini-3-flash-preview"
+    monkeypatch.setattr(ai, "get_config", lambda: SimpleNamespace(llm=model_name))
+    monkeypatch.setattr(ai.time, "monotonic", lambda: 100.0)
+    primary = SimpleNamespace(
+        run=AsyncMock(
+            side_effect=ModelHTTPError(429, model_name, daily_quota_body(retry_delay))
+        )
+    )
+    fallback = SimpleNamespace(run=AsyncMock(return_value="fallback result"))
+
+    await ai._run_transcript_analysis(
+        primary,
+        "prompt",
+        fallback_agent_factory=Mock(return_value=fallback),
+    )
+
+    assert ai._primary_blocked_until[model_name] == 100.0 + expected_seconds
+
+    ai._primary_blocked_until[model_name] = 99.0
+    recovered_primary = SimpleNamespace(run=AsyncMock(return_value="primary result"))
+    fallback_factory = Mock()
+    result = await ai._run_transcript_analysis(
+        recovered_primary,
+        "prompt",
+        fallback_agent_factory=fallback_factory,
+    )
+    assert result == "primary result"
+    recovered_primary.run.assert_awaited_once_with("prompt")
+    fallback_factory.assert_not_called()
+    retry_sleep.assert_not_awaited()
+
+
+@pytest.mark.parametrize("fallback_mode", ["daily_quota", "missing", "cannot_start"])
+async def test_quota_exhaustion_raises_safe_error(
+    monkeypatch, retry_sleep, caplog, fallback_mode
+):
+    model_name = "google-gla:gemini-3-flash-preview"
+    monkeypatch.setattr(ai, "get_config", lambda: SimpleNamespace(llm=model_name))
+    body = daily_quota_body()
+    body["privateTranscript"] = "sensitive transcript"
+    primary = SimpleNamespace(
+        run=AsyncMock(side_effect=ModelHTTPError(429, model_name, body))
+    )
+    if fallback_mode == "daily_quota":
+        fallback = SimpleNamespace(
+            run=AsyncMock(side_effect=ModelHTTPError(429, "backup", body))
+        )
+        fallback_factory = Mock(return_value=fallback)
+    elif fallback_mode == "cannot_start":
+        fallback_factory = Mock(side_effect=RuntimeError("OPENAI_API_KEY missing"))
+    else:
+        fallback_factory = None
+
+    with pytest.raises(ai.AIQuotaExhausted) as caught:
+        await ai._run_transcript_analysis(
+            primary,
+            "prompt",
+            fallback_agent_factory=fallback_factory,
+        )
+
+    assert str(caught.value) == ai.AI_QUOTA_EXHAUSTED_MESSAGE
+    assert "sensitive transcript" not in str(caught.value)
+    assert "sensitive transcript" not in caplog.text
+    assert "OPENAI_API_KEY" not in caplog.text
+    retry_sleep.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        daily_quota_body(quota_id="GenerateRequestsPerMinutePerProjectPerModel-FreeTier"),
+        {"error": {"details": "unrecognized"}},
+    ],
+)
+async def test_minute_quota_and_unknown_errors_keep_retry_behavior(body, retry_sleep):
+    primary = SimpleNamespace(run=AsyncMock(side_effect=[
+        ModelHTTPError(429, "configured-model", body),
+        "result",
+    ]))
+
+    assert await ai._run_transcript_analysis(primary, "prompt") == "result"
+    assert primary.run.await_count == 2
+    retry_sleep.assert_awaited_once_with(5)
+
+
+async def test_quota_exhaustion_passes_through_transcript_wrapper(monkeypatch):
+    error = ai.AIQuotaExhausted()
+    monkeypatch.setattr(
+        ai,
+        "get_config",
+        lambda: SimpleNamespace(
+            llm="google-gla:gemini-3-flash-preview",
+            max_clips=10,
+            ai_analysis_fallback_llm=None,
+        ),
+    )
+    monkeypatch.setattr(
+        ai,
+        "get_transcript_agent",
+        lambda _clip_length="auto": SimpleNamespace(run=AsyncMock(side_effect=error)),
+    )
+
+    with pytest.raises(ai.AIQuotaExhausted) as caught:
+        await ai.get_most_relevant_parts_by_transcript("transcript")
+    assert caught.value is error
 
 
 @pytest.mark.parametrize("status", [408, 429, 500, 502, 503, 504, 529])

@@ -19,6 +19,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { FeatureTourHost } from "@/components/feature-tour";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -56,6 +57,7 @@ import { ExportPanel, readyEditor, type ClipSummary } from "./export-panel";
 import { partTitle } from "@/components/app/clip-wall";
 import { AIPrompt } from "./ai-prompt";
 import { editorMessage, editorStatus, Keys, Panel, ToolButton } from "./studio-ui";
+import { useSession } from "@/lib/auth-client";
 
 const SHORTCUTS: [string[], string][] = [
   [["space"], "shortcuts.playPause"],
@@ -103,10 +105,23 @@ export function EditorWorkspace({
   refreshClips,
 }: Props) {
   const t = useTranslations("editor");
+  const { data: session } = useSession();
   const endpoint = `/api/tasks/${taskId}/clips/${clip.id}/editor`;
   const editor = useEditor(endpoint),
     doc = editor.document,
     asset = editor.asset;
+  const [watermarkAvailable, setWatermarkAvailable] = useState(false);
+  const [watermarkVersion, setWatermarkVersion] = useState(0);
+  useEffect(() => {
+    setWatermarkAvailable(!!asset?.hasWatermark);
+  }, [asset?.hasWatermark, endpoint]);
+  const updateWatermarkAvailability = useCallback((available: boolean) => {
+    setWatermarkAvailable(available);
+    setWatermarkVersion((version) => version + 1);
+  }, []);
+  const watermarkUrl = watermarkAvailable
+    ? `${endpoint}/media/watermark.png?v=${watermarkVersion}`
+    : null;
   const [tab, setTab] = useState<InspectorTab>("captions"),
     [segmentIndex, setSegmentIndex] = useState(0),
     [time, setTime] = useState(0);
@@ -324,6 +339,21 @@ export function EditorWorkspace({
   return (
     // data-editor-studio hides the app's floating feedback button, which would cover the timeline.
     <div data-editor-studio="" className="flex min-h-dvh flex-col bg-stone-100 lg:h-dvh lg:overflow-hidden dark:bg-stone-950">
+      <FeatureTourHost
+        enabled={Boolean(session?.user?.id)}
+        busy={
+          !doc ||
+          asset?.status !== "ready" ||
+          saving ||
+          exportOpen ||
+          helpOpen ||
+          restoreOpen ||
+          reloadOpen ||
+          clipsOpen ||
+          combining
+        }
+        onlyTours={["editor-branding"]}
+      />
       <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 lg:h-14 lg:flex-nowrap lg:py-0">
         <Button variant="ghost" size="icon" className="rounded-full" asChild>
           <Link href={`/tasks/${taskId}`} aria-label={t("editPage.back")}>
@@ -560,6 +590,7 @@ export function EditorWorkspace({
                 doc={doc}
                 asset={asset}
                 endpoint={endpoint}
+                watermarkUrl={watermarkUrl}
                 segmentIndex={index}
                 select={setSegmentIndex}
                 time={time}
@@ -596,6 +627,8 @@ export function EditorWorkspace({
                 update={editor.update}
                 applyAll={applyAll}
                 endpoint={endpoint}
+                watermarkAvailable={watermarkAvailable}
+                onWatermarkChange={updateWatermarkAvailability}
                 brollId={brollId}
                 selectBroll={selectBroll}
               />

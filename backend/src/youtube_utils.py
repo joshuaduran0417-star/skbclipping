@@ -370,7 +370,6 @@ def _fetch_video_info_with_youtube_data_api(
         params={
             "part": "snippet,contentDetails,statistics",
             "id": video_id,
-            "key": api_key,
             "fields": (
                 "items(id,"
                 "snippet(title,description,channelTitle,publishedAt,"
@@ -379,6 +378,7 @@ def _fetch_video_info_with_youtube_data_api(
                 "statistics(viewCount,likeCount))"
             ),
         },
+        headers={"X-Goog-Api-Key": api_key},
         timeout=timeout,
     )
     response.raise_for_status()
@@ -502,7 +502,7 @@ def get_youtube_video_info(
                     "Primary YouTube metadata provider %s failed for %s: %s. Trying %s.",
                     provider,
                     video_id,
-                    exc,
+                    public_download_error(exc),
                     secondary_provider,
                 )
             else:
@@ -510,11 +510,11 @@ def get_youtube_video_info(
                     "Fallback YouTube metadata provider %s failed for %s: %s",
                     provider,
                     video_id,
-                    exc,
+                    public_download_error(exc),
                 )
 
     if last_error:
-        logger.warning("YouTube video info fetch failed for %s: %s", video_id, last_error)
+        logger.warning("YouTube video info fetch failed for %s: %s", video_id, public_download_error(last_error))
         if errors is not None:
             errors.append(public_download_error(last_error))
     if deadline is not None and time.monotonic() >= deadline:
@@ -556,7 +556,7 @@ def _resolve_apify_quality(url: str, requested: Optional[str] = None) -> str:
     try:
         video_info = get_youtube_video_info(url)
     except Exception as exc:
-        logger.warning("Could not fetch duration for Apify quality cap: %s", exc)
+        logger.warning("Could not fetch duration for Apify quality cap: %s", public_download_error(exc))
         video_info = None
 
     duration = (video_info or {}).get("duration") or 0
@@ -663,7 +663,7 @@ def _download_youtube_video_with_ytdlp(
             if is_geo_restricted_error(e):
                 raise YouTubeGeoRestrictedError() from e
             last_error = str(e)
-            logger.warning("Download attempt %s failed: %s", attempt + 1, e)
+            logger.warning("Download attempt %s failed: %s", attempt + 1, public_download_error(e))
             if attempt < max_retries - 1:
                 wait_time = 2**attempt
                 logger.info(f"Retrying in {wait_time} seconds...")
@@ -678,7 +678,7 @@ def _download_youtube_video_with_ytdlp(
             logger.error(
                 "Unexpected error during download attempt %s: %s",
                 attempt + 1,
-                e,
+                public_download_error(e),
             )
             if attempt < max_retries - 1:
                 wait_time = 2**attempt
@@ -688,7 +688,7 @@ def _download_youtube_video_with_ytdlp(
                 logger.error("All download attempts failed")
 
     if last_error:
-        logger.error("All download attempts failed for %s: %s", url, last_error)
+        logger.error("All download attempts failed for %s: %s", url, public_download_error(last_error))
         raise YouTubeDownloadError(public_download_error(last_error))
 
     return None

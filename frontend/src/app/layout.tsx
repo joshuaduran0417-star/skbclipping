@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
-import { headers } from "next/headers";
 import { Geist, Geist_Mono, Syne } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
@@ -10,13 +9,10 @@ import { DataFastIdentity } from "@/components/datafast-identity";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { FeedbackButton } from "@/components/feedback-button";
-import { MaintenanceNotice } from "@/components/maintenance-notice";
 import { PostHogIdentity } from "@/components/posthog-identity";
 import { ThemeProvider } from "@/components/theme-provider";
 import { intlLocale } from "@/i18n/config";
-import { isMaintenanceBypassPath, shouldShowMaintenance } from "@/lib/maintenance";
 import { COMPANY_NAME, getSiteUrl, SITE_NAME } from "@/lib/site";
-import { getServerSession } from "@/server/session";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -89,21 +85,6 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const requestHeaders = await headers();
-  const maintenanceModeEnabled = process.env.MAINTENANCE_MODE === "true";
-  let showMaintenance = false;
-  if (maintenanceModeEnabled) {
-    const pathname = requestHeaders.get("x-pathname");
-    if (!isMaintenanceBypassPath(pathname)) {
-      const session = await getServerSession();
-      showMaintenance = shouldShowMaintenance({
-        enabled: maintenanceModeEnabled,
-        pathname,
-        isAdmin: Boolean((session?.user as { is_admin?: boolean } | undefined)?.is_admin),
-      });
-    }
-  }
-
   const locale = await getLocale();
   const messages = await getMessages();
 
@@ -151,7 +132,7 @@ export default async function RootLayout({
         <ThemeProvider>
           <NextIntlClientProvider locale={locale} messages={messages}>
             <TooltipProvider>
-              {showMaintenance ? <MaintenanceNotice /> : children}
+              {children}
               <DataFastIdentity />
               <PostHogIdentity />
               <AttributionTracker />

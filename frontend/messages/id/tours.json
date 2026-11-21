@@ -58,5 +58,21 @@
       "body": "Tempel tautan publik YouTube Live, Twitch, atau Kick, lalu pilih interval analisis dan jumlah sorotan. AI memproses setiap interval dan klip muncul di sini saat siap."
     }
   },
+  "editor-hub": {
+    "choose": {
+      "title": "Edit klipmu dari sini",
+      "body": "Pilih generasi yang selesai untuk membuka klip di editor dan menyesuaikan potongan, caption, framing, serta audio."
+    }
+  },
+  "editor-branding": {
+    "framing": {
+      "title": "Pilih framing",
+      "body": "Buka Framing untuk memilih Auto 9:16, gambar penuh, geser mengikuti pembicara, layar terbagi, atau tampilan asli. Opsi geser dan layar terbagi muncul jika tata letak yang sesuai terdeteksi."
+    },
+    "watermark": {
+      "title": "Tambahkan logomu",
+      "body": "Unggah PNG sekali, lalu tambahkan ke klip. Di Tanda air, kamu bisa mengatur posisi, ukuran, dan transparansi."
+    }
+  },
   "skip": "Lewati"
 }

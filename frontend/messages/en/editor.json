@@ -1,5 +1,17 @@
 {
   "clipLabel": "Clip {order}",
+  "hub": {
+    "title": "Editor",
+    "description": "Choose a completed generation to edit any of its clips.",
+    "signInDescription": "Sign in to open your clips in the editor.",
+    "signIn": "Sign in",
+    "readyTitle": "Generations ready to edit",
+    "emptyTitle": "No clips are ready yet",
+    "emptyDescription": "When a generation finishes, choose it here to open its clips in the editor.",
+    "library": "Go to library",
+    "open": "Open editor",
+    "clipCount": "{count, plural, one {# clip} other {# clips}}"
+  },
   "editPage": {
     "processing": "Your clips are still processing",
     "empty": "No clips to edit yet",
@@ -42,6 +54,7 @@
   "tabs": {
     "captions": "Captions",
     "framing": "Framing",
+    "watermark": "Brand",
     "broll": "B-roll",
     "audio": "Audio",
     "effects": "Effects"
@@ -115,6 +128,15 @@
   "framing": {
     "title": "Framing",
     "description": "Drag the video in the preview to keep your subject in focus.",
+    "preset": "Preferred framing",
+    "presets": {
+      "auto9": "Auto 9:16",
+      "fullImage": "Full image",
+      "speakerPan": "Speaker pan",
+      "splitScreen": "Split screen",
+      "original": "Original"
+    },
+    "detectedOptions": "Speaker pan and split screen are enabled when the clip has suitable detected speakers.",
     "aspect": "Aspect ratio",
     "sourceRatio": "Src",
     "aspects": {
@@ -133,6 +155,33 @@
     "landscapeHint": "This clip contains wide detail. A landscape version keeps it readable without cropping content.",
     "useLandscape": "Use landscape version",
     "autoLayout": "Generated layout"
+  },
+  "watermark": {
+    "title": "Watermark",
+    "description": "Your logo over the video.",
+    "upload": "Upload logo",
+    "change": "Change logo",
+    "remove": "Remove logo",
+    "logoPreview": "Logo preview",
+    "fileHint": "Transparent PNG works best. Maximum 3 MB. Saved for your next clips.",
+    "invalidFile": "Upload a PNG file of 3 MB or less.",
+    "uploadFailed": "Could not upload the logo.",
+    "uploaded": "Logo saved",
+    "removeFailed": "Could not remove the logo.",
+    "removed": "Logo removed",
+    "useInClip": "Put the logo on this clip",
+    "positionTitle": "Position",
+    "positions": {
+      "top-left": "Top left",
+      "top-center": "Top",
+      "top-right": "Top right",
+      "bottom-left": "Bottom left",
+      "center": "Center",
+      "bottom-right": "Bottom right"
+    },
+    "adjustments": "Adjustments",
+    "size": "Size",
+    "transparency": "Transparency"
   },
   "audioPanel": {
     "title": "Audio",

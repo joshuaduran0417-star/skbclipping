@@ -16,6 +16,42 @@ _LIVE_FORMAT_SELECTOR = (
     "bestvideo[protocol^=m3u8]+bestaudio[protocol^=m3u8]/"
     "bestvideo+bestaudio/bestvideo/best"
 )
+_GENERIC_LIVE_CATEGORIES = {
+    "entertainment",
+    "games",
+    "gaming",
+    "just chatting",
+    "music",
+    "news & politics",
+    "other",
+    "people & blogs",
+    "sports",
+    "unknown",
+}
+
+
+def _game_title_from_info(info: dict) -> str | None:
+    """Return a specific game name exposed by the live platform metadata."""
+    candidates = [info.get(key) for key in ("game_name", "game_title", "game")]
+    categories = info.get("categories")
+    if isinstance(categories, str):
+        candidates.append(categories)
+    elif isinstance(categories, list):
+        candidates.extend(categories)
+    candidates.append(info.get("category"))
+
+    for candidate in candidates:
+        if not isinstance(candidate, str):
+            continue
+        title = " ".join(candidate.split())
+        normalized = re.sub(r"[^a-z0-9]+", " ", title.lower()).strip()
+        if (
+            title
+            and len(title) <= 120
+            and normalized not in _GENERIC_LIVE_CATEGORIES
+        ):
+            return title
+    return None
 
 
 class LiveCaptureError(ValueError):
@@ -62,7 +98,9 @@ def identify_live_source(url: str) -> tuple[str, str]:
     )
 
 
-def resolve_live_inputs(url: str) -> tuple[list[tuple[str, str]], str, str | None]:
+def resolve_live_inputs(
+    url: str,
+) -> tuple[list[tuple[str, str]], str, str | None]:
     """Resolve a currently-live URL to direct media inputs with yt-dlp.
 
     Only stream URLs from supported platforms are accepted. Returned media URLs

@@ -77,6 +77,7 @@ from ..media.upload_ingest import (
     upload_needs_remote_copy,
 )
 from ..media_storage import MediaStorage
+from ..gaming.layout import GamingLayoutConfig
 from ..media.ffmpeg import (
     cap_video_short_side,
     ffprobe_duration,
@@ -304,6 +305,41 @@ class VideoService:
                 segments, key=lambda segment: int(segment.get("virality_score") or 0), reverse=True
             )
         return segments
+
+    @staticmethod
+    def _append_gaming_activity_candidates(
+        segments: List[Dict[str, Any]],
+        activity_segments: List[Dict[str, Any]],
+        clip_limit: int,
+    ) -> List[Dict[str, Any]]:
+        """Keep AI picks first and use distinct activity peaks as render reserves."""
+        candidate_limit = min(24, max(1, clip_limit) * 3)
+        merged = list(segments[:candidate_limit])
+        bounds = []
+        for segment in merged:
+            start = parse_timestamp_to_seconds(str(segment.get("start_time") or ""))
+            end = parse_timestamp_to_seconds(str(segment.get("end_time") or ""))
+            if end > start:
+                bounds.append((start, end))
+
+        for segment in activity_segments:
+            start = parse_timestamp_to_seconds(str(segment.get("start_time") or ""))
+            end = parse_timestamp_to_seconds(str(segment.get("end_time") or ""))
+            if end <= start:
+                continue
+            duration = end - start
+            overlaps_existing = any(
+                min(end, existing_end) - max(start, existing_start)
+                >= duration * 0.3
+                for existing_start, existing_end in bounds
+            )
+            if overlaps_existing:
+                continue
+            merged.append(segment)
+            bounds.append((start, end))
+            if len(merged) >= candidate_limit:
+                break
+        return merged
 
     @staticmethod
     def _drop_static_segments(
@@ -612,6 +648,83 @@ class VideoService:
         }
 
     @staticmethod
+    def _build_gaming_activity_segments(
+        video_duration: Optional[float],
+        activity_peaks: Optional[Tuple[List[float], List[float]]],
+        clip_length: str,
+        max_clips: int,
+    ) -> List[Dict[str, Any]]:
+        """Create potential gameplay highlights from coincident sound and motion peaks."""
+        if not video_duration or video_duration <= 0 or not activity_peaks or max_clips <= 0:
+            return []
+
+        preset = clip_duration(clip_length)
+        target = min(preset.maximum, max(preset.minimum, preset.ideal_minimum))
+        audio_peaks, visual_peaks = activity_peaks
+        audio = sorted({float(time) for time in audio_peaks if 0 <= time < video_duration})
+        visual = sorted({float(time) for time in visual_peaks if 0 <= time < video_duration})
+        candidates: List[Tuple[int, float, str]] = []
+        paired_audio: set[float] = set()
+
+        for visual_time in visual:
+            nearest_audio = min(audio, key=lambda time: abs(time - visual_time), default=None)
+            if nearest_audio is not None and abs(nearest_audio - visual_time) <= 4.0:
+                paired_audio.add(nearest_audio)
+                candidates.append(
+                    (2, (visual_time + nearest_audio) / 2, "audio and visual activity")
+                )
+            else:
+                candidates.append((1, visual_time, "visual activity"))
+
+        candidates.extend(
+            (1, audio_time, "audio activity")
+            for audio_time in audio
+            if audio_time not in paired_audio
+        )
+        candidates.sort(key=lambda item: (-item[0], item[1]))
+
+        selected: List[Tuple[float, str]] = []
+        for _score, timestamp, signal in candidates:
+            if any(abs(timestamp - existing) < target * 0.6 for existing, _ in selected):
+                continue
+            start = max(0.0, timestamp - target / 2)
+            end = min(float(video_duration), start + target)
+            if end - start < preset.minimum:
+                start = max(0.0, end - preset.minimum)
+            if end - start < preset.minimum:
+                continue
+            selected.append((timestamp, signal))
+            if len(selected) >= max_clips:
+                break
+
+        segments = []
+        for timestamp, signal in selected:
+            start = max(0.0, timestamp - target / 2)
+            end = min(float(video_duration), start + target)
+            if end - start < preset.minimum:
+                start = max(0.0, end - preset.minimum)
+            segments.append(
+                {
+                    "start_time": seconds_to_mmss(start),
+                    "end_time": seconds_to_mmss(end),
+                    "text": "",
+                    "relevance_score": 0.4 if signal == "audio and visual activity" else 0.25,
+                    "reasoning": (
+                        f"Potential gameplay highlight near a {signal} peak. "
+                        "This signal does not identify a specific in-game event."
+                    ),
+                    "virality_score": 0,
+                    "hook_score": 0,
+                    "engagement_score": 0,
+                    "value_score": 0,
+                    "shareability_score": 0,
+                    "hook_type": "activity_peak",
+                    "hook_title": None,
+                }
+            )
+        return sorted(segments, key=lambda segment: parse_timestamp_to_seconds(segment["start_time"]))
+
+    @staticmethod
     def resolve_local_video_path(url: str) -> Path:
         """Resolve uploaded-video references without exposing server filesystem paths."""
         if url.startswith(UPLOAD_URL_PREFIX):
@@ -784,6 +897,7 @@ class VideoService:
         video_path: Path,
         processing_mode: str = "balanced",
         source_url: Optional[str] = None,
+        transcription_language: Optional[str] = None,
     ) -> str:
         """
         Generate transcript from video using the configured provider
@@ -801,12 +915,15 @@ class VideoService:
         whisper_beam_size = {"fast": 1, "balanced": 3, "quality": 5}.get(
             processing_mode, 3
         )
+        transcript_options: Dict[str, Any] = {"whisper_beam_size": whisper_beam_size}
+        if transcription_language is not None:
+            transcript_options["transcription_language"] = transcription_language
         transcript = await run_in_thread(
             get_video_transcript,
             video_path,
             speech_model,
             source_url,
-            whisper_beam_size=whisper_beam_size,
+            **transcript_options,
         )
         logger.info(f"Transcript generated: {len(transcript)} characters")
         return transcript
@@ -1019,6 +1136,7 @@ class VideoService:
         include_broll: bool = False,
         broll_session: Optional[BRollSession] = None,
         hook_style: str = "clean",
+        gaming_layout: Optional[GamingLayoutConfig] = None,
     ) -> Optional[Dict[str, Any]]:
         """Render a single clip in the thread pool and return clip_info dict, or None on failure.
 
@@ -1081,6 +1199,7 @@ class VideoService:
                 layout_report=render_report,
                 broll_overlays=broll_overlays,
                 hook_style=hook_style,
+                gaming_layout=gaming_layout,
                 **({"output_offsets": output_offsets} if output_offsets is not None else {}),
                 **({"point_labels": point_labels} if point_labels else {}),
             )
@@ -1387,12 +1506,14 @@ class VideoService:
         clip_length: str = "auto",
         checkpoint: Optional[Dict[str, Any]] = None,
         checkpoint_callback: Optional[Callable[[Dict[str, Any]], Awaitable[None]]] = None,
+        transcription_language: Optional[str] = None,
         *,
         max_clips: Optional[int] = None,
         workflow_spec: Optional[WorkflowSpec] = None,
         plan_cache: Optional[PlanCache] = None,
         outline_cache_key: Optional[str] = None,
         cleanup_settings: Optional[Dict[str, Any]] = None,
+        gaming_mode: bool = False,
     ) -> Dict[str, Any]:
         """
         Complete video processing pipeline.
@@ -1589,8 +1710,13 @@ class VideoService:
             has_cached_analysis = bool(checkpoint.get("analysis") or cached_analysis_json)
             if (
                 is_highlights
-                and not has_cached_analysis
-                and (not transcript or needs_word_timings)
+                and (
+                    gaming_mode
+                    or (
+                        not has_cached_analysis
+                        and (not transcript or needs_word_timings)
+                    )
+                )
             ):
                 activity_peaks_task = asyncio.create_task(
                     VideoService.extract_clip_activity_peaks(
@@ -1598,10 +1724,16 @@ class VideoService:
                     )
                 )
             if not transcript or needs_word_timings:
+                transcription_options = (
+                    {"transcription_language": transcription_language}
+                    if transcription_language is not None
+                    else {}
+                )
                 transcript = await VideoService.generate_transcript(
                     video_path,
                     processing_mode=processing_mode,
                     source_url=url if source_type == "youtube" else None,
+                    **transcription_options,
                 )
                 if checkpoint.get("analysis") or checkpoint.get("workflow_final"):
                     # Never combine new word timings with an old clip plan.
@@ -1659,6 +1791,18 @@ class VideoService:
                     **({"max_clips": requested_max_clips} if requested_max_clips is not None else {}),
                     **({"clip_activity_peaks": clip_activity_peaks} if clip_activity_peaks is not None else {}),
                 )
+                if gaming_mode and clip_activity_peaks is not None:
+                    event_candidates = VideoService._build_gaming_activity_segments(
+                        file_duration,
+                        clip_activity_peaks,
+                        clip_length,
+                        clip_limit,
+                    )
+                    segments_json = VideoService._append_gaming_activity_candidates(
+                        segments_json,
+                        event_candidates,
+                        clip_limit,
+                    )
             else:
                 if should_cancel and await should_cancel():
                     raise Exception("Task cancelled")

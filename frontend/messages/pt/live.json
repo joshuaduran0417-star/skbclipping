@@ -19,6 +19,12 @@
   "settingsMenuLabel": "Configurações da Live",
   "supportNoticeTitle": "Sobre a captura da Live",
   "captionStyleLabel": "Estilo das legendas",
+  "subtitleLanguageLabel": "Idioma das legendas",
+  "subtitleLanguageShort": "Idioma",
+  "subtitleLanguageHint": "Automático detecta o idioma falado. Escolher um idioma orienta a transcrição, mas não traduz o áudio.",
+  "subtitleLanguages": {
+    "auto": "Detectar automaticamente"
+  },
   "hookStyleLabel": "Estilo do título de gancho",
   "captionStyleShort": "Legendas",
   "hookStyleShort": "Gancho",
@@ -82,5 +88,7 @@
   "loadError": "Não foi possível carregar as sessões Live.",
   "startError": "Não foi possível iniciar a captura.",
   "stopError": "Não foi possível parar a captura.",
-  "stopping": "Parando…"
+  "stopping": "Parando…",
+  "stoppingHint": "Finalizando o último intervalo. Pode levar alguns minutos; se a transmissão não estiver mais disponível, a captura será encerrada automaticamente.",
+  "sessionErrorTitle": "Por que esta captura parou"
 }

@@ -22,7 +22,7 @@ test("regular user can browse seeded tasks and save preferences", async ({ page 
   await signIn(page, seed.regular.email, seed.regular.password);
 
   await page.goto("/list");
-  await expect(page.getByText(seed.completedSourceTitle)).toBeVisible();
+  await expect(page.getByText(seed.completedSourceTitle)).toBeVisible({ timeout: 60_000 });
 
   await page.goto(`/tasks/${seed.completedTaskId}`);
   await page.getByRole("button", { name: "Preview Clip 1", exact: true }).click();

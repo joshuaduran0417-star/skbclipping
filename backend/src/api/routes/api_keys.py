@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...auth_headers import get_authenticated_user_id
 from ...config import get_config
+from ...rate_limit import limit_user
 from ...database import get_db
 from ...models import User
 from ...services.api_key_email_service import ApiKeyEmailService
@@ -37,7 +38,7 @@ async def list_api_keys(request: Request, db: AsyncSession = Depends(get_db)):
     return {"api_keys": keys, "total": len(keys)}
 
 
-@router.post("/")
+@router.post("/", dependencies=[Depends(limit_user("api_keys"))])
 async def create_api_key(request: Request, db: AsyncSession = Depends(get_db)):
     """
     Create a new API key.

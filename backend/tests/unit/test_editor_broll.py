@@ -378,7 +378,7 @@ async def test_footage_is_streamed_for_the_owner_only(client, monkeypatch):
     file.write_bytes(b"footage")
     requested = []
 
-    async def fake_ensure(footage):
+    async def fake_ensure(footage, before_fetch=None):
         requested.append(footage)
         return file
 

@@ -58,5 +58,21 @@
       "body": "Paste a public YouTube Live, Twitch, or Kick link, then choose how often to analyze it and how many highlights to find. Each finished interval is processed with AI and clips appear here as they are ready."
     }
   },
+  "editor-hub": {
+    "choose": {
+      "title": "Edit your clips from here",
+      "body": "Choose a completed generation to open any of its clips in the editor and adjust cuts, captions, framing, and audio."
+    }
+  },
+  "editor-branding": {
+    "framing": {
+      "title": "Choose your framing",
+      "body": "Open Framing to choose Auto 9:16, full image, speaker pan, split screen, or the original view. Speaker pan and split screen appear when the clip has a suitable detected layout."
+    },
+    "watermark": {
+      "title": "Add your logo",
+      "body": "Upload a PNG once, then add it to clips and adjust its position, size, and transparency from Watermark."
+    }
+  },
   "skip": "Skip"
 }

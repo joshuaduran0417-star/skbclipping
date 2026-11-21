@@ -379,6 +379,53 @@ def test_real_render_preserves_cuts_dimensions_and_audio(tmp_path, audio):
         assert float(np.max(np.abs(np.frombuffer(pcm, dtype="float32")))) < 0.001
 
 
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg required")
+def test_export_composites_the_enabled_watermark(tmp_path, monkeypatch):
+    import cv2
+    import numpy as np
+
+    monkeypatch.setattr(
+        "src.editor_document.subtitles_filter_fragment",
+        lambda *_args, **_kwargs: "null",
+    )
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+            "color=black:s=640x360:r=24:d=2", "-c:v", "libx264",
+            "-pix_fmt", "yuv420p", str(tmp_path / "clean.mp4"),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    encoded, logo = cv2.imencode(
+        ".png", np.full((30, 60, 4), (0, 255, 0, 255), dtype=np.uint8)
+    )
+    assert encoded
+    (tmp_path / "watermark.png").write_bytes(logo.tobytes())
+    doc = document(
+        segments=[{"id": "s", "start": 0, "end": 2}],
+        framing={"aspect": "original"},
+        watermark={
+            "enabled": True,
+            "position": "top-left",
+            "size": 30,
+            "transparency": 0,
+        },
+        captions={"enabled": False},
+    )
+    render_document(tmp_path, "watermark", doc, "tiktok")
+    output = tmp_path / "export-watermark.mp4"
+    raw = subprocess.check_output(
+        [
+            "ffmpeg", "-v", "error", "-ss", "0.5", "-i", str(output),
+            "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
+        ]
+    )
+    frame = np.frombuffer(raw, dtype=np.uint8).reshape(360, 640, 3)
+    assert frame[30, 30, 1] > 200
+    assert frame[30, 30, 0] < 60
+
+
 def test_cancelled_render_does_not_publish_output(tmp_path):
     from src.editor_document import run_render
 
